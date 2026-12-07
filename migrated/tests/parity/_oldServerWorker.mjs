@@ -4,7 +4,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
-const repoRoot = path.resolve(__dirname, '../../..');
+const repoRoot = fs.realpathSync.native(path.resolve(__dirname, '../../..'));
 
 // Ensure fileAccess points to an isolated temp directory so apps/Server/config.json is never modified
 const cfgDir = process.env.PARITY_CONFIG_DIR || path.join(repoRoot, 'migrated/tests/parity/.tmp-old-cfg');

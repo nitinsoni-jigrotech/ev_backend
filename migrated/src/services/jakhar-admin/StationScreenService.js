@@ -162,7 +162,17 @@ export class StationScreenService {
       }
     }
     if (Booking) {
-      data.bookings = await Booking.findAll({ where: { stationId } });
+      data.bookings = await Booking.findAll({
+        where: { stationId },
+        columns: [
+          'id', 'ownerId', 'stationId', 'customerName', 'customerPhone', 'customerEmail',
+          'vehicleModel', 'vehiclePlate', 'connectorType', 'slotDate', 'slotTime',
+          'durationMinutes', 'chargingType', 'amount', 'status', 'cancelReason',
+          'cancelRemarks', 'transactionId', 'paymentStatus', 'currentCost', 'actualAmount',
+          'refundedAmount', 'energy', 'energyCharge', 'sessionCharge', 'convenienceFee',
+          'gstAmount', 'userId', 'chargerId', 'connectorId', 'createdAt', 'updatedAt',
+        ],
+      });
     }
 
     return data;

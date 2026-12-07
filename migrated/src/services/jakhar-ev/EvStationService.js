@@ -16,6 +16,7 @@ import {
 } from './referenceData.js';
 import { ReverseGeocoder } from './ReverseGeocoder.js';
 import { selectStationsPage } from './stationsV1.js';
+import { GlobalResponse } from '../../utils/validation.js';
 
 export const OCCUPYING_STATUSES = ['active', 'charging', 'Charging', 'in_progress', 'in-progress', 'ongoing', 'starting', 'stopping', 'confirmed', 'upcoming'];
 export const LIVE_SESSION_STATUSES = ['active', 'charging', 'Charging', 'in_progress', 'in-progress', 'ongoing', 'starting', 'stopping'];
@@ -899,19 +900,82 @@ export class EvStationService {
     }
 
     const hasLocation = lat !== undefined && lng !== undefined && !Number.isNaN(lat) && !Number.isNaN(lng);
-    const limit = Math.min(50, Math.max(1, Number(q.limit || 20)));
-    const page = Math.max(1, Number(q.page || 1));
+    const filterParam = q.filter ? String(q.filter).toLowerCase() : '';
+    const fastChargingOnly = parseBoolFlag(q.fastCharging) || filterParam === 'fast';
 
-    const [stations, chargers, allConnectorTypes, csMap] = await Promise.all([
+    let sortBy = q.sortBy ? String(q.sortBy).toLowerCase() : '';
+    if (!sortBy) {
+      if (filterParam === 'price') sortBy = 'price';
+      else if (filterParam === 'fast') sortBy = 'fast';
+      else sortBy = 'distance';
+    }
+
+    const now = new Date();
+    const fiveMinsAhead = new Date(now.getTime() + 5 * 60 * 1000);
+    const [stations, chargers, allConnectorTypes, csMap, allOcppConnectors, activeBookings] = await Promise.all([
       this._loadApprovedStations(),
       this.models.Charger.findAll().catch(() => []),
       this.models.ConnectorType.findAll().catch(() => []),
       getChargingStationsMap(),
+      queryAll(
+        'SELECT "id", "ocppConnectionName", "connectorId", "status", "errorCode" FROM "Connectors" ORDER BY "connectorId" ASC',
+      ).catch(() => []),
+      queryAll(
+        'SELECT "id", "stationId", "chargerId", "connectorId", "status", "isLive", "startTime", "endTime" FROM "Bookings" WHERE ("status" = ANY($1::text[]) OR "isLive" = true) AND (("startTime" <= $2 AND "endTime" >= $3) OR "status" = ANY($4::text[]) OR "isLive" = true)',
+        [OCCUPYING_STATUSES, fiveMinsAhead, now, LIVE_SESSION_STATUSES],
+      ).catch(() => []),
     ]);
 
-    const cards = stations.map((s) => toStationCard(s, chargers, hasLocation ? { lat, lng } : undefined, allConnectorTypes, req, csMap));
-    const filter = q.filter || (parseBoolFlag(q.fastCharging) ? 'FAST' : q.sortBy === 'price' ? 'PRICE' : q.sortBy === 'distance' ? 'DISTANCE' : undefined);
-    return selectStationsPage(cards, { q: q.q, filter, hasLocation, page, limit });
+    let results = stations.map((s) =>
+      toStationCard(s, chargers, hasLocation ? { lat, lng } : undefined, allConnectorTypes, req, csMap, activeBookings, allOcppConnectors),
+    );
+    if (fastChargingOnly) results = results.filter((s) => isStationFast(s));
+    if (sortBy === 'price') {
+      results.sort((a, b) => (a.pricePerUnit || 0) - (b.pricePerUnit || 0));
+    } else if (sortBy === 'fast' || sortBy === 'power' || filterParam === 'fast') {
+      results.sort((a, b) => (b.maxPower || 0) - (a.maxPower || 0));
+    } else if (sortBy === 'distance' && hasLocation) {
+      results = results.filter((s) => s.distanceKm !== null).sort((a, b) => (a.distanceKm || 0) - (b.distanceKm || 0));
+    }
+
+    const limit = q.limit ? Number(q.limit) : 10;
+    const page = q.page ? Number(q.page) : 1;
+    const offset = q.offset !== undefined ? Number(q.offset) : (page - 1) * limit;
+    const totalItems = results.length;
+    const paginatedResults = results.slice(offset, offset + limit).map((c) => ({
+      id: c.id,
+      name: c.name,
+      fullAddress: c.fullAddress,
+      rating: c.rating,
+      reviewCount: c.reviewCount,
+      distanceKm: c.distanceKm != null ? String(c.distanceKm) : null,
+      image: c.image,
+      isFavourite: !!c.isFavorite,
+      contactNumber: c.contactNumber || '+919876543210',
+      getDirectionUrl: c.getDirectionUrl,
+      availableChargers: c.availableChargers,
+      totalChargers: c.totalChargers,
+      availableConnectors: c.availableConnectors ?? c.availableChargers ?? 0,
+      totalConnectors: c.totalConnectors ?? c.totalChargers ?? 0,
+      connectorAvailabilityLabel:
+        c.connectorAvailabilityLabel || `${c.availableConnectors ?? c.availableChargers ?? 0}/${c.totalConnectors ?? c.totalChargers ?? 0} Guns Available`,
+      availabilityLabel: c.availabilityLabel,
+      isAvailable: c.isAvailable,
+      priceLabel: c.priceLabel,
+      powerLabel: c.powerLabel,
+      isFastCharging: c.isFastCharging,
+      connectorTypes: c.connectorTypes || [],
+    }));
+
+    return GlobalResponse.success('Stations filtered successfully', {
+      stations: paginatedResults,
+      pagination: {
+        totalItems,
+        totalPages: limit ? Math.ceil(totalItems / limit) : 1,
+        currentPage: page,
+        pageSize: limit,
+      },
+    });
   }
 
   async searchPlaces(q = {}) {
@@ -1058,16 +1122,33 @@ export class EvStationService {
   async listStations(q = {}, userId = null, req = null) {
     let lat = q.lat !== undefined && q.lat !== '' ? Number(q.lat) : undefined;
     let lng = q.lng !== undefined && q.lng !== '' ? Number(q.lng) : undefined;
+    if ((lat === undefined || lng === undefined || Number.isNaN(lat) || Number.isNaN(lng)) && userId) {
+      const user = await this.models.User.findByPk(userId).catch(() => null);
+      if (user?.latitude != null && user?.longitude != null) {
+        lat = Number(user.latitude);
+        lng = Number(user.longitude);
+      }
+    }
     const hasLocation = lat !== undefined && lng !== undefined && !Number.isNaN(lat) && !Number.isNaN(lng);
+    const filterParam = String(q.filter || '').trim().toLowerCase();
+    const fastChargingOnly = parseBoolFlag(q.fastCharging) || filterParam === 'fast';
+    const stationWhere = { status: { [Op.iLike]: 'approved' } };
+    if (q.city) stationWhere.city = q.city;
+    if (fastChargingOnly) stationWhere.isFastCharging = true;
 
+    const now = new Date();
+    const fiveMinsAhead = new Date(now.getTime() + 5 * 60 * 1000);
     const [stations, chargers, allConnectorTypes, csMap, favs, activeBookings, allOcppConnectors] = await Promise.all([
-      this._loadApprovedStations(),
+      this.models.Station.findAll({ where: stationWhere, orderBy: [['createdAt', 'DESC']] }).catch(() => []),
       this.models.Charger.findAll().catch(() => []),
       this.models.ConnectorType.findAll().catch(() => []),
       getChargingStationsMap(),
       userId ? this.models.Favourite.findAll({ where: { userId } }).catch(() => []) : Promise.resolve([]),
-      queryAll(`SELECT * FROM "Bookings" WHERE "status" = ANY($1::text[]) OR "isLive" = true`, [OCCUPYING_STATUSES]).catch(() => []),
-      queryAll(`SELECT "id", "ocppConnectionName", "connectorId", "status", "errorCode" FROM "Connectors"`).catch(() => []),
+      queryAll(
+        'SELECT "id", "stationId", "chargerId", "connectorId", "status", "isLive", "startTime", "endTime" FROM "Bookings" WHERE ("status" = ANY($1::text[]) OR "isLive" = true) AND (("startTime" <= $2 AND "endTime" >= $3) OR "status" = ANY($4::text[]) OR "isLive" = true)',
+        [OCCUPYING_STATUSES, fiveMinsAhead, now, LIVE_SESSION_STATUSES],
+      ).catch(() => []),
+      queryAll(`SELECT "id", "ocppConnectionName", "connectorId", "status", "errorCode" FROM "Connectors" ORDER BY "connectorId" ASC`).catch(() => []),
     ]);
 
     const favIds = new Set(favs.map((f) => f.stationId));
@@ -1090,7 +1171,6 @@ export class EvStationService {
     const page = q.page ? Number(q.page) : 1;
     const offset = q.offset !== undefined ? Number(q.offset) : (page - 1) * limit;
     const searchQuery = String(q.q || q.search || '').trim().toLowerCase();
-    const filterParam = String(q.filter || '').trim().toLowerCase();
 
     if (searchQuery) {
       cards = cards.filter((c) => {
@@ -1205,15 +1285,18 @@ export class EvStationService {
     }
 
     const station = await this.getStation(data.id, userId, req);
-    if (data.connectorId) station.scannedConnectorId = String(data.connectorId);
-    if (data.chargerId) {
-      station.chargerId = data.chargerId;
-      station.scannedChargerId = data.chargerId;
-    } else {
-      const charger = await this.models.Charger.findOne({ where: { stationId: data.id } }).catch(() => null);
-      if (charger) {
-        station.chargerId = charger.id;
-        station.scannedChargerId = charger.id;
+    const target = station?.data && station?.success !== undefined ? station.data : station;
+    if (target) {
+      if (data.connectorId) target.scannedConnectorId = String(data.connectorId);
+      if (data.chargerId) {
+        target.chargerId = data.chargerId;
+        target.scannedChargerId = data.chargerId;
+      } else {
+        const charger = await this.models.Charger.findOne({ where: { stationId: data.id } }).catch(() => null);
+        if (charger) {
+          target.chargerId = charger.id;
+          target.scannedChargerId = charger.id;
+        }
       }
     }
     return station;
@@ -1236,9 +1319,11 @@ export class EvStationService {
       orderBy: [['createdAt', 'ASC']],
     }).catch(() => []);
 
+    const now = new Date();
+    const fiveMinsAhead = new Date(now.getTime() + 5 * 60 * 1000);
     const activeBookings = await queryAll(
-      `SELECT * FROM "Bookings" WHERE "stationId" = $1 AND ("status" = ANY($2::text[]) OR "isLive" = true)`,
-      [stationId, OCCUPYING_STATUSES],
+      `SELECT * FROM "Bookings" WHERE "stationId" = $1 AND ("status" = ANY($2::text[]) OR "isLive" = true) AND (("startTime" <= $3 AND "endTime" >= $4) OR "status" = ANY($5::text[]) OR "isLive" = true)`,
+      [stationId, OCCUPYING_STATUSES, fiveMinsAhead, now, LIVE_SESSION_STATUSES],
     ).catch(() => []);
 
     const chargerOcppNames = Array.from(new Set(chargers.flatMap((c) => [c.id, c.ocppId, c.chargerId].filter(Boolean).map((x) => String(x).trim()))));
@@ -1253,15 +1338,74 @@ export class EvStationService {
     const totalSlots = connectorSlotsTotal > 0 ? connectorSlotsTotal : (chargers.length > 0 ? chargers.length : (s.totalChargers != null && s.totalChargers !== 20 ? s.totalChargers : 0));
     const availableSlots = connectorSlotsTotal > 0 ? connectorSlotsAvailable : (chargers.length > 0 ? chargers.filter((ch) => isChargerActuallyOnline(ch, csMap)).length : 0);
 
-    const allRatings = await this.models.Rating.findAll({ where: { stationId } }).catch(() => []);
+    const effectiveDcRate = Number(s.pricePerUnit) > 0 ? Number(s.pricePerUnit) : (Number(s.priceDC) > 0 ? Number(s.priceDC) : 18);
+    const stationMaxPower = card.maxPower || s.maxPower || (chargers.length > 0 ? Math.max(...chargers.map((c) => Number(c.power) || 0)) : 60) || 60;
+    const tenant = this.models.Tenant ? await this.models.Tenant.findOne().catch(() => null) : null;
+
+    const hasCustomSFee = Boolean(s.hasCustomSessionFee);
+    const rawSessionFee = hasCustomSFee && s.customSessionFee != null
+      ? Number(s.customSessionFee)
+      : (tenant && tenant.sessionFee != null && Number(tenant.sessionFee) > 0
+          ? Number(tenant.sessionFee)
+          : (s.sessionFee != null ? Number(s.sessionFee) : 20.0));
+    const sFeeType = hasCustomSFee && s.customSessionFeeType
+      ? s.customSessionFeeType
+      : (tenant && tenant.sessionFeeType ? tenant.sessionFeeType : (s.sessionFeeType || 'fixed'));
+    const sessionFeeLabel = sFeeType === 'percentage' ? `${rawSessionFee}% of energy` : `₹${rawSessionFee.toFixed(2)}/session`;
+
+    const hasCustomCFee = Boolean(s.hasCustomConvenienceFee);
+    const rawConvenienceFee = hasCustomCFee && s.customConvenienceFee != null
+      ? Number(s.customConvenienceFee)
+      : (tenant && tenant.convenienceFee != null && Number(tenant.convenienceFee) > 0
+          ? Number(tenant.convenienceFee)
+          : (s.convenienceFee != null ? Number(s.convenienceFee) : 15.0));
+    const cFeeType = hasCustomCFee && s.customConvenienceFeeType
+      ? s.customConvenienceFeeType
+      : (tenant && tenant.convenienceFeeType ? tenant.convenienceFeeType : (s.convenienceFeeType || 'fixed'));
+    const convenienceFeeLabel = cFeeType === 'percentage' ? `${rawConvenienceFee}% of energy` : `₹${rawConvenienceFee.toFixed(2)}/session`;
+
+    const pricingDetails = [
+      {
+        key: 'dc',
+        title: 'Fast Charging (DC)',
+        subtitle: `Up to ${stationMaxPower} kW`,
+        rate: effectiveDcRate,
+        unit: 'kWh',
+        rateLabel: `₹${Number(effectiveDcRate).toFixed(2)}/kWh`,
+      },
+      {
+        key: 'session',
+        title: 'Session Charges',
+        subtitle: sFeeType === 'percentage' ? `${rawSessionFee}% of energy` : 'Per session',
+        rate: rawSessionFee,
+        unit: sFeeType === 'percentage' ? '%' : 'session',
+        rateLabel: sessionFeeLabel,
+      },
+      {
+        key: 'convenience',
+        title: 'Convenience Fee',
+        subtitle: cFeeType === 'percentage' ? `${rawConvenienceFee}% of energy` : 'Platform fee',
+        rate: rawConvenienceFee,
+        unit: cFeeType === 'percentage' ? '%' : 'session',
+        rateLabel: convenienceFeeLabel,
+      },
+    ];
+
+    const allRatings = await this.models.Rating.findAll({ where: { stationId }, orderBy: [['createdAt', 'DESC']] }).catch(() => []);
+    const recentRatings = allRatings.slice(0, 5);
     const avg = allRatings.reduce((sum, r) => sum + (r.rating || 0), 0) / (allRatings.length || 1);
+    const ratingSummary = {
+      average: allRatings.length ? Math.round(avg * 10) / 10 : s.rating || 0,
+      verifiedCount: allRatings.length || s.reviewCount || 0,
+      distribution: buildRatingDistribution(allRatings),
+    };
 
     const closeStr = String(s.closeTime || '').toLowerCase().replace(/\s+/g, '');
     const is24Hrs = closeStr.includes('24hour') || closeStr.includes('24hrs') || closeStr === '24:00';
     const isOpen = s.isOpen ?? true;
     const hoursLabel = !isOpen ? 'Closed' : is24Hrs ? 'Opens 24 hours' : s.closeTime ? `Open · Closes at ${s.closeTime}` : 'Open';
 
-    return {
+    return GlobalResponse.success('Station details fetched successfully', {
       id: card.id,
       name: card.name,
       address: card.fullAddress || s.address || '',
@@ -1269,12 +1413,7 @@ export class EvStationService {
       getDirectionUrl: card.getDirectionUrl,
       image: card.image,
       rating: card.rating,
-      reviewCount: allRatings.length || s.reviewCount || 0,
-      ratingSummary: {
-        average: allRatings.length ? Math.round(avg * 10) / 10 : s.rating || 0,
-        count: allRatings.length || s.reviewCount || 0,
-        distribution: buildRatingDistribution(allRatings),
-      },
+      reviewCount: ratingSummary.verifiedCount || s.reviewCount || 0,
       pricePerUnit: card.pricePerUnit,
       priceLabel: card.priceLabel,
       powerLabel: card.powerLabel,
@@ -1296,16 +1435,133 @@ export class EvStationService {
       facilities: s.facilities || null,
       amenities: s.facilities ? s.facilities.split(',').map((f) => f.trim()).filter(Boolean) : [],
       chargers: chargers.map((ch, idx) => {
+        const chIsOnline = isChargerActuallyOnline(ch, csMap);
+        const chargerConnectors = connectors.filter((c) => c.chargerId === ch.id || c.chargerId === ch.chargerId);
+        const availableCount = chIsOnline ? chargerConnectors.filter((c) => c.available ?? c.isAvailable ?? true).length : 0;
+        const totalCount = chargerConnectors.length || 1;
+        const powerStr = ch.maxPower ? `${ch.maxPower} kW` : (card.powerLabel || '60 kW');
+        const chargerName = ch.name || `Charger #${idx + 1} • ${totalCount === 2 ? 'Dual' : totalCount === 1 ? 'Single' : totalCount} Gun ${powerStr} ${card.isFastCharging ? 'DC Fast' : 'AC'} Charger`;
         const chId = ch.id || ch.chargerId || ch.ocppId;
-        const chConns = connectors.filter((c) => c.chargerId === ch.id || c.chargerId === ch.chargerId);
+
+        const mappedConnectors = chargerConnectors.length > 0
+          ? chargerConnectors.map((c, index) => {
+              const isAvail = chIsOnline && (c.available ?? c.isAvailable ?? true);
+              const connId = c.connectorId || c.id || String(index + 1);
+              const connChargerId = c.chargerId || chId;
+              const connPrice = Number(c.pricePerKwh ?? effectiveDcRate);
+              const qrObj = {
+                type: 'station',
+                id: card.id,
+                ...(connChargerId ? { chargerId: connChargerId } : {}),
+                connectorId: String(connId),
+              };
+              return {
+                id: c.id,
+                connectorId: String(connId),
+                chargerId: connChargerId,
+                gunNumber: index + 1,
+                type: c.type,
+                label: c.label || `Gun ${index + 1} (${c.type} ${card.isFastCharging ? 'Fast' : 'AC'})`,
+                powerLabel: c.powerLabel || (c.maxPower ? `Up to ${c.maxPower} kW` : (powerStr.includes('Up to') ? powerStr : `Up to ${powerStr}`)),
+                pricePerKwh: connPrice,
+                pricePerUnit: connPrice,
+                priceLabel: c.priceLabel || (connPrice ? `₹${connPrice.toFixed(2)}/kWh` : card.priceLabel),
+                isAvailable: isAvail,
+                status: c.status || (isAvail ? 'Available' : 'Charging'),
+                availabilityLabel: c.availabilityLabel || (isAvail ? 'Available' : 'In Use'),
+                isCharging: c.isCharging ?? false,
+                chargePercent: c.chargePercent ?? null,
+                chargePercentLabel: c.chargePercentLabel ?? null,
+                sessionPowerKw: c.sessionPowerKw ?? null,
+                timeRemainingMins: c.timeRemainingMins ?? null,
+                qrPayload: JSON.stringify(qrObj),
+                qrData: qrObj,
+              };
+            })
+          : (() => {
+              const fallbackBooking = activeBookings.find(
+                (b) => (b.chargerId === ch.id || b.chargerId === chId) && (LIVE_SESSION_STATUSES.includes(b.status) || b.isLive === true),
+              );
+              const chRawStatFb = String(ch.status || '').toLowerCase().trim();
+              let fbIsCharging = false;
+              let fbChargePercent = null;
+              let fbChargePercentLabel = null;
+              let fbPowerKw = null;
+              let fbTimeMins = null;
+              let fbAvailabilityLabel = chRawStatFb === 'maintenance'
+                ? 'Maintenance'
+                : (['faulted', 'faulty'].includes(chRawStatFb) ? 'Faulted' : (chIsOnline ? 'Available' : 'Offline'));
+              let fbIsAvailable = chIsOnline && !['maintenance', 'faulted', 'faulty'].includes(chRawStatFb);
+
+              if (chIsOnline && fallbackBooking) {
+                const metrics = calculateSessionMetrics(fallbackBooking, s);
+                fbIsCharging = true;
+                fbChargePercent = metrics.percentComplete;
+                fbChargePercentLabel = `${metrics.percentComplete}%`;
+                fbPowerKw = metrics.powerRatingKw || null;
+                fbTimeMins = metrics.timeRemainingMin || null;
+                fbIsAvailable = false;
+                fbAvailabilityLabel = 'In Use';
+              }
+              const qrData = {
+                type: 'station',
+                id: card.id,
+                ...(chId ? { chargerId: chId } : {}),
+                connectorId: '1',
+              };
+              return [
+                {
+                  id: `${ch.id}-conn-1`,
+                  connectorId: '1',
+                  chargerId: chId,
+                  gunNumber: 1,
+                  type: ch.connectorType || 'CCS2',
+                  label: `Gun 1 (${ch.connectorType || 'CCS2'} ${card.isFastCharging ? 'Fast' : 'AC'})`,
+                  powerLabel: `Up to ${powerStr}`,
+                  pricePerKwh: effectiveDcRate,
+                  pricePerUnit: effectiveDcRate,
+                  priceLabel: card.priceLabel,
+                  isAvailable: fbIsAvailable,
+                  availabilityLabel: fbAvailabilityLabel,
+                  isCharging: fbIsCharging,
+                  chargePercent: fbChargePercent,
+                  chargePercentLabel: fbChargePercentLabel,
+                  sessionPowerKw: fbPowerKw,
+                  timeRemainingMins: fbTimeMins,
+                  qrPayload: JSON.stringify(qrData),
+                  qrData,
+                },
+              ];
+            })();
+
+        const chRawStatMain = String(ch.status || '').toLowerCase().trim();
+        const resolvedChStatus = chRawStatMain === 'maintenance'
+          ? 'Maintenance'
+          : (['faulted', 'faulty'].includes(chRawStatMain) ? 'Faulted' : (chIsOnline ? (ch.status || 'Available') : 'Offline'));
+
         return {
-          id: chId,
-          name: ch.name || `Charger #${idx + 1}`,
-          online: isChargerActuallyOnline(ch, csMap),
-          connectors: chConns,
+          id: ch.id,
+          chargerId: chId,
+          name: chargerName,
+          powerLabel: powerStr,
+          status: resolvedChStatus,
+          isOnline: chIsOnline,
+          availabilityLabel: `${availableCount}/${totalCount} Available`,
+          isAvailable: availableCount > 0,
+          connectors: mappedConnectors,
         };
       }),
-    };
+      pricingDetails,
+      ratingSummary,
+      reviews: recentRatings.map((r) => ({
+        id: r.id,
+        userName: r.userName || 'EV Driver',
+        userAvatar: r.userAvatar || null,
+        rating: r.rating || 5,
+        comment: r.comment || '',
+        createdAt: r.createdAt || new Date().toISOString(),
+      })),
+    });
   }
 
   async getStationChargers(stationId) {
@@ -1412,7 +1668,7 @@ export class EvStationService {
         return {
           value: `${String(h).padStart(2, '0')}:00`,
           label: to12h(h),
-          status: reserved ? 'reserved' : 'available',
+          status: reserved ? 'RESERVED' : 'AVAILABLE',
           available: !reserved,
         };
       });
@@ -1447,10 +1703,23 @@ export class EvStationService {
             [userId],
           ).catch(() => [])
         : Promise.resolve([]),
-      this.models.Station.findAll({ where: { status: 'approved' } }).catch(() => []),
-      this.models.Charger.findAll().catch(() => []),
-      userId ? this.models.Favourite.findAll({ where: { userId } }).catch(() => []) : Promise.resolve([]),
-      this.models.Offer.findAll({ where: { status: 'active' }, orderBy: [['createdAt', 'DESC']] }).catch(() => []),
+      this.models.Station.findAll({
+        where: { status: 'approved' },
+        attributes: [
+          'id', 'name', 'address', 'city', 'state', 'pincode', 'lat', 'lng', 'status',
+          'rating', 'reviewCount', 'pricePerUnit', 'currency', 'connectorTypes',
+          'maxPower', 'image', 'isFastCharging', 'totalChargers',
+        ],
+      }).catch(() => []),
+      this.models.Charger.findAll({
+        attributes: ['id', 'stationId', 'status', 'power', 'connectorType'],
+      }).catch(() => []),
+      userId ? this.models.Favourite.findAll({ where: { userId }, attributes: ['id', 'stationId'] }).catch(() => []) : Promise.resolve([]),
+      this.models.Offer.findAll({
+        where: { status: 'active' },
+        orderBy: [['createdAt', 'DESC']],
+        attributes: ['id', 'code', 'title', 'discountType', 'value'],
+      }).catch(() => []),
     ]);
 
     const latQuery = q.lat !== undefined && q.lat !== '' ? Number(q.lat) : undefined;
@@ -1498,17 +1767,17 @@ export class EvStationService {
       connectorTypes: c.connectorTypes || [],
     }));
 
-    return {
+    return GlobalResponse.success('Home data fetched successfully', {
       user: user
         ? {
-          id: user.id,
-          name: user.name,
-          avatar: resolveImageUrl(user.avatar, req),
-          walletBalance: user.walletBalance || 0,
-          city: user.city || null,
-          state: user.state || null,
-          unreadNotificationsCount: user.unreadNotificationsCount || 0,
-        }
+            id: user.id,
+            name: user.name,
+            avatar: resolveImageUrl(user.avatar, req),
+            walletBalance: user.walletBalance || 0,
+            city: user.city || null,
+            state: user.state || null,
+            unreadNotificationsCount: user.unreadNotificationsCount || 0,
+          }
         : null,
       liveBooking: liveBookings[0] || null,
       upcomingBooking: upcomingBookings[0] || null,
@@ -1516,7 +1785,7 @@ export class EvStationService {
       offers: offers.slice(0, 3),
       nearbyStations: paginatedNearby,
       pagination: { totalItems, totalPages: limit ? Math.ceil(totalItems / limit) : 1, currentPage: page, pageSize: limit },
-    };
+    });
   }
 
   async searchStations(q = {}) {

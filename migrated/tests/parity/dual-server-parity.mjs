@@ -307,21 +307,43 @@ const VOLATILE_KEYS = new Set([
   'currentSessionId',
   'requestId',
   'uptime',
+  'currentTime',
+  'lastLogin',
 ]);
 
-function normalizeValue(val, key = '', volatileIdKeys = false) {
+function normalizeStringNoise(str, key = '', normalizeEnvNoise = false) {
+  let s = str.replace(/https?:\/\/127\.0\.0\.1:(18080|28080)/g, (m) => m.replace(/:(18080|28080)/, ':PORT'));
+  if (!normalizeEnvNoise) return s;
+  if (key === 'database' && /^jakhar_parity_(old|new)$/.test(s)) return '<PARITY_DB>';
+  if (key === 'exchange' && /^parity_(old|new)$/.test(s)) return '<PARITY_EXCHANGE>';
+  if (key === 'url' && /^amqp:\/\/.*127\.0\.0\.1:5672/.test(s)) return 'amqp://127.0.0.1:5672/<PARITY_VHOST>';
+  if (key === 'defaultFilePath' && /jakhar-parity-|(old|new)-cfg/.test(s)) return '<PARITY_TMP_CFG>';
+  if (key === 'logoPath') return s.replace(/^.*?(assets[\\/]+logo\.png)$/, '<ASSETS>/logo.png');
+  if (key === 'accountKeyFilePath') return s.replace(/^.*?(assets[\\/]+certificates[\\/]+acme_account_key\.pem)$/, '<ASSETS>/certificates/acme_account_key.pem');
+  return s;
+}
+
+function normalizeValue(val, key = '', volatileIdKeys = false, normalizeEnvNoise = false) {
   if (val === null || val === undefined) return val;
-  if (Array.isArray(val)) return val.map((item) => normalizeValue(item, key, volatileIdKeys));
+  if (Array.isArray(val)) return val.map((item) => normalizeValue(item, key, volatileIdKeys, normalizeEnvNoise));
   if (typeof val === 'object') {
     const out = {};
     for (const k of Object.keys(val).sort()) {
-      out[k] = normalizeValue(val[k], k, volatileIdKeys);
+      out[k] = normalizeValue(val[k], k, volatileIdKeys, normalizeEnvNoise);
     }
     return out;
   }
   if (VOLATILE_KEYS.has(key)) return `<VOLATILE:${typeof val}>`;
   if (volatileIdKeys && (key === 'id' || key === 'bookingId' || key === 'invoiceId')) {
     return `<VOLATILE_ID:${typeof val}>`;
+  }
+  if (normalizeEnvNoise && key === 'port' && typeof val === 'number') {
+    if (val === 18080 || val === 28080) return '<PORT_HTTP>';
+    if (val === 18081 || val === 28081) return '<PORT_WS0>';
+    if (val === 18082 || val === 28082) return '<PORT_WS1>';
+  }
+  if (typeof val === 'string') {
+    return normalizeStringNoise(val, key, normalizeEnvNoise);
   }
   return val;
 }
@@ -402,8 +424,8 @@ function compareResponses(tc, oldRes, newRes) {
   }
   if (!tc.ignoreBodyDiff) {
     if (oldRes.json !== null && newRes.json !== null) {
-      const normOld = normalizeValue(oldRes.json, '', Boolean(tc.volatileIds));
-      const normNew = normalizeValue(newRes.json, '', Boolean(tc.volatileIds));
+      const normOld = normalizeValue(oldRes.json, '', Boolean(tc.volatileIds), Boolean(tc.normalizeEnvNoise));
+      const normNew = normalizeValue(newRes.json, '', Boolean(tc.volatileIds), Boolean(tc.normalizeEnvNoise));
       diffValues(normOld, normNew, '$body', diffs);
     } else if (oldRes.text !== newRes.text) {
       // Compare prefix for HTML / plain text
@@ -454,7 +476,7 @@ async function testOcppWs(wsUrl, chargerId) {
 async function testSocketIoStationScreen(httpPort) {
   return new Promise((resolve) => {
     const frames = [];
-    const ws = new WebSocket(`ws://127.0.0.1:${httpPort}/socket.io/?EIO=4&transport=websocket`);
+    const ws = new WebSocket(`ws://127.0.0.1:${httpPort}/socket.io/?EIO=4&transport=websocket`, { perMessageDeflate: false });
     const timer = setTimeout(() => {
       try { ws.close(); } catch {}
       resolve({ error: 'Socket.IO timeout', frames });
@@ -637,7 +659,7 @@ async function main() {
       { name: 'GET /data/monitoring/notifyEvent', source: 'Core', method: 'GET', reqPath: '/data/monitoring/notifyEvent', headers: adminHeaders },
       { name: 'GET /data/transactions/transactionEvent', source: 'Core', method: 'GET', reqPath: '/data/transactions/transactionEvent', headers: adminHeaders },
       { name: 'GET /data/certificates/getCertificateStatus', source: 'Core', method: 'GET', reqPath: '/data/certificates/getCertificateStatus', headers: adminHeaders },
-      { name: 'GET /data/tenant/systemConfig', source: 'Core', method: 'GET', reqPath: '/data/tenant/systemConfig', headers: adminHeaders },
+      { name: 'GET /data/tenant/systemConfig', source: 'Core', method: 'GET', reqPath: '/data/tenant/systemConfig', headers: adminHeaders, normalizeEnvNoise: true },
       { name: 'Bot shield GET /.env', source: 'Core/Middleware', method: 'GET', reqPath: '/.env' },
       { name: 'Upload fallback 302', source: 'Core/Middleware', method: 'GET', reqPath: '/uploads/stations/nonexistent-parity.png' },
       { name: '404 unknown route', source: 'Core/Middleware', method: 'GET', reqPath: '/nonexistent-parity-route-xyz', headers: evHeaders },
@@ -645,19 +667,19 @@ async function main() {
 
       // --- Swagger Core OCPP Data APIs ---
       { name: 'GET /data/ocpprouter/subscription', source: 'Swagger', swaggerKey: 'GET /data/ocpprouter/subscription', method: 'GET', reqPath: `/data/ocpprouter/subscription?ocppConnectionName=${encodeURIComponent(ocppName)}&tenantId=1`, headers: adminHeaders },
-      { name: 'GET /data/ocpprouter/websocket', source: 'Swagger', swaggerKey: 'GET /data/ocpprouter/websocket', method: 'GET', reqPath: '/data/ocpprouter/websocket', headers: adminHeaders },
-      { name: 'GET /data/ocpprouter/systemConfig', source: 'Swagger', swaggerKey: 'GET /data/ocpprouter/systemConfig', method: 'GET', reqPath: '/data/ocpprouter/systemConfig', headers: adminHeaders },
-      { name: 'GET /data/certificates/systemConfig', source: 'Swagger', swaggerKey: 'GET /data/certificates/systemConfig', method: 'GET', reqPath: '/data/certificates/systemConfig', headers: adminHeaders },
+      { name: 'GET /data/ocpprouter/websocket', source: 'Swagger', swaggerKey: 'GET /data/ocpprouter/websocket', method: 'GET', reqPath: '/data/ocpprouter/websocket', headers: adminHeaders, normalizeEnvNoise: true },
+      { name: 'GET /data/ocpprouter/systemConfig', source: 'Swagger', swaggerKey: 'GET /data/ocpprouter/systemConfig', method: 'GET', reqPath: '/data/ocpprouter/systemConfig', headers: adminHeaders, normalizeEnvNoise: true },
+      { name: 'GET /data/certificates/systemConfig', source: 'Swagger', swaggerKey: 'GET /data/certificates/systemConfig', method: 'GET', reqPath: '/data/certificates/systemConfig', headers: adminHeaders, normalizeEnvNoise: true },
       { name: 'GET /data/configuration/boot', source: 'Swagger', swaggerKey: 'GET /data/configuration/boot', method: 'GET', reqPath: `/data/configuration/boot?ocppConnectionName=${encodeURIComponent(ocppName)}&tenantId=1`, headers: adminHeaders },
       { name: 'GET /data/configuration/serverNetworkProfile', source: 'Swagger', swaggerKey: 'GET /data/configuration/serverNetworkProfile', method: 'GET', reqPath: `/data/configuration/serverNetworkProfile?ocppConnectionName=${encodeURIComponent(ocppName)}&tenantId=1`, headers: adminHeaders },
-      { name: 'GET /data/configuration/systemConfig', source: 'Swagger', swaggerKey: 'GET /data/configuration/systemConfig', method: 'GET', reqPath: '/data/configuration/systemConfig', headers: adminHeaders },
+      { name: 'GET /data/configuration/systemConfig', source: 'Swagger', swaggerKey: 'GET /data/configuration/systemConfig', method: 'GET', reqPath: '/data/configuration/systemConfig', headers: adminHeaders, normalizeEnvNoise: true },
       { name: 'GET /data/evdriver/localListVersion', source: 'Swagger', swaggerKey: 'GET /data/evdriver/localListVersion', method: 'GET', reqPath: `/data/evdriver/localListVersion?ocppConnectionName=${encodeURIComponent(ocppName)}&tenantId=1`, headers: adminHeaders },
-      { name: 'GET /data/evdriver/systemConfig', source: 'Swagger', swaggerKey: 'GET /data/evdriver/systemConfig', method: 'GET', reqPath: '/data/evdriver/systemConfig', headers: adminHeaders },
+      { name: 'GET /data/evdriver/systemConfig', source: 'Swagger', swaggerKey: 'GET /data/evdriver/systemConfig', method: 'GET', reqPath: '/data/evdriver/systemConfig', headers: adminHeaders, normalizeEnvNoise: true },
       { name: 'GET /data/monitoring/variableAttribute', source: 'Swagger', swaggerKey: 'GET /data/monitoring/variableAttribute', method: 'GET', reqPath: `/data/monitoring/variableAttribute?ocppConnectionName=${encodeURIComponent(ocppName)}&tenantId=1`, headers: adminHeaders },
-      { name: 'GET /data/monitoring/systemConfig', source: 'Swagger', swaggerKey: 'GET /data/monitoring/systemConfig', method: 'GET', reqPath: '/data/monitoring/systemConfig', headers: adminHeaders },
+      { name: 'GET /data/monitoring/systemConfig', source: 'Swagger', swaggerKey: 'GET /data/monitoring/systemConfig', method: 'GET', reqPath: '/data/monitoring/systemConfig', headers: adminHeaders, normalizeEnvNoise: true },
       { name: 'GET /data/transactions/transaction', source: 'Swagger', swaggerKey: 'GET /data/transactions/transaction', method: 'GET', reqPath: `/data/transactions/transaction?ocppConnectionName=${encodeURIComponent(ocppName)}&transactionId=TX-MISSING&tenantId=1`, headers: adminHeaders },
       { name: 'GET /data/transactions/tariff', source: 'Swagger', swaggerKey: 'GET /data/transactions/tariff', method: 'GET', reqPath: '/data/transactions/tariff?tenantId=1', headers: adminHeaders },
-      { name: 'GET /data/transactions/systemConfig', source: 'Swagger', swaggerKey: 'GET /data/transactions/systemConfig', method: 'GET', reqPath: '/data/transactions/systemConfig', headers: adminHeaders },
+      { name: 'GET /data/transactions/systemConfig', source: 'Swagger', swaggerKey: 'GET /data/transactions/systemConfig', method: 'GET', reqPath: '/data/transactions/systemConfig', headers: adminHeaders, normalizeEnvNoise: true },
 
       // --- Swagger EV & Public Routes ---
       { name: 'GET /v1/stations', source: 'Vitest', method: 'GET', reqPath: '/v1/stations?page=1&limit=5', headers: evHeaders },
@@ -706,6 +728,7 @@ async function main() {
       { name: 'GET /data/ev/policy', source: 'Vitest', method: 'GET', reqPath: '/data/ev/policy', headers: evHeaders },
       { name: 'GET /data/ev/payment-gateways', source: 'Vitest', method: 'GET', reqPath: '/data/ev/payment-gateways', headers: evHeaders },
       { name: 'GET /data/public/contact-info', source: 'Swagger', swaggerKey: 'GET /data/public/contact-info', method: 'GET', reqPath: '/data/public/contact-info' },
+      { name: 'GET /data/admin/website/queries', source: 'Swagger', swaggerKey: 'GET /data/admin/website/queries', method: 'GET', reqPath: '/data/admin/website/queries', headers: adminHeaders },
       { name: 'POST /data/public/queries', source: 'Swagger', swaggerKey: 'POST /data/public/queries', method: 'POST', reqPath: '/data/public/queries', body: { name: 'Parity Probe', email: 'probe@example.com', phone: '9876543210', subject: 'Parity Query', message: 'Parity query check' }, volatileIds: true },
 
       // --- Swagger Admin / SuperAdmin / CRM ---
@@ -723,7 +746,6 @@ async function main() {
       { name: 'GET /data/admin/settings/profile', source: 'Swagger', swaggerKey: 'GET /data/admin/settings/profile', method: 'GET', reqPath: '/data/admin/settings/profile', headers: adminHeaders },
       { name: 'GET /data/admin/requests', source: 'Swagger', swaggerKey: 'GET /data/admin/requests', method: 'GET', reqPath: '/data/admin/requests', headers: adminHeaders },
       { name: 'GET /data/admin/stations/:id/qr', source: 'Swagger', swaggerKey: 'GET /data/admin/stations/:id/qr', method: 'GET', reqPath: `/data/admin/stations/${encodeURIComponent(stId)}/qr`, headers: adminHeaders },
-      { name: 'GET /data/admin/website/queries', source: 'Swagger', swaggerKey: 'GET /data/admin/website/queries', method: 'GET', reqPath: '/data/admin/website/queries', headers: adminHeaders },
       { name: 'GET /data/admin/app-version', source: 'Vitest/Admin', method: 'GET', reqPath: '/data/admin/app-version', headers: adminHeaders },
       { name: 'GET /data/superadmin/masters/locations', source: 'Swagger', swaggerKey: 'GET /data/superadmin/masters/locations', method: 'GET', reqPath: '/data/superadmin/masters/locations', headers: superHeaders },
       { name: 'GET /data/superadmin/analytics/cities', source: 'Swagger', swaggerKey: 'GET /data/superadmin/analytics/cities', method: 'GET', reqPath: '/data/superadmin/analytics/cities', headers: superHeaders },

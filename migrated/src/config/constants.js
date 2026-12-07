@@ -154,6 +154,6 @@ export const RegistrationStatusEnum = Object.freeze({
 export const HUBJECT_DEFAULT_BASEURL = 'https://open.plugncharge-test.hubject.com';
 export const HUBJECT_DEFAULT_TOKENURL =
   'https://hubject.stoplight.io/api/v1/projects/cHJqOjk0NTg5/nodes/6bb8b3bc79c2e-authorization-token';
-export const HUBJECT_DEFAULT_CLIENTID = process.env.HUBJECT_CLIENT_ID || 'HUBJECT_CLIENT_ID_NOT_SET';
+export const HUBJECT_DEFAULT_CLIENTID = process.env.HUBJECT_CLIENT_ID || 'YOUR_CLIENT_ID';
 export const HUBJECT_DEFAULT_CLIENTSECRET =
-  process.env.HUBJECT_CLIENT_SECRET || 'HUBJECT_CLIENT_SECRET_NOT_SET';
+  process.env.HUBJECT_CLIENT_SECRET || 'YOUR_CLIENT_SECRET';

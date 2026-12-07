@@ -55,15 +55,23 @@ export function createEvRouter(container) {
       const hasQueryCoords = numLat !== undefined && numLng !== undefined && !Number.isNaN(numLat) && !Number.isNaN(numLng);
 
       const user = await models.User.findByPk(userId).catch(() => null);
-      const rawLoaded = await evStationService._loadApprovedStations();
+      const rawLoaded =
+        models?.Station?.findAll && models?.Charger?.findAll
+          ? await models.Station.findAll({ where: { status: 'approved' } }).catch(() => [])
+          : await evStationService._loadApprovedStations();
       let loaded;
       if (Array.isArray(rawLoaded)) {
+        const now = new Date();
+        const fiveMinsAhead = new Date(now.getTime() + 5 * 60 * 1000);
         const [chargers, connectorTypes, csMap, activeBookings, allOcppConnectors] = await Promise.all([
-          models.Charger.findAll().catch(() => []),
-          models.ConnectorType.findAll().catch(() => []),
+          models.Charger?.findAll ? models.Charger.findAll().catch(() => []) : Promise.resolve([]),
+          models.ConnectorType?.findAll ? models.ConnectorType.findAll().catch(() => []) : Promise.resolve([]),
           getChargingStationsMap(),
-          queryAll('SELECT * FROM "Bookings" WHERE "status" = ANY($1::text[]) OR "isLive" = true', [OCCUPYING_STATUSES]).catch(() => []),
-          queryAll('SELECT "id", "ocppConnectionName", "connectorId", "status", "errorCode" FROM "Connectors"').catch(() => []),
+          queryAll(
+            'SELECT "id", "stationId", "chargerId", "connectorId", "status", "isLive", "startTime", "endTime" FROM "Bookings" WHERE ("status" = ANY($1::text[]) OR "isLive" = true) AND (("startTime" <= $2 AND "endTime" >= $3) OR "status" = ANY($4::text[]) OR "isLive" = true)',
+            [OCCUPYING_STATUSES, fiveMinsAhead, now, ['active', 'charging', 'Charging', 'in_progress', 'in-progress', 'ongoing', 'starting', 'stopping']],
+          ).catch(() => []),
+          queryAll('SELECT "id", "ocppConnectionName", "connectorId", "status", "errorCode" FROM "Connectors" ORDER BY "connectorId" ASC').catch(() => []),
         ]);
         loaded = { stations: rawLoaded, chargers, connectorTypes, csMap, activeBookings, allOcppConnectors };
       } else {

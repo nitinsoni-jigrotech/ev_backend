@@ -19,6 +19,7 @@ export class BaseRepository extends EventEmitter {
     hasTimestamps = true,
     resolveStationId = false,
     softDeleteWhere = null,
+    defaultColumns = null,
     logger = console,
   }) {
     super();
@@ -28,7 +29,14 @@ export class BaseRepository extends EventEmitter {
     this.hasTimestamps = hasTimestamps;
     this.resolveStationId = resolveStationId;
     this.softDeleteWhere = softDeleteWhere;
+    this.defaultColumns = defaultColumns;
     this.logger = logger;
+  }
+
+  _resolveColumns(options = {}) {
+    if (Array.isArray(options.columns) && options.columns.length > 0) return options.columns;
+    if (Array.isArray(options.attributes) && options.attributes.length > 0) return options.attributes;
+    return this.defaultColumns || undefined;
   }
 
   _mergeDefaultScope(where = {}, unscoped = false) {
@@ -61,7 +69,7 @@ export class BaseRepository extends EventEmitter {
     const where = this._mergeDefaultScope({ [this.primaryKey]: id }, options.unscoped);
     const { sql, params } = buildSelect(this.tableName, {
       where,
-      columns: options.columns,
+      columns: this._resolveColumns(options),
       limit: 1,
       forUpdate: options.forUpdate,
     });
@@ -72,8 +80,8 @@ export class BaseRepository extends EventEmitter {
     const where = this._mergeDefaultScope(options.where || {}, options.unscoped);
     const { sql, params } = buildSelect(this.tableName, {
       where,
-      columns: options.columns,
-      orderBy: options.orderBy,
+      columns: this._resolveColumns(options),
+      orderBy: options.orderBy ?? options.order,
       limit: 1,
       forUpdate: options.forUpdate,
     });
@@ -84,8 +92,8 @@ export class BaseRepository extends EventEmitter {
     const where = this._mergeDefaultScope(options.where || {}, options.unscoped);
     const { sql, params } = buildSelect(this.tableName, {
       where,
-      columns: options.columns,
-      orderBy: options.orderBy,
+      columns: this._resolveColumns(options),
+      orderBy: options.orderBy ?? options.order,
       limit: options.limit,
       offset: options.offset,
       forUpdate: options.forUpdate,

@@ -103,6 +103,49 @@ class ApprovalRequestRepository extends BaseRepository {
   }
 }
 
+const USER_COLUMNS = [
+  'id', 'name', 'email', 'mobile', 'altPhone', 'phone', 'password', 'role', 'avatar', 'fcmToken',
+  'status', 'walletBalance', 'address', 'city', 'state', 'department', 'defaultRentBasis',
+  'defaultRentAmount', 'defaultRentCollectionRole', 'businessName', 'vehicles', 'tenantId',
+  'is2FAEnabled', 'loginAlerts', 'sessionTimeout', 'otp', 'otpExpiresAt', 'accountType',
+  'countryCode', 'referralCode', 'latitude', 'longitude', 'mpin', 'biometricEnabled',
+  'isMobileVerified', 'isEmailVerified', 'permissionsMatrix', 'company', 'gstin', 'pan',
+  'accountHolder', 'bankName', 'accountNumber', 'ifsc', 'bookingEvents', 'chargingEvents',
+  'settlementUpdates', 'chargerFaults', 'customerReviews', 'lastLogin', 'passwordUpdatedAt',
+  'currentSessionId', 'createdBy', 'assignedAdminId', 'panCard', 'aadhaarCard', 'addressProof',
+  'photo', 'identityProof', 'gstCertificate', 'incorporationCertificate', 'tradeLicense',
+  'cancelledCheque', 'contacts', 'agreementAccepted', 'businessType', 'cinNumber', 'industryType',
+  'pincode', 'accountName', 'micrCode', 'upiId', 'branchName', 'remarks', 'createdAt', 'updatedAt',
+];
+
+const STATION_COLUMNS = [
+  'id', 'name', 'ownerId', 'address', 'city', 'state', 'pincode', 'lat', 'lng', 'status',
+  'facilities', 'rating', 'reviewCount', 'pricePerUnit', 'currency', 'connectorTypes', 'maxPower',
+  'image', 'isFastCharging', 'totalChargers', 'uptime', 'revenue', 'rejectionReason',
+  'changeRequestNote', 'sector', 'contactNumber', 'priceDC', 'priceAC', 'parkingFeePerHour',
+  'sessionFee', 'convenienceFee', 'gstPercent', 'platformCommission', 'hasCustomCommission',
+  'customSuperAdminRate', 'customAdminRate', 'customGatewayRate', 'superAdminCommissionType',
+  'superAdminPerKwhRate', 'adminCommissionType', 'adminPerKwhRate', 'stationOwnerShare',
+  'sessionFeeType', 'convenienceFeeType', 'hasCustomSessionFee', 'customSessionFee',
+  'customSessionFeeType', 'customSessionFeeBeneficiary', 'hasCustomConvenienceFee',
+  'customConvenienceFee', 'customConvenienceFeeType', 'customConvenienceFeeBeneficiary',
+  'isOpen', 'openTime', 'closeTime', 'totalSlots', 'availableSlots', 'tenantId', 'adminId',
+  'tariffPlanId', 'stationOwnerType', 'landOwnerType', 'landOwnerId', 'ownershipModel',
+  'agreementReference', 'sacCode', 'cmsCommissionRate', 'landRentAmount', 'landRentBasis',
+  'landRentCollectionRole', 'createdAt', 'updatedAt',
+];
+
+const CHARGER_COLUMNS = [
+  'id', 'stationId', 'ocppId', 'type', 'connectorType', 'name', 'status', 'uptime', 'power',
+  'pricePerUnit', 'totalSlots', 'availableSlots', 'powerLabel', 'tenantId', 'image',
+  'manufacturer', 'model', 'serialNumber', 'installationDate', 'description', 'outputType',
+  'connectorStandard', 'ipRating', 'ikRating', 'minTemp', 'maxTemp', 'efficiency', 'coolingType',
+  'noiseLevel', 'additionalFeatures', 'inputVoltage', 'frequency', 'phaseType', 'powerFactor',
+  'powerEfficiency', 'baySpot', 'address', 'floorLevel', 'pricingModel', 'currency', 'idleFee',
+  'gracePeriod', 'timeBasedPricing', 'taxType', 'taxValue', 'latitude', 'longitude',
+  'numberOfConnectors', 'connectors', 'createdAt', 'updatedAt',
+];
+
 export function createJakharModels(logger = console) {
   const models = {
     User: new BaseRepository({
@@ -110,6 +153,7 @@ export function createJakharModels(logger = console) {
       primaryKey: 'id',
       hasTenantId: false,
       softDeleteWhere: NON_DELETED_USER,
+      defaultColumns: USER_COLUMNS,
       logger,
     }),
     Station: new BaseRepository({
@@ -117,6 +161,7 @@ export function createJakharModels(logger = console) {
       primaryKey: 'id',
       hasTenantId: false,
       softDeleteWhere: NON_DELETED_STANDARD,
+      defaultColumns: STATION_COLUMNS,
       logger,
     }),
     StationExpense: new BaseRepository({ tableName: 'StationExpenses', primaryKey: 'id', hasTenantId: false, logger }),
@@ -126,6 +171,7 @@ export function createJakharModels(logger = console) {
       primaryKey: 'id',
       hasTenantId: false,
       softDeleteWhere: NON_DELETED_STANDARD,
+      defaultColumns: CHARGER_COLUMNS,
       logger,
     }),
     ChargerType: new BaseRepository({

@@ -15,7 +15,7 @@ export function formatLiveTelemetryPayload(b, metrics, statusFn = statusLabel) {
   const energy = Number(metrics.unitsConsumed) || 0;
   const cost = Math.round((Number(metrics.costConsumedSoFar) || 0) * 100) / 100;
   const timeMins = Number(metrics.timeRemainingMin) || 0;
-  const elapsed = Number(metrics.chargingTimeSecs) || 0;
+  const elapsed = Number(metrics.elapsedSecs ?? metrics.chargingTimeSecs) || 0;
   const eMin = Math.floor(elapsed / 60).toString().padStart(2, '0');
   const eSec = Math.floor(elapsed % 60).toString().padStart(2, '0');
 

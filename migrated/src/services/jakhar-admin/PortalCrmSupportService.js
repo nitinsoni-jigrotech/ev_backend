@@ -247,12 +247,13 @@ export class PortalCrmSupportService {
 
       const isOwner = String(plain.id || '').startsWith('SO-') || String(plain.userId || '').startsWith('OWN-') || (user?.role && String(user.role).toUpperCase().includes('OWNER'));
       const isTech = String(plain.id || '').startsWith('TECH-') || String(plain.userId || '').startsWith('TEC-') || (user?.role && String(user.role).toUpperCase().includes('TECH'));
+      const isAdmin = String(plain.id || '').startsWith('TKT-') && (plain.context === 'Admin' || (user?.role && String(user.role).toUpperCase().includes('ADMIN')));
 
-      const resolvedName = user?.name || plain.customerName || plain.contactPerson || plain.userName || (isTech ? 'Technician' : isOwner ? 'Station Host' : 'EV User');
+      const resolvedName = user?.name || plain.customerName || plain.contactPerson || plain.userName || (isTech ? 'Technician' : isOwner ? 'Station Host' : (isAdmin ? 'Admin' : 'EV User'));
       plain.userName = resolvedName;
       plain.userEmail = user?.email || plain.contactEmail || plain.userEmail || '';
       plain.userPhone = user?.mobile || user?.altPhone || plain.contactPhone || plain.userPhone || '';
-      plain.userRole = (user?.role === 'TECHNICIAN' || isTech) ? 'Technician' : (isOwner ? 'STATION_OWNER' : (user?.role || plain.userRole || plain.context || 'EV User'));
+      plain.userRole = isTech ? 'Technician' : (isOwner ? 'STATION_OWNER' : (isAdmin ? 'ADMIN' : (user?.role || plain.userRole || plain.context || 'EV User')));
       plain.context = plain.userRole;
 
       const rawAvatar = user?.avatar || user?.photo || plain.avatar || plain.userAvatar || plain.photo || null;
@@ -271,30 +272,38 @@ export class PortalCrmSupportService {
       plain.userAvatar = finalAvatar;
       plain.photo = finalAvatar;
 
-      plain.stationName = station?.name || plain.stationName || (plain.stationId ? `Station #${plain.stationId}` : '');
+      plain.stationName = station?.name || plain.stationName || (plain.stationId ? `Station #${plain.stationId}` : '--');
       plain.stationCity = station?.city || plain.stationCity || '';
-      plain.stationAddress = station?.address || station?.location || '';
-      plain.chargerName = charger?.name || plain.chargerName || (plain.chargerId ? `Charger #${plain.chargerId}` : '');
+      plain.stationAddress = station?.address || '';
+      plain.chargerName = charger?.name || plain.chargerName || (plain.chargerId ? `Charger #${plain.chargerId}` : '--');
       plain.chargerType = charger?.chargerType || '';
       plain.subject = plain.subject || (plain.category ? `${plain.category}${plain.description ? `: ${plain.description.substring(0, 45)}` : ''}` : plain.description) || 'Support Request';
+      plain.attachment = plain.attachment || plain.attachmentUrl || '';
+      plain.description = plain.description || plain.subject || '';
 
-      let techNote = '';
-      let techBeforePhotos = [];
-      let techAfterPhotos = [];
-      if (Array.isArray(plain.messages)) {
-        for (let i = plain.messages.length - 1; i >= 0; i--) {
-          const msg = plain.messages[i];
-          if (msg && (msg.type === 'TECHNICIAN_NOTE' || (msg.sender && String(msg.sender).toLowerCase().includes('technician')))) {
-            techNote = msg.note || msg.text || '';
-            if (Array.isArray(msg.beforePhotos) && msg.beforePhotos.length > 0) techBeforePhotos = msg.beforePhotos;
-            if (Array.isArray(msg.afterPhotos) && msg.afterPhotos.length > 0) techAfterPhotos = msg.afterPhotos;
-            break;
-          }
-        }
+      const rawStatus = String(plain.status || '').toLowerCase().trim();
+      if (rawStatus.includes('super') || rawStatus.includes('escalat')) {
+        plain.status = 'Requested to Super Admin';
+      } else if (rawStatus.includes('progress') || rawStatus === 'under_review') {
+        plain.status = 'In Progress';
+      } else if (rawStatus.includes('resolve') || rawStatus.includes('close')) {
+        plain.status = 'Resolved';
+      } else if (rawStatus.includes('awaiting')) {
+        plain.status = 'Awaiting Reply';
+      } else {
+        plain.status = 'Open';
       }
-      plain.technicianNote = techNote || plain.technicianNote || '';
-      plain.techBeforePhotos = techBeforePhotos;
-      plain.techAfterPhotos = techAfterPhotos;
+
+      const rawPriority = String(plain.priority || '').toLowerCase().trim();
+      if (rawPriority === 'urgent' || rawPriority === 'critical') {
+        plain.priority = 'Critical';
+      } else if (rawPriority === 'high') {
+        plain.priority = 'High';
+      } else if (rawPriority === 'low') {
+        plain.priority = 'Low';
+      } else {
+        plain.priority = 'Medium';
+      }
       return plain;
     });
   }

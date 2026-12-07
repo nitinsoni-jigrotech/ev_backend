@@ -124,9 +124,7 @@ export function loadBootstrapConfig(env = process.env) {
     pool.acquire = parseInt(getEnvVarValue('database_pool_acquire', env), 10);
   }
   if (getEnvVarValue('database_pool_idle', env)) pool.idle = parseInt(getEnvVarValue('database_pool_idle', env), 10);
-  if (Object.keys(pool).length > 0) {
-    config.database.pool = pool;
-  }
+  config.database.pool = pool;
 
   const sslRequire = getEnvVarValue('database_ssl_require', env);
   if (sslRequire !== undefined) {

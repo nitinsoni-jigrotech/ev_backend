@@ -146,8 +146,9 @@ describe('services/jakhar-ev module', () => {
       assert.ok(route.stationsAlongRoute.some((s) => s.id === 'st-agra'));
 
       const qr = await svc.scanQrCode({ payload: 'https://api.jakharspowerpoint.com/stations/st-delhi?connectorId=2' });
-      assert.equal(qr.id, 'st-delhi');
-      assert.equal(qr.scannedConnectorId, '2');
+      const qrData = qr?.data || qr;
+      assert.equal(qrData.id, 'st-delhi');
+      assert.equal(qrData.scannedConnectorId, '2');
     });
   });
 

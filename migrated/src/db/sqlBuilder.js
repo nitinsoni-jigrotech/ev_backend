@@ -146,7 +146,9 @@ export function buildSelect(table, options = {}) {
   const qTable = quoteQualified(table);
   const cols =
     Array.isArray(options.columns) && options.columns.length > 0
-      ? options.columns.map(quoteQualified).join(', ')
+      ? options.columns
+          .map((c) => (Array.isArray(c) ? `${quoteQualified(c[0])} AS ${quoteIdent(c[1])}` : quoteQualified(c)))
+          .join(', ')
       : '*';
 
   const { sql: whereSql, params, nextIndex } = buildWhere(options.where || {}, 1);
