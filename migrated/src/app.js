@@ -1,0 +1,174 @@
+import path from 'node:path';
+import express from 'express';
+import cors from 'cors';
+import { getSecurityFlags, RbacRulesLoader } from './config/index.js';
+import { Op, query, runAutoHeal } from './db/index.js';
+import {
+  botShieldMiddleware,
+  createAuthMiddleware,
+  createErrorHandler,
+  ensureUploadDirs,
+  evResponseWrapperMiddleware,
+  notFoundHandler,
+  requestRewriteMiddleware,
+  uploadsFallbackMiddleware,
+} from './middleware/index.js';
+import { buildRouteContainer, registerRoutes } from './routes/index.js';
+
+export async function reconcileOrphanedSessionsOnStartup({ models, logger = console, container = null } = {}) {
+  if (process.env.READ_ONLY_DB === 'true') {
+    logger.warn?.('[STARTUP SELF-HEALING] READ_ONLY_DB=true: skipping orphaned session reconciliation.');
+    return { skipped: true, reconciled: 0 };
+  }
+
+  try {
+    await query(`
+      ALTER TABLE "Bookings" ADD COLUMN IF NOT EXISTS "linkedTxDbId" INTEGER;
+      ALTER TABLE "Bookings" ADD COLUMN IF NOT EXISTS "finalMeterReceived" BOOLEAN DEFAULT false;
+      ALTER TABLE "Bookings" ADD COLUMN IF NOT EXISTS "reversed" BOOLEAN DEFAULT false;
+    `).catch(() => {});
+
+    const Booking = models?.Booking;
+    if (!Booking?.findAll) return { skipped: false, reconciled: 0 };
+
+    const stuckBookings = await Booking.findAll({
+      where: { status: { [Op.in]: ['starting', 'active', 'stopping'] } },
+    });
+
+    const now = Date.now();
+    let reconciled = 0;
+
+    for (const b of stuckBookings) {
+      const startTimeMs = b.startTime ? new Date(b.startTime).getTime() : new Date(b.createdAt).getTime();
+      const ageSeconds = Math.round((now - startTimeMs) / 1000);
+
+      if (b.status === 'starting' && ageSeconds > 120) {
+        if (container?.evBookingService?.cancelBooking) {
+          await container.evBookingService
+            .cancelBooking(b.id, b.userId, null)
+            .catch((err) => logger.warn?.('[STARTUP SELF-HEALING] cancelBooking warning:', err?.message));
+          reconciled += 1;
+        }
+      } else if (b.status === 'stopping' || (b.status === 'active' && ageSeconds > 300)) {
+        if (container?.evBookingService?.stopCharging) {
+          await container.evBookingService
+            .stopCharging(b.id, b.userId, { reason: 'Startup self-healing reconciliation' }, null)
+            .catch((err) => logger.warn?.('[STARTUP SELF-HEALING] stopCharging warning:', err?.message));
+          reconciled += 1;
+        }
+      }
+    }
+
+    logger.info?.(`[STARTUP SELF-HEALING] Completed check (scanned=${stuckBookings.length}, reconciled=${reconciled}).`);
+    return { skipped: false, scanned: stuckBookings.length, reconciled };
+  } catch (err) {
+    logger.error?.('[STARTUP SELF-HEALING ERROR]', err?.message || err);
+    return { skipped: false, error: err?.message || String(err), reconciled: 0 };
+  }
+}
+
+export async function ensureStartupSchemaAndCrons({
+  container,
+  logger = console,
+  startCrons = true,
+} = {}) {
+  await runAutoHeal(logger).catch((err) => logger.warn?.('runAutoHeal warning:', err?.message || err));
+  if (container?.cronJobsService?.ensureAdminColumns) {
+    await container.cronJobsService.ensureAdminColumns().catch((err) =>
+      logger.warn?.('ensureAdminColumns warning:', err?.message || err),
+    );
+  }
+
+  const intervals = [];
+  let startupDelayTimer = null;
+
+  if (startCrons) {
+    startupDelayTimer = setTimeout(() => {
+      const campaignTimer = setInterval(() => {
+        container?.cronJobsService?.runOfferScheduleCron?.().catch((err) =>
+          logger.error?.('[OFFER CRON] error:', err?.message || err),
+        );
+        container?.cronJobsService?.runNotificationScheduleCron?.().catch((err) =>
+          logger.error?.('[NOTIFICATION CRON] error:', err?.message || err),
+        );
+      }, 15_000);
+      if (typeof campaignTimer.unref === 'function') campaignTimer.unref();
+      intervals.push(campaignTimer);
+    }, 30_000);
+    if (typeof startupDelayTimer.unref === 'function') startupDelayTimer.unref();
+
+    const bookingTimer = setInterval(() => {
+      container?.cronJobsService?.runBookingAutomationCron?.().catch((err) =>
+        logger.error?.('[BOOKING CRON] error:', err?.message || err),
+      );
+      container?.cronJobsService?.runAutoSettlementCron?.().catch((err) =>
+        logger.error?.('[SETTLEMENT CRON] error:', err?.message || err),
+      );
+    }, 60_000);
+    if (typeof bookingTimer.unref === 'function') bookingTimer.unref();
+    intervals.push(bookingTimer);
+
+    const paymentReconcileTimer = setInterval(() => {
+      container?.payuFinanceService?.reconcilePendingTopUps?.().catch((err) =>
+        logger.error?.('[PAYMENT CRON] error:', err?.message || err),
+      );
+    }, 5 * 60_000);
+    if (typeof paymentReconcileTimer.unref === 'function') paymentReconcileTimer.unref();
+    intervals.push(paymentReconcileTimer);
+  }
+
+  return {
+    stopTimers: () => {
+      if (startupDelayTimer) clearTimeout(startupDelayTimer);
+      for (const timer of intervals) clearInterval(timer);
+      container?.cronJobsService?.stopTimers?.();
+    },
+  };
+}
+
+export function createExpressApp(options = {}) {
+  const logger = options.logger || console;
+  const app = express();
+  const uploadDir = options.uploadDir || path.resolve(process.cwd(), 'uploads');
+  const securityFlags = options.securityFlags || getSecurityFlags();
+  const rbacLoader = options.rbacLoader || new RbacRulesLoader();
+
+  app.set('trust proxy', true);
+  app.use(
+    cors({
+      origin: '*',
+      credentials: true,
+      methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+    }),
+  );
+
+  app.use(botShieldMiddleware);
+  app.use(requestRewriteMiddleware(logger));
+
+  ensureUploadDirs(uploadDir);
+  app.use('/uploads', express.static(uploadDir));
+  app.use(uploadsFallbackMiddleware);
+
+  app.use(express.json({ limit: '20mb' }));
+  app.use(express.urlencoded({ extended: true, limit: '20mb' }));
+
+  app.use(evResponseWrapperMiddleware);
+
+  if (!options.disableAuth) {
+    app.use(
+      createAuthMiddleware({
+        securityFlags,
+        rbacLoader,
+        logger,
+      }),
+    );
+  }
+
+  const container = options.container || buildRouteContainer(options.containerDeps || { logger });
+  const { routers } = registerRoutes(app, { container });
+
+  app.use(notFoundHandler);
+  app.use(createErrorHandler(logger));
+
+  return { app, container, routers };
+}

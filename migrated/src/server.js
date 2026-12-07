@@ -1,0 +1,461 @@
+import http from 'node:http';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { initConfig, DEFAULT_TENANT_ID, OCPPVersion } from './config/index.js';
+import { closeDbPool, getDbPool } from './db/index.js';
+import { HealthCheckService } from './health/HealthCheckService.js';
+import { createJakharModels, RepositoryStore } from './models/index.js';
+import {
+  buildRouteContainer,
+} from './routes/routeUtils.js';
+import {
+  CertificateAuthorityService,
+  CertificatesModule,
+  ConfigurationModule,
+  EVDriverModule,
+  IdGenerator,
+  InternalSmartCharging,
+  MessageRouterImpl,
+  MonitoringModule,
+  RealTimeAuthorizer,
+  ReportingModule,
+  SmartChargingModule,
+  TenantModule,
+  TransactionsModule,
+  WebhookDispatcher,
+} from './services/core-ocpp/index.js';
+import {
+  BrokerAwareMessageSender,
+  RabbitMQChannelManager,
+  RabbitMQConnectionManager,
+  RabbitMqReceiver,
+  RabbitMqSender,
+} from './utils/queue.js';
+import { MemoryCache, RedisCache } from './utils/cache.js';
+import { createLogger } from './utils/logger.js';
+import { OCPPValidator } from './utils/ocppValidator.js';
+import { LocalStorage } from './utils/storage.js';
+import {
+  Authenticator,
+  BasicAuthenticationFilter,
+  ConnectedStationFilter,
+  NetworkProfileFilter,
+  UnknownStationFilter,
+  WebsocketNetworkConnection,
+  registerWebsockets,
+} from './websockets/index.js';
+import {
+  createExpressApp,
+  ensureStartupSchemaAndCrons,
+  reconcileOrphanedSessionsOnStartup,
+} from './app.js';
+
+export class CitrineExpressServer {
+  constructor(options = {}) {
+    this.options = options;
+    this.logger = options.logger || null;
+    this.bootstrapConfig = options.bootstrapConfig || null;
+    this.systemConfig = options.systemConfig || null;
+    this.securityFlags = options.securityFlags || null;
+    this.cache = null;
+    this.models = null;
+    this.repositories = null;
+    this.connectionManager = null;
+    this.channelManager = null;
+    this.router = null;
+    this.networkConnection = null;
+    this.ocppModules = {};
+    this.healthCheckService = null;
+    this.app = null;
+    this.httpServer = null;
+    this.websockets = null;
+    this.cronHandle = null;
+    this.container = null;
+    this._isShuttingDown = false;
+    this._signalHandlers = [];
+  }
+
+  async initialize() {
+    if (!this.bootstrapConfig || !this.systemConfig) {
+      const cfg = await initConfig();
+      this.bootstrapConfig = cfg.bootstrapConfig;
+      this.systemConfig = cfg.systemConfig;
+      this.securityFlags = cfg.securityFlags;
+    }
+
+    this.logger = this.logger || createLogger(this.systemConfig);
+    getDbPool();
+
+    // Cache: Redis if configured, fallback to MemoryCache
+    const redisCfg = this.systemConfig?.util?.cache?.redis;
+    if (this.options.cache) {
+      this.cache = this.options.cache;
+    } else if (redisCfg?.host && redisCfg?.port) {
+      this.cache = new RedisCache(
+        { socket: { host: redisCfg.host, port: Number(redisCfg.port) }, password: redisCfg.password },
+        this.logger,
+      );
+    } else {
+      this.cache = new MemoryCache();
+    }
+
+    this.models = this.options.models || createJakharModels(this.logger);
+    this.repositories = this.options.repositories || new RepositoryStore(this.logger);
+
+    const fileStorage = new LocalStorage(
+      this.bootstrapConfig?.fileAccess?.local?.defaultFilePath || path.resolve(process.cwd(), 'data'),
+      '',
+    );
+    const ocppValidator = new OCPPValidator(this.logger);
+    const idGenerator = new IdGenerator(this.repositories.chargingStationSequenceRepository);
+    const smartChargingService = new InternalSmartCharging(this.repositories.chargingProfileRepository, this.logger);
+    const certificateAuthorityService = new CertificateAuthorityService(
+      this.systemConfig,
+      this.cache,
+      this.logger,
+      undefined,
+      undefined,
+      fileStorage,
+    );
+    const realTimeAuthorizer = new RealTimeAuthorizer(
+      this.repositories.locationRepository,
+      this.systemConfig,
+      this.logger,
+    );
+
+    // Optional RabbitMQ connection
+    const amqpUrl = this.systemConfig?.util?.messageBroker?.amqp?.url;
+    const amqpExchange = this.systemConfig?.util?.messageBroker?.amqp?.exchange || 'citrineos';
+    if (amqpUrl && this.options.connectBroker !== false) {
+      this.connectionManager = new RabbitMQConnectionManager(
+        this.systemConfig.maxReconnectDelay || 30,
+        amqpUrl,
+        this.logger,
+      );
+      this.channelManager = new RabbitMQChannelManager(this.connectionManager, this.logger);
+      await this.connectionManager.connect().catch((err) => {
+        this.logger.warn?.('RabbitMQ initial connect warning (running in degraded/local mode):', err?.message || err);
+      });
+    }
+
+    const createSender = () => {
+      if (this.connectionManager && this.channelManager) {
+        const inner = new RabbitMqSender(amqpExchange, this.connectionManager, this.channelManager, this.logger);
+        return new BrokerAwareMessageSender(
+          inner,
+          this.connectionManager,
+          this.systemConfig.maxCallLengthSeconds || 30,
+          this.logger,
+        );
+      }
+      return {
+        sendRequest: async () => ({ success: false, payload: 'Broker not connected' }),
+        sendResponse: async () => ({ success: false, payload: 'Broker not connected' }),
+        shutdown: async () => {},
+      };
+    };
+
+    const createHandler = () => {
+      if (this.channelManager) {
+        return new RabbitMqReceiver(this.systemConfig, this.channelManager, this.logger);
+      }
+      return {
+        init: async () => {},
+        subscribe: async () => true,
+        unsubscribe: async () => true,
+        shutdown: async () => {},
+      };
+    };
+
+    const webhookDispatcher = new WebhookDispatcher(
+      this.repositories.ocppMessageRepository,
+      this.repositories.subscriptionRepository,
+      this.logger,
+    );
+
+    this.router = new MessageRouterImpl(
+      this.systemConfig,
+      this.cache,
+      createSender(),
+      createHandler(),
+      webhookDispatcher,
+      async () => {},
+      this.logger,
+      ocppValidator,
+      this.repositories.locationRepository,
+      this.models,
+    );
+
+    const authenticator = new Authenticator(
+      new UnknownStationFilter(this.repositories.locationRepository, this.logger),
+      new ConnectedStationFilter(this.cache, this.logger),
+      new NetworkProfileFilter(this.repositories.deviceModelRepository, this.logger),
+      new BasicAuthenticationFilter(this.repositories.deviceModelRepository, this.logger),
+      this.logger,
+    );
+
+    this.networkConnection = new WebsocketNetworkConnection(
+      this.systemConfig,
+      this.cache,
+      authenticator,
+      this.router,
+      fileStorage,
+      this.logger,
+      this.repositories.locationRepository.doesChargingStationExistByStationId.bind(
+        this.repositories.locationRepository,
+      ),
+      async (tenantId) => {
+        const t = await this.repositories.tenantRepository.readByKey(tenantId, tenantId).catch(() => null);
+        return t?.maxChargingStations ?? null;
+      },
+      this.connectionManager,
+      { deferStart: this.options.deferWebsocketStart ?? false },
+    );
+
+    this.ocppModules = {
+      certificates: new CertificatesModule(
+        this.systemConfig,
+        this.cache,
+        createSender(),
+        createHandler(),
+        fileStorage,
+        this.networkConnection,
+        this.logger,
+        ocppValidator,
+        this.repositories,
+        certificateAuthorityService,
+      ),
+      configuration: new ConfigurationModule(
+        this.systemConfig,
+        this.cache,
+        createSender(),
+        createHandler(),
+        this.logger,
+        ocppValidator,
+        this.repositories,
+        idGenerator,
+        this.models,
+      ),
+      evdriver: new EVDriverModule(
+        this.systemConfig,
+        this.cache,
+        createSender(),
+        createHandler(),
+        this.logger,
+        ocppValidator,
+        this.repositories,
+        idGenerator,
+        this.models,
+      ),
+      monitoring: new MonitoringModule(
+        this.systemConfig,
+        this.cache,
+        createSender(),
+        createHandler(),
+        this.logger,
+        ocppValidator,
+        this.repositories,
+      ),
+      reporting: new ReportingModule(
+        this.systemConfig,
+        this.cache,
+        createSender(),
+        createHandler(),
+        this.logger,
+        ocppValidator,
+        this.repositories,
+      ),
+      smartcharging: new SmartChargingModule(
+        this.systemConfig,
+        this.cache,
+        createSender(),
+        createHandler(),
+        this.logger,
+        ocppValidator,
+        this.repositories,
+        smartChargingService,
+        idGenerator,
+      ),
+      transactions: new TransactionsModule(
+        this.systemConfig,
+        this.cache,
+        fileStorage,
+        createSender(),
+        createHandler(),
+        this.logger,
+        ocppValidator,
+        this.repositories,
+        realTimeAuthorizer,
+        [],
+        this.models,
+      ),
+      tenant: new TenantModule(
+        this.systemConfig,
+        this.cache,
+        createSender(),
+        createHandler(),
+        this.logger,
+        ocppValidator,
+        this.repositories,
+      ),
+      ocpprouter: this.router,
+    };
+
+    if (this.options.initModuleHandlers !== false) {
+      for (const mod of Object.values(this.ocppModules)) {
+        if (typeof mod?.initHandlers === 'function') {
+          await mod.initHandlers().catch((err) =>
+            this.logger.warn?.('Module initHandlers warning:', err?.message || err),
+          );
+        }
+      }
+    }
+
+    this.healthCheckService = new HealthCheckService(
+      this.networkConnection,
+      this.connectionManager,
+      this.cache,
+      this.systemConfig.maxCallLengthSeconds || 60,
+      this.logger,
+    );
+
+    this.container = buildRouteContainer({
+      logger: this.logger,
+      models: this.models,
+      repositories: this.repositories,
+      cache: this.cache,
+      healthCheckService: this.healthCheckService,
+      ocppModules: this.ocppModules,
+      networkConnection: this.networkConnection,
+      ocppSender: this.ocppModules.evdriver,
+    });
+
+    const { app } = createExpressApp({
+      logger: this.logger,
+      securityFlags: this.securityFlags,
+      container: this.container,
+      disableAuth: this.options.disableAuth,
+    });
+
+    this.app = app;
+    this.httpServer = http.createServer(app);
+    this.websockets = registerWebsockets({
+      httpServer: this.httpServer,
+      app: this.app,
+      models: this.models,
+      logger: this.logger,
+    });
+    this.container.io = this.websockets.io;
+    if (this.container.stationOwnerService) {
+      this.container.stationOwnerService.io = this.websockets.io;
+    }
+
+    return this;
+  }
+
+  async start() {
+    await this.initialize();
+    const host = this.systemConfig?.centralSystem?.host || '0.0.0.0';
+    const port = Number(this.systemConfig?.centralSystem?.port || 8080);
+
+    await new Promise((resolve, reject) => {
+      this.httpServer.once('error', reject);
+      this.httpServer.listen(port, host, () => resolve());
+    });
+
+    this.logger.info?.(`Server listening on http://${host}:${port} (tenant=${DEFAULT_TENANT_ID}, ocpp=${OCPPVersion.OCPP2_0_1})`);
+
+    if (this.options.runStartupTasks !== false) {
+      this.cronHandle = await ensureStartupSchemaAndCrons({
+        container: this.container,
+        logger: this.logger,
+        startCrons: this.options.startCrons !== false,
+      });
+      await reconcileOrphanedSessionsOnStartup({
+        models: this.models,
+        logger: this.logger,
+        container: this.container,
+      });
+    }
+
+    if (this.options.registerSignals !== false) {
+      for (const sig of ['SIGINT', 'SIGTERM', 'SIGQUIT']) {
+        const handler = () => {
+          this.shutdown().catch((err) => {
+            this.logger.error?.('Graceful shutdown failed:', err);
+            process.exit(1);
+          });
+        };
+        process.on(sig, handler);
+        this._signalHandlers.push([sig, handler]);
+      }
+    }
+
+    return this;
+  }
+
+  async shutdown() {
+    if (this._isShuttingDown) return;
+    this._isShuttingDown = true;
+
+    this.logger?.info?.('Graceful shutdown initiated');
+    this.healthCheckService?.shutdown();
+    this.cronHandle?.stopTimers?.();
+
+    const graceMs = Number(this.systemConfig?.shutdownGracePeriodSeconds || 30) * 1000;
+    const forceTimer = setTimeout(() => {
+      this.logger?.error?.('Shutdown timed out, forcing exit');
+      process.exit(1);
+    }, graceMs);
+    if (typeof forceTimer.unref === 'function') forceTimer.unref();
+
+    for (const [sig, handler] of this._signalHandlers) {
+      process.off(sig, handler);
+    }
+    this._signalHandlers = [];
+
+    if (this.websockets?.shutdown) {
+      await this.websockets.shutdown().catch(() => {});
+    }
+
+    if (this.httpServer?.listening) {
+      await new Promise((resolve) => this.httpServer.close(() => resolve()));
+    }
+
+    await this.networkConnection?.shutdown?.().catch(() => {});
+    await this.router?.shutdown?.().catch(() => {});
+
+    for (const mod of Object.values(this.ocppModules || {})) {
+      if (mod !== this.router && typeof mod?.shutdown === 'function') {
+        await mod.shutdown().catch(() => {});
+      }
+    }
+
+    await this.channelManager?.closeAll?.().catch(() => {});
+    await this.connectionManager?.close?.().catch(() => {});
+
+    if (typeof this.cache?.disconnect === 'function') {
+      await this.cache.disconnect().catch(() => {});
+    }
+
+    await closeDbPool().catch(() => {});
+    clearTimeout(forceTimer);
+    this.logger?.info?.('Shutdown complete');
+  }
+}
+
+export async function main() {
+  const srv = new CitrineExpressServer();
+  await srv.start();
+  return srv;
+}
+
+const isEntrypoint =
+  process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+
+if (isEntrypoint) {
+  main().catch((err) => {
+    console.error('Failed to start server:', err);
+    process.exit(1);
+  });
+}
