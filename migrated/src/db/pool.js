@@ -49,6 +49,10 @@ export function setDbPool(pool) {
   defaultPool = pool;
 }
 
+export function hasDbPool() {
+  return Boolean(defaultPool);
+}
+
 export function getDbPool() {
   if (!defaultPool) {
     throw new Error('Database pool is not initialized. Call initDbPool() first.');

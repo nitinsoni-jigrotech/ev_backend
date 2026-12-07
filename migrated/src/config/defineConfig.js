@@ -126,6 +126,7 @@ export function defineConfig(inputConfig, envVars = process.env) {
       redis: {
         host: envVars.REDIS_HOST,
         port: envVars.REDIS_PORT ? parseInt(envVars.REDIS_PORT, 10) : 6379,
+        ...(envVars.REDIS_PASSWORD ? { password: envVars.REDIS_PASSWORD } : {}),
       },
     };
   }

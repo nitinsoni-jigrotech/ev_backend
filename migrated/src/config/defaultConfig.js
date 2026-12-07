@@ -176,7 +176,13 @@ export function createDefaultConfig(env = process.env) {
         cache: env.REDIS_URL
           ? { redis: { url: env.REDIS_URL } }
           : env.REDIS_HOST
-            ? { redis: { host: env.REDIS_HOST, port: Number(env.REDIS_PORT || 6379) } }
+            ? {
+                redis: {
+                  host: env.REDIS_HOST,
+                  port: Number(env.REDIS_PORT || 6379),
+                  ...(env.REDIS_PASSWORD ? { password: env.REDIS_PASSWORD } : {}),
+                },
+              }
             : { memory: true },
         messageBroker: {
           amqp: {

@@ -18,11 +18,13 @@ export default {
       env: {
         NODE_ENV: 'development',
         APP_ENV: 'local',
+        APP_NAME: 'all',
         PORT: 8080,
       },
       env_production: {
         NODE_ENV: 'production',
         APP_ENV: 'production',
+        APP_NAME: 'all',
         PORT: 8080,
       },
     },

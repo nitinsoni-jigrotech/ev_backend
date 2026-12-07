@@ -169,6 +169,7 @@ export class WebsocketNetworkConnection {
     }
     await Promise.all(closePromises);
     for (const srv of this._httpServersMap.values()) {
+      srv.closeIdleConnections?.();
       await new Promise((resolve) => srv.close(() => resolve()));
     }
   }

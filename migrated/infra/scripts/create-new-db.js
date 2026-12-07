@@ -71,19 +71,30 @@ export async function createNewDatabase(options = {}) {
   const targetClient = clientFactory({
     host: cfg.host,
     port: cfg.port,
-    user: cfg.targetUser === cfg.adminUser ? cfg.adminUser : cfg.adminUser,
+    user: cfg.adminUser,
     password: cfg.adminPassword,
     database: cfg.targetDb,
   });
 
   await targetClient.connect();
   try {
-    const sqlDir = path.join(migratedRoot, 'infra', 'sql');
-    const schemaSql = fs.readFileSync(path.join(sqlDir, '001_schema.sql'), 'utf8');
-    const seedSql = fs.readFileSync(path.join(sqlDir, '002_seed_defaults.sql'), 'utf8');
+    await targetClient.query('CREATE EXTENSION IF NOT EXISTS postgis;');
+    await targetClient.query('CREATE EXTENSION IF NOT EXISTS pgcrypto;');
 
-    await targetClient.query(schemaSql);
-    await targetClient.query(seedSql);
+    const sqlDir = path.join(migratedRoot, 'infra', 'sql');
+    if (options.schemaSqlPath) {
+      const customSchemaSql = fs.readFileSync(options.schemaSqlPath, 'utf8');
+      await targetClient.query(customSchemaSql);
+    } else if (!options.skipSchemaLoad) {
+      const schemaSql = fs.readFileSync(path.join(sqlDir, '001_schema.sql'), 'utf8');
+      await targetClient.query(schemaSql);
+    }
+
+    if (!options.skipSeed) {
+      const seedSql = fs.readFileSync(path.join(sqlDir, '002_seed_defaults.sql'), 'utf8');
+      await targetClient.query(seedSql);
+    }
+
     await targetClient.query(`GRANT ALL PRIVILEGES ON ALL TABLES IN SCHEMA public TO "${cfg.targetUser}";`);
     await targetClient.query(`GRANT ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA public TO "${cfg.targetUser}";`);
   } finally {
@@ -97,7 +108,13 @@ const isEntrypoint =
   process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
 
 if (isEntrypoint) {
-  createNewDatabase()
+  const args = new Set(process.argv.slice(2));
+  const schemaPathArg = process.argv.find((a) => a.startsWith('--schema-file='))?.split('=')[1];
+  createNewDatabase({
+    skipSchemaLoad: args.has('--create-db-only'),
+    skipSeed: args.has('--skip-seed'),
+    schemaSqlPath: schemaPathArg ? path.resolve(schemaPathArg) : undefined,
+  })
     .then((res) => {
       console.log(`Database "${res.created}" ready (owner=${res.owner}).`);
     })

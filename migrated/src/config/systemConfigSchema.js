@@ -192,6 +192,7 @@ export const systemConfigSchema = z
               z.object({
                 host: z.string(),
                 port: z.number().int().min(1),
+                password: z.string().optional(),
               }),
               z.object({
                 url: z.string().refine((v) => v.startsWith('redis://') || v.startsWith('rediss://'), {

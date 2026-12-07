@@ -2,7 +2,7 @@ import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { initConfig, DEFAULT_TENANT_ID, OCPPVersion } from './config/index.js';
-import { closeDbPool, getDbPool } from './db/index.js';
+import { closeDbPool, getDbPool, hasDbPool, initDbPool } from './db/index.js';
 import { HealthCheckService } from './health/HealthCheckService.js';
 import { createJakharModels, RepositoryStore } from './models/index.js';
 import {
@@ -84,17 +84,24 @@ export class CitrineExpressServer {
     }
 
     this.logger = this.logger || createLogger(this.systemConfig);
-    getDbPool();
+    if (!hasDbPool()) {
+      await initDbPool(this.bootstrapConfig.database, this.logger);
+    } else {
+      getDbPool();
+    }
 
     // Cache: Redis if configured, fallback to MemoryCache
     const redisCfg = this.systemConfig?.util?.cache?.redis;
     if (this.options.cache) {
       this.cache = this.options.cache;
-    } else if (redisCfg?.host && redisCfg?.port) {
-      this.cache = new RedisCache(
-        { socket: { host: redisCfg.host, port: Number(redisCfg.port) }, password: redisCfg.password },
-        this.logger,
-      );
+    } else if (redisCfg?.url || (redisCfg?.host && redisCfg?.port)) {
+      const clientOpts = redisCfg.url
+        ? { url: redisCfg.url }
+        : {
+            socket: { host: redisCfg.host, port: Number(redisCfg.port) },
+            ...(redisCfg.password ? { password: redisCfg.password } : {}),
+          };
+      this.cache = new RedisCache(clientOpts, this.logger);
     } else {
       this.cache = new MemoryCache();
     }
@@ -209,8 +216,11 @@ export class CitrineExpressServer {
         return t?.maxChargingStations ?? null;
       },
       this.connectionManager,
-      { deferStart: this.options.deferWebsocketStart ?? false },
+      { deferStart: true },
     );
+    if (!this.options.deferWebsocketStart) {
+      await this.networkConnection.start();
+    }
 
     this.ocppModules = {
       certificates: new CertificatesModule(
@@ -356,7 +366,7 @@ export class CitrineExpressServer {
   async start() {
     await this.initialize();
     const host = this.systemConfig?.centralSystem?.host || '0.0.0.0';
-    const port = Number(this.systemConfig?.centralSystem?.port || 8080);
+    const port = Number(this.systemConfig?.centralSystem?.port ?? 8080);
 
     await new Promise((resolve, reject) => {
       this.httpServer.once('error', reject);
@@ -381,10 +391,14 @@ export class CitrineExpressServer {
     if (this.options.registerSignals !== false) {
       for (const sig of ['SIGINT', 'SIGTERM', 'SIGQUIT']) {
         const handler = () => {
-          this.shutdown().catch((err) => {
-            this.logger.error?.('Graceful shutdown failed:', err);
-            process.exit(1);
-          });
+          this.shutdown()
+            .then(() => {
+              if (this.options.exitOnSignal !== false) process.exit(0);
+            })
+            .catch((err) => {
+              this.logger.error?.('Graceful shutdown failed:', err);
+              process.exit(1);
+            });
         };
         process.on(sig, handler);
         this._signalHandlers.push([sig, handler]);
@@ -419,6 +433,7 @@ export class CitrineExpressServer {
     }
 
     if (this.httpServer?.listening) {
+      this.httpServer.closeIdleConnections?.();
       await new Promise((resolve) => this.httpServer.close(() => resolve()));
     }
 

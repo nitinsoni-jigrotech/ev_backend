@@ -20,8 +20,19 @@ Branch: `migration/nodejs-express`
 | routes | done | All Express routers (OCPP Data/Message, AuthV1, EV, PayU, Admin, SuperAdmin, CRM, Owner, Tech, Screen, Bookmarks, Health) |
 | websockets | done | OCPP WebSocketNetworkConnection (ws), Socket.IO (/socket.io), EV Live Charging WS |
 | app-entry | done | Express app assembly, startup self-healing, graceful shutdown |
-| infra-native | done | .env.example, ecosystem.config.js, Nginx, create-new-db scripts, 001_schema.sql, 002_seed_defaults.sql, README.md (`tests/infra-native.test.js`) |
+| infra-native | done | .env.example, ecosystem.config.js (single fork, `APP_NAME=all`), start/stop scripts (`sh`/`ps1`), Nginx WS/Socket.IO config, `create-new-db` (`pg_dump --schema-only` + manual opt-in data copy), `001_schema.sql`, `002_seed_defaults.sql`, `003_optional_data_copy_post.sql`, port & native setup docs in `README.md`, `initDbPool`/graceful shutdown fixes (`tests/infra-native.test.js` 9/9 pass) |
 | parity-verification | done | End-to-end API, AuthV1, EV/PayU/Invoice, Portal, Source Bugs & WS parity suite (`tests/parity/parity-e2e.test.js`, `tests/parity-verification.test.js`), plus `RepositoryStore`, `evRouter /v1/stations` & `ocppRouter` wiring fixes |
+
+---
+
+## Phase 3 Verification & Sandbox Notes
+- **Mocked / Skipped Live Services (no live PostgreSQL, RabbitMQ, Redis, Nginx, or PM2 daemon in sandbox):**
+  - `create-new-db` SQL provisioning (`CREATE DATABASE`, `CREATE EXTENSION postgis`, `001_schema.sql`, `002_seed_defaults.sql`) verified against a mocked `pg.Client` (`tests/infra-native.test.js`). Live `psql` / `pg_dump --schema-only` / manual opt-in `--data-only` execution requires a running PostgreSQL+PostGIS server.
+  - RabbitMQ (`amqp://127.0.0.1:5672/jakhar_ev_new`) and Redis were not started in the sandbox; health/shutdown tests ran with `connectBroker: false` and `MemoryCache`.
+  - Sandbox blocks outbound loopback TCP `fetch()` (`EACCES 127.0.0.1:<port>`), so `/health`, `/health/live`, and `/health/ready` were verified against live `CitrineExpressServer` instances (`httpServer` + `WebsocketNetworkConnection` bound on ephemeral ports) via in-process `invokeExpressApp`, plus a spawned child process verifying `SIGINT` graceful shutdown (`503` readiness transition, socket/DB pool closure, exit code `0`).
+  - Windows WSL `bash -n` returned `Bash/E_ACCESSDENIED` in sandbox and Git Bash was not installed; `.sh` scripts (`start.sh`, `stop.sh`, `create-new-db.sh`) were verified for LF line endings (`\n`) rather than executed on Linux.
+  - PowerShell script syntax (`start.ps1`, `stop.ps1`, `create-new-db.ps1`) verified with `[System.Management.Automation.Language.Parser]::ParseFile`.
+  - `nginx -t` and `pm2 startOrReload` were not executed live (no Nginx/PM2 daemon running in sandbox).
 
 ---
 
