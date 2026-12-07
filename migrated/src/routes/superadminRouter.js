@@ -218,6 +218,11 @@ export function createSuperadminRouter(container) {
   router.get('/data/superadmin/roles', asyncHandler(async (_req, res) => res.json(await adminUsersService.getRolesList())));
   router.get('/data/superadmin/audit-logs', asyncHandler(async (_req, res) => res.json(await adminUsersService.getAuditLogs())));
 
+  router.get('/data/superadmin/masters/locations', asyncHandler(async (_req, res) => res.json(await adminStationsChargersService.getLocationsMaster())));
+  router.post('/data/superadmin/masters/locations', asyncHandler(async (req, res) => res.json(await adminStationsChargersService.createLocationMaster(req.body, req.query))));
+  router.put('/data/superadmin/masters/locations/:id', asyncHandler(async (req, res) => res.json(await adminStationsChargersService.updateLocationMaster(req.params.id, req.body))));
+  router.delete('/data/superadmin/masters/locations/:id', asyncHandler(async (req, res) => res.json(await adminStationsChargersService.deleteLocationMaster(req.params.id))));
+
   router.get('/data/superadmin/website/queries', asyncHandler(async (_req, res) => res.json(await portalCrmSupportService.getWebsiteQueries())));
   router.put('/data/superadmin/website/queries/:id/resolve', asyncHandler(async (req, res) => res.json(await portalCrmSupportService.resolveWebsiteQuery(req))));
   router.delete('/data/superadmin/website/queries/:id', asyncHandler(async (req, res) => res.json(await portalCrmSupportService.deleteWebsiteQuery(req))));

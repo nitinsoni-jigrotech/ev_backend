@@ -174,6 +174,12 @@ export class CitrineExpressServer {
       };
     };
 
+    const fullSystemConfig = {
+      ...(this.bootstrapConfig || {}),
+      ...(this.systemConfig || {}),
+    };
+    this._config = fullSystemConfig;
+
     const webhookDispatcher = new WebhookDispatcher(
       this.repositories.ocppMessageRepository,
       this.repositories.subscriptionRepository,
@@ -181,7 +187,7 @@ export class CitrineExpressServer {
     );
 
     this.router = new MessageRouterImpl(
-      this.systemConfig,
+      fullSystemConfig,
       this.cache,
       createSender(),
       createHandler(),
@@ -224,7 +230,7 @@ export class CitrineExpressServer {
 
     this.ocppModules = {
       certificates: new CertificatesModule(
-        this.systemConfig,
+        fullSystemConfig,
         this.cache,
         createSender(),
         createHandler(),
@@ -236,7 +242,7 @@ export class CitrineExpressServer {
         certificateAuthorityService,
       ),
       configuration: new ConfigurationModule(
-        this.systemConfig,
+        fullSystemConfig,
         this.cache,
         createSender(),
         createHandler(),
@@ -247,7 +253,7 @@ export class CitrineExpressServer {
         this.models,
       ),
       evdriver: new EVDriverModule(
-        this.systemConfig,
+        fullSystemConfig,
         this.cache,
         createSender(),
         createHandler(),
@@ -258,7 +264,7 @@ export class CitrineExpressServer {
         this.models,
       ),
       monitoring: new MonitoringModule(
-        this.systemConfig,
+        fullSystemConfig,
         this.cache,
         createSender(),
         createHandler(),
@@ -267,7 +273,7 @@ export class CitrineExpressServer {
         this.repositories,
       ),
       reporting: new ReportingModule(
-        this.systemConfig,
+        fullSystemConfig,
         this.cache,
         createSender(),
         createHandler(),
@@ -276,7 +282,7 @@ export class CitrineExpressServer {
         this.repositories,
       ),
       smartcharging: new SmartChargingModule(
-        this.systemConfig,
+        fullSystemConfig,
         this.cache,
         createSender(),
         createHandler(),
@@ -287,7 +293,7 @@ export class CitrineExpressServer {
         idGenerator,
       ),
       transactions: new TransactionsModule(
-        this.systemConfig,
+        fullSystemConfig,
         this.cache,
         fileStorage,
         createSender(),
@@ -300,7 +306,7 @@ export class CitrineExpressServer {
         this.models,
       ),
       tenant: new TenantModule(
-        this.systemConfig,
+        fullSystemConfig,
         this.cache,
         createSender(),
         createHandler(),
@@ -338,6 +344,7 @@ export class CitrineExpressServer {
       ocppModules: this.ocppModules,
       networkConnection: this.networkConnection,
       ocppSender: this.ocppModules.evdriver,
+      systemConfig: fullSystemConfig,
     });
 
     const { app } = createExpressApp({

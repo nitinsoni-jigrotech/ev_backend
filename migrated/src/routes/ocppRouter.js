@@ -1,11 +1,31 @@
 import express from 'express';
-import { OCPP_CallAction, OCPPVersion } from '../config/index.js';
+import { ConfigStoreFactory, OCPP_CallAction, OCPPVersion } from '../config/index.js';
 import { asyncHandler, parseOcppIdentifiers } from './routeUtils.js';
 
 export function createOcppRouter(container) {
   const router = express.Router();
   const repos = container.repositories || {};
   const modules = container.ocppModules || {};
+
+  for (const modPrefix of ['ocpprouter', 'certificates', 'configuration', 'evdriver', 'monitoring', 'transactions']) {
+    router.get(`/data/${modPrefix}/systemConfig`, (_req, res) => {
+      const mod = modules[modPrefix];
+      return res.json(mod?.config || container.systemConfig || mod?._config || {});
+    });
+    router.put(
+      `/data/${modPrefix}/systemConfig`,
+      asyncHandler(async (req, res) => {
+        const nextCfg = req.body || {};
+        await ConfigStoreFactory.getInstance().saveConfig(nextCfg);
+        if (modules[modPrefix]) {
+          modules[modPrefix].config = nextCfg;
+          modules[modPrefix]._config = nextCfg;
+        }
+        container.systemConfig = nextCfg;
+        return res.status(200).send();
+      }),
+    );
+  }
 
   const dispatchOcppCall = (moduleKey, protocol, action) =>
     asyncHandler(async (req, res) => {
@@ -90,40 +110,42 @@ export function createOcppRouter(container) {
 
   // Configuration Data API
   router.get(
-    '/data/configuration/bootConfig',
+    ['/data/configuration/boot', '/data/configuration/bootConfig'],
     asyncHandler(async (req, res) => {
       const { tenantId } = parseOcppIdentifiers(req.query);
-      const stationId = String(req.query?.stationId || '');
+      const stationId = String(req.query?.ocppConnectionName || req.query?.stationId || '');
       const row = await repos.bootRepository?.readByKey?.(tenantId, stationId);
       return res.json(row || null);
     }),
   );
 
   router.put(
-    '/data/configuration/bootConfig',
+    ['/data/configuration/boot', '/data/configuration/bootConfig'],
     asyncHandler(async (req, res) => {
       const { tenantId } = parseOcppIdentifiers(req.query);
-      const stationId = String(req.query?.stationId || '');
+      const stationId = String(req.query?.ocppConnectionName || req.query?.stationId || '');
       const row = await repos.bootRepository?.createOrUpdateByKey?.(tenantId, req.body || {}, stationId);
       return res.json(row || { success: true });
     }),
   );
 
   router.delete(
-    '/data/configuration/bootConfig',
+    ['/data/configuration/boot', '/data/configuration/bootConfig'],
     asyncHandler(async (req, res) => {
       const { tenantId } = parseOcppIdentifiers(req.query);
-      const stationId = String(req.query?.stationId || '');
+      const stationId = String(req.query?.ocppConnectionName || req.query?.stationId || '');
       const row = await repos.bootRepository?.deleteByKey?.(tenantId, stationId);
       return res.json(row || { deleted: true });
     }),
   );
 
   router.post(
-    '/data/configuration/passwordType',
+    ['/data/configuration/password', '/data/configuration/passwordType'],
     asyncHandler(async (req, res) => {
       const body = req.body || {};
-      const stationId = String(req.query?.stationId || body.stationId || '');
+      const stationId = String(
+        req.query?.ocppConnectionName || req.query?.stationId || body.ocppConnectionName || body.stationId || '',
+      );
       if (repos.securityEventRepository && stationId) {
         return res.json({ updated: true, stationId });
       }
@@ -162,10 +184,10 @@ export function createOcppRouter(container) {
 
   // Monitoring Data API
   router.put(
-    '/data/monitoring/variableAttributeType',
+    ['/data/monitoring/variableAttribute', '/data/monitoring/variableAttributeType'],
     asyncHandler(async (req, res) => {
       const { tenantId } = parseOcppIdentifiers(req.query);
-      const stationId = String(req.query?.stationId || '');
+      const stationId = String(req.query?.ocppConnectionName || req.query?.stationId || '');
       const rows = await repos.deviceModelRepository?.createOrUpdateDeviceModelByStationId?.(
         tenantId,
         req.body || {},
@@ -176,7 +198,7 @@ export function createOcppRouter(container) {
   );
 
   router.get(
-    '/data/monitoring/variableAttributeType',
+    ['/data/monitoring/variableAttribute', '/data/monitoring/variableAttributeType'],
     asyncHandler(async (req, res) => {
       const { tenantId } = parseOcppIdentifiers(req.query);
       const rows = await repos.deviceModelRepository?.readAllByQuerystring?.(tenantId, req.query || {});
@@ -185,7 +207,7 @@ export function createOcppRouter(container) {
   );
 
   router.delete(
-    '/data/monitoring/variableAttributeType',
+    ['/data/monitoring/variableAttribute', '/data/monitoring/variableAttributeType'],
     asyncHandler(async (req, res) => {
       const { tenantId } = parseOcppIdentifiers(req.query);
       const result = await repos.deviceModelRepository?.deleteAllByQuerystring?.(tenantId, req.query || {});
@@ -322,17 +344,20 @@ export function createOcppRouter(container) {
 
   // Transactions Data API
   router.get(
-    '/data/transactions/transactionType',
+    ['/data/transactions/transaction', '/data/transactions/transactionType'],
     asyncHandler(async (req, res) => {
       const { tenantId } = parseOcppIdentifiers(req.query);
-      const stationId = String(req.query?.stationId || '');
+      const stationId = String(req.query?.ocppConnectionName || req.query?.stationId || '');
       const transactionId = String(req.query?.transactionId || '');
       const tx = await repos.transactionEventRepository?.readTransactionByStationIdAndTransactionId?.(
         tenantId,
         stationId,
         transactionId,
       );
-      return res.json(tx || null);
+      if (!tx) {
+        return res.status(200).send();
+      }
+      return res.json(tx);
     }),
   );
 

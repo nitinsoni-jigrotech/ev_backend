@@ -277,6 +277,7 @@ export function buildRouteContainer(deps = {}) {
     healthCheckService: deps.healthCheckService || null,
     ocppModules: deps.ocppModules || {},
     networkConnection: deps.networkConnection || null,
+    systemConfig: deps.systemConfig || null,
     io: deps.io || null,
   };
 }

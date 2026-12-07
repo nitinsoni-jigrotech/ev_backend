@@ -1,13 +1,13 @@
 # Phase 4 Dual-Server Parity Report
 
-Generated: 2026-12-07T12:36:21.475Z
+Generated: 2026-12-07T12:52:55.314Z
 Old Server: Fastify (`apps/Server`, port `18080`, DB `jakhar_parity_old`)
 New Server: Express (`migrated`, port `28080`, DB `jakhar_parity_new`)
 
 ## Summary
 - **Total Endpoints & WS Flows Tested:** 139
-- **Matches:** 73
-- **Mismatches:** 66
+- **Matches:** 77
+- **Mismatches:** 62
 - **Swagger Untested Operations:** 129 / 176
 
 ## Mismatches (Exact Diffs)
@@ -211,1095 +211,322 @@ New Server: Express (`migrated`, port `28080`, DB `jakhar_parity_new`)
 ```
 
 ### GET /data/ocpprouter/systemConfig (`GET /data/ocpprouter/systemConfig` — Swagger)
-- Old status: `200` | New status: `404`
+- Old status: `200` | New status: `200`
 ```json
 [
   {
-    "path": "$status",
-    "oldVal": 200,
-    "newVal": 404
+    "path": "$body.centralSystem.port",
+    "oldVal": 18080,
+    "newVal": 28080
   },
   {
-    "path": "$body.centralSystem",
-    "oldVal": {
-      "host": "127.0.0.1",
-      "port": 18080
-    },
-    "newVal": "<MISSING>"
+    "path": "$body.database.database",
+    "oldVal": "jakhar_parity_old",
+    "newVal": "jakhar_parity_new"
   },
   {
-    "path": "$body.configFileName",
-    "oldVal": "config.json",
-    "newVal": "<MISSING>"
-  },
-  {
-    "path": "$body.database",
-    "oldVal": {
-      "alter": false,
-      "database": "jakhar_parity_old",
-      "dialect": "postgres",
-      "force": false,
-      "host": "localhost",
-      "maxRetries": 3,
-      "password": "citrine",
-      "pool": {},
-      "port": 5432,
-      "retryDelay": 1000,
-      "sync": false,
-      "username": "citrine"
-    },
-    "newVal": "<MISSING>"
-  },
-  {
-    "path": "$body.env",
-    "oldVal": "development",
-    "newVal": "<MISSING>"
-  },
-  {
-    "path": "$body.error",
-    "oldVal": "<MISSING>",
-    "newVal": "Not Found"
-  },
-  {
-    "path": "$body.fileAccess",
-    "oldVal": {
-      "local": {
-        "defaultFilePath": "C:\\Users\\hp\\AppData\\Local\\Temp\\jakhar-parity-39mpQL\\old-cfg"
-      },
-      "type": "local"
-    },
-    "newVal": "<MISSING>"
-  },
-  {
-    "path": "$body.logLevel",
-    "oldVal": 2,
-    "newVal": "<MISSING>"
-  },
-  {
-    "path": "$body.maxCachingSeconds",
-    "oldVal": 30,
-    "newVal": "<MISSING>"
-  },
-  {
-    "path": "$body.maxCallLengthSeconds",
-    "oldVal": 30,
-    "newVal": "<MISSING>"
-  },
-  {
-    "path": "$body.maxReconnectDelay",
-    "oldVal": 30,
-    "newVal": "<MISSING>"
-  },
-  {
-    "path": "$body.message",
-    "oldVal": "<MISSING>",
-    "newVal": "Route GET:/data/ocpprouter/systemConfig not found"
-  },
-  {
-    "path": "$body.modules",
-    "oldVal": {
-      "certificates": {
-        "endpointPrefix": "/certificates",
-        "requests": [
-          "Get15118EVCertificate",
-          "GetCertificateStatus",
-          "SignCertificate"
-        ],
-        "responses": [
-          "CertificateSigned",
-          "DeleteCertificate",
-          "GetInstalledCertificateIds",
-          "InstallCertificate"
-        ]
-      },
-      "configuration": {
-        "bootRetryInterval": 15,
-        "endpointPrefix": "/configuration",
-        "heartbeatInterval": 60,
-        "ocpp1_6": {
-          "unknownChargerStatus": "Accepted"
-        },
-        "ocpp2_0_1": {
-          "autoAccept": true,
-          "bootWithRejectedVariables": true,
-          "getBaseReportOnPending": true,
-          "unknownChargerStatus": "Accepted"
-        },
-        "requests": [
-          "BootNotification",
-          "DataTransfer",
-          "FirmwareStatusNotification",
-          "Heartbeat",
-          "NotifyDisplayMessages",
-          "PublishFirmwareStatusNotification"
-        ],
-        "responses": [
-          "ChangeAvailability",
-          "ClearDisplayMessage",
-          "DataTransfer",
-          "GetDisplayMessages",
-          "PublishFirmware",
-          "Reset",
-          "SetDisplayMessage",
-          "SetNetworkProfile",
-          "TriggerMessage",
-          "UnpublishFirmware",
-          "UpdateFirmware",
-          "ChangeConfiguration",
-          "GetConfiguration"
-        ]
-      },
-      "evdriver": {
-        "enableGetChargingProfilesOnStartTransaction": false,
-        "endpointPrefix": "/evdriver",
-        "requests": [
-          "Authorize",
-          "ReservationStatusUpdate",
-          "VatNumberValidation"
-        ],
-        "responses": [
-          "CancelReservation",
-          "ClearCache",
-          "GetLocalListVersion",
-          "RequestStartTransaction",
-          "RequestStopTransaction",
-          "ReserveNow",
-          "SendLocalList",
-          "UnlockConnector",
-          "RemoteStopTransaction",
-          "RemoteStartTransaction",
-          "NotifyWebPaymentStarted"
-        ]
-      },
-      "monitoring": {
-        "endpointPrefix": "/monitoring",
-        "requests": [
-          "NotifyEvent"
-        ],
-        "responses": [
-          "ClearVariableMonitoring",
-          "GetVariables",
-          "SetMonitoringBase",
-          "SetMonitoringLevel",
-          "GetMonitoringReport",
-          "SetVariableMonitoring",
-          "SetVariables"
-        ]
-      },
-      "reporting": {
-        "endpointPrefix": "/reporting",
-        "requests": [
-          "LogStatusNotification",
-          "NotifyCustomerInformation",
-          "NotifyReport",
-          "SecurityEventNotification",
-          "NotifyMonitoringReport",
-          "DiagnosticsStatusNotification"
-        ],
-        "responses": [
-          "CustomerInformation",
-          "GetLog",
-          "GetReport",
-          "GetBaseReport",
-          "GetMonitoringReport",
-          "GetDiagnostics"
-        ]
-      },
-      "smartcharging": {
-        "endpointPrefix": "/smartcharging",
-        "requests": [
-          "ClearedChargingLimit",
-          "NotifyChargingLimit",
-          "NotifyEVChargingNeeds",
-          "NotifyEVChargingSchedule",
-          "ReportChargingProfiles"
-        ],
-        "responses": [
-          "ClearChargingProfile",
-          "GetChargingProfiles",
-          "GetCompositeSchedule",
-          "SetChargingProfile"
-        ]
-      },
-      "tenant": {
-        "endpointPrefix": "/tenant",
-        "requests": [],
-        "responses": []
-      },
-      "transactions": {
-        "costUpdatedInterval": 60,
-        "endpointPrefix": "/transactions",
-        "requests": [
-          "MeterValues",
-          "StatusNotification",
-          "TransactionEvent",
-          "MeterValues",
-          "StartTransaction",
-          "StopTransaction",
-          "NotifySettlement"
-        ],
-        "responses": [
-          "CostUpdated",
-          "GetTransactionStatus",
-          "SetDefaultTariff"
-        ]
-      }
-    },
-    "newVal": "<MISSING>"
-  },
-  {
-    "path": "$body.notReadyThresholdSeconds",
-    "oldVal": 60,
-    "newVal": "<MISSING>"
-  },
-  {
-    "path": "$body.ocpiServer",
-    "oldVal": {
-      "host": "0.0.0.0",
-      "port": 8085
-    },
-    "newVal": "<MISSING>"
-  },
-  {
-    "path": "$body.realTimeAuthDefaultTimeoutSeconds",
-    "oldVal": 15,
-    "newVal": "<MISSING>"
-  },
-  {
-    "path": "$body.shutdownGracePeriodSeconds",
-    "oldVal": 30,
-    "newVal": "<MISSING>"
-  },
-  {
-    "path": "$body.statusCode",
-    "oldVal": "<MISSING>",
-    "newVal": 404
-  },
-  {
-    "path": "$body.userPreferences",
+    "path": "$body.database.pool",
     "oldVal": {},
     "newVal": "<MISSING>"
   },
   {
-    "path": "$body.util",
-    "oldVal": {
-      "authProvider": {
-        "localByPass": false,
-        "oidc": {
-          "audience": "http://localhost",
-          "cacheTime": 3600000,
-          "issuer": "http://localhost",
-          "jwksUri": "http://localhost",
-          "rateLimit": true
-        }
-      },
-      "cache": {
-        "memory": true
-      },
-      "certificateAuthority": {
-        "chargingStationCA": {
-          "acme": {
-            "accountKeyFilePath": "D:\\Node\\JAKHAR_JS\\apps\\Server\\dist\\assets\\certificates\\acme_account_key.pem",
-            "email": "test@citrineos.com",
-            "env": "staging"
-          },
-          "name": "acme"
-        },
-        "v2gCA": {
-          "hubject": {
-            "baseUrl": "https://open.plugncharge-test.hubject.com",
-            "clientId": "YOUR_CLIENT_ID",
-            "clientSecret": "YOUR_CLIENT_SECRET",
-            "tokenUrl": "https://hubject.stoplight.io/api/v1/projects/cHJqOjk0NTg5/nodes/6bb8b3bc79c2e-authorization-token"
-          },
-          "name": "hubject"
-        }
-      },
-      "messageBroker": {
-        "amqp": {
-          "exchange": "parity_old",
-          "url": "amqp://guest:guest@127.0.0.1:5672/parity_old"
-        }
-      },
-      "networkConnection": {
-        "websocketServers": [
-          {
-            "allowUnknownChargingStations": true,
-            "dynamicTenantResolution": false,
-            "host": "127.0.0.1",
-            "id": "0",
-            "ignoreAuthenticationHeaders": false,
-            "pingInterval": 60,
-            "port": 18081,
-            "protocols": [
-              "ocpp2.1",
-              "ocpp2.0.1",
-              "ocpp1.6"
-            ],
-            "securityProfile": 0,
-            "tenantId": 1
-          },
-          {
-            "allowUnknownChargingStations": false,
-            "dynamicTenantResolution": false,
-            "host": "127.0.0.1",
-            "id": "1",
-            "ignoreAuthenticationHeaders": false,
-            "pingInterval": 60,
-            "port": 18082,
-            "protocols": [
-              "ocpp2.1",
-              "ocpp2.0.1",
-              "ocpp1.6"
-            ],
-            "securityProfile": 1,
-            "tenantId": 1
-          }
-        ]
-      },
-      "swagger": {
-        "exposeData": true,
-        "exposeMessage": true,
-        "logoPath": "D:\\Node\\JAKHAR_JS\\apps\\Server\\dist\\assets\\logo.png",
-        "path": "/docs"
-      }
-    },
+    "path": "$body.fileAccess.local.defaultFilePath",
+    "oldVal": "C:\\Users\\hp\\AppData\\Local\\Temp\\jakhar-parity-03h228\\old-cfg",
+    "newVal": "C:\\Users\\hp\\AppData\\Local\\Temp\\jakhar-parity-03h228\\new-cfg"
+  },
+  {
+    "path": "$body.modules.transactions.requests.length",
+    "oldVal": 7,
+    "newVal": 6
+  },
+  {
+    "path": "$body.modules.transactions.requests[3]",
+    "oldVal": "MeterValues",
+    "newVal": "StartTransaction"
+  },
+  {
+    "path": "$body.modules.transactions.requests[4]",
+    "oldVal": "StartTransaction",
+    "newVal": "StopTransaction"
+  },
+  {
+    "path": "$body.modules.transactions.requests[5]",
+    "oldVal": "StopTransaction",
+    "newVal": "NotifySettlement"
+  },
+  {
+    "path": "$body.rbacRulesFileName",
+    "oldVal": "<MISSING>",
+    "newVal": "rbac-rules.json"
+  },
+  {
+    "path": "$body.util.certificateAuthority.chargingStationCA.acme.accountKeyFilePath",
+    "oldVal": "D:\\Node\\JAKHAR_JS\\apps\\Server\\dist\\assets\\certificates\\acme_account_key.pem",
+    "newVal": "D:\\Node\\JAKHAR_JS\\migrated\\src\\assets\\certificates\\acme_account_key.pem"
+  },
+  {
+    "path": "$body.util.certificateAuthority.chargingStationCA.acme.email",
+    "oldVal": "test@citrineos.com",
+    "newVal": "admin@jakhar.local"
+  },
+  {
+    "path": "$body.util.certificateAuthority.v2gCA.hubject.clientId",
+    "oldVal": "YOUR_CLIENT_ID",
+    "newVal": "HUBJECT_CLIENT_ID_NOT_SET"
+  },
+  {
+    "path": "$body.util.certificateAuthority.v2gCA.hubject.clientSecret",
+    "oldVal": "YOUR_CLIENT_SECRET",
+    "newVal": "HUBJECT_CLIENT_SECRET_NOT_SET"
+  },
+  {
+    "path": "$body.util.messageBroker.amqp.exchange",
+    "oldVal": "parity_old",
+    "newVal": "parity_new"
+  },
+  {
+    "path": "$body.util.messageBroker.amqp.url",
+    "oldVal": "amqp://guest:guest@127.0.0.1:5672/parity_old",
+    "newVal": "amqp://guest:guest@127.0.0.1:5672/parity_new"
+  },
+  {
+    "path": "$body.util.networkConnection.websocketServers[0].ignoreAuthenticationHeaders",
+    "oldVal": false,
     "newVal": "<MISSING>"
+  },
+  {
+    "path": "$body.util.networkConnection.websocketServers[0].port",
+    "oldVal": 18081,
+    "newVal": 28081
+  },
+  {
+    "path": "$body.util.networkConnection.websocketServers[1].ignoreAuthenticationHeaders",
+    "oldVal": false,
+    "newVal": "<MISSING>"
+  },
+  {
+    "path": "$body.util.networkConnection.websocketServers[1].port",
+    "oldVal": 18082,
+    "newVal": 28082
+  },
+  {
+    "path": "$body.util.swagger.logoPath",
+    "oldVal": "D:\\Node\\JAKHAR_JS\\apps\\Server\\dist\\assets\\logo.png",
+    "newVal": "D:\\Node\\JAKHAR_JS\\migrated\\src\\assets\\logo.png"
   }
 ]
 ```
 
 ### GET /data/certificates/systemConfig (`GET /data/certificates/systemConfig` — Swagger)
-- Old status: `200` | New status: `404`
+- Old status: `200` | New status: `200`
 ```json
 [
   {
-    "path": "$status",
-    "oldVal": 200,
-    "newVal": 404
+    "path": "$body.centralSystem.port",
+    "oldVal": 18080,
+    "newVal": 28080
   },
   {
-    "path": "$body.centralSystem",
-    "oldVal": {
-      "host": "127.0.0.1",
-      "port": 18080
-    },
-    "newVal": "<MISSING>"
+    "path": "$body.database.database",
+    "oldVal": "jakhar_parity_old",
+    "newVal": "jakhar_parity_new"
   },
   {
-    "path": "$body.configFileName",
-    "oldVal": "config.json",
-    "newVal": "<MISSING>"
-  },
-  {
-    "path": "$body.database",
-    "oldVal": {
-      "alter": false,
-      "database": "jakhar_parity_old",
-      "dialect": "postgres",
-      "force": false,
-      "host": "localhost",
-      "maxRetries": 3,
-      "password": "citrine",
-      "pool": {},
-      "port": 5432,
-      "retryDelay": 1000,
-      "sync": false,
-      "username": "citrine"
-    },
-    "newVal": "<MISSING>"
-  },
-  {
-    "path": "$body.env",
-    "oldVal": "development",
-    "newVal": "<MISSING>"
-  },
-  {
-    "path": "$body.error",
-    "oldVal": "<MISSING>",
-    "newVal": "Not Found"
-  },
-  {
-    "path": "$body.fileAccess",
-    "oldVal": {
-      "local": {
-        "defaultFilePath": "C:\\Users\\hp\\AppData\\Local\\Temp\\jakhar-parity-39mpQL\\old-cfg"
-      },
-      "type": "local"
-    },
-    "newVal": "<MISSING>"
-  },
-  {
-    "path": "$body.logLevel",
-    "oldVal": 2,
-    "newVal": "<MISSING>"
-  },
-  {
-    "path": "$body.maxCachingSeconds",
-    "oldVal": 30,
-    "newVal": "<MISSING>"
-  },
-  {
-    "path": "$body.maxCallLengthSeconds",
-    "oldVal": 30,
-    "newVal": "<MISSING>"
-  },
-  {
-    "path": "$body.maxReconnectDelay",
-    "oldVal": 30,
-    "newVal": "<MISSING>"
-  },
-  {
-    "path": "$body.message",
-    "oldVal": "<MISSING>",
-    "newVal": "Route GET:/data/certificates/systemConfig not found"
-  },
-  {
-    "path": "$body.modules",
-    "oldVal": {
-      "certificates": {
-        "endpointPrefix": "/certificates",
-        "requests": [
-          "Get15118EVCertificate",
-          "GetCertificateStatus",
-          "SignCertificate"
-        ],
-        "responses": [
-          "CertificateSigned",
-          "DeleteCertificate",
-          "GetInstalledCertificateIds",
-          "InstallCertificate"
-        ]
-      },
-      "configuration": {
-        "bootRetryInterval": 15,
-        "endpointPrefix": "/configuration",
-        "heartbeatInterval": 60,
-        "ocpp1_6": {
-          "unknownChargerStatus": "Accepted"
-        },
-        "ocpp2_0_1": {
-          "autoAccept": true,
-          "bootWithRejectedVariables": true,
-          "getBaseReportOnPending": true,
-          "unknownChargerStatus": "Accepted"
-        },
-        "requests": [
-          "BootNotification",
-          "DataTransfer",
-          "FirmwareStatusNotification",
-          "Heartbeat",
-          "NotifyDisplayMessages",
-          "PublishFirmwareStatusNotification"
-        ],
-        "responses": [
-          "ChangeAvailability",
-          "ClearDisplayMessage",
-          "DataTransfer",
-          "GetDisplayMessages",
-          "PublishFirmware",
-          "Reset",
-          "SetDisplayMessage",
-          "SetNetworkProfile",
-          "TriggerMessage",
-          "UnpublishFirmware",
-          "UpdateFirmware",
-          "ChangeConfiguration",
-          "GetConfiguration"
-        ]
-      },
-      "evdriver": {
-        "enableGetChargingProfilesOnStartTransaction": false,
-        "endpointPrefix": "/evdriver",
-        "requests": [
-          "Authorize",
-          "ReservationStatusUpdate",
-          "VatNumberValidation"
-        ],
-        "responses": [
-          "CancelReservation",
-          "ClearCache",
-          "GetLocalListVersion",
-          "RequestStartTransaction",
-          "RequestStopTransaction",
-          "ReserveNow",
-          "SendLocalList",
-          "UnlockConnector",
-          "RemoteStopTransaction",
-          "RemoteStartTransaction",
-          "NotifyWebPaymentStarted"
-        ]
-      },
-      "monitoring": {
-        "endpointPrefix": "/monitoring",
-        "requests": [
-          "NotifyEvent"
-        ],
-        "responses": [
-          "ClearVariableMonitoring",
-          "GetVariables",
-          "SetMonitoringBase",
-          "SetMonitoringLevel",
-          "GetMonitoringReport",
-          "SetVariableMonitoring",
-          "SetVariables"
-        ]
-      },
-      "reporting": {
-        "endpointPrefix": "/reporting",
-        "requests": [
-          "LogStatusNotification",
-          "NotifyCustomerInformation",
-          "NotifyReport",
-          "SecurityEventNotification",
-          "NotifyMonitoringReport",
-          "DiagnosticsStatusNotification"
-        ],
-        "responses": [
-          "CustomerInformation",
-          "GetLog",
-          "GetReport",
-          "GetBaseReport",
-          "GetMonitoringReport",
-          "GetDiagnostics"
-        ]
-      },
-      "smartcharging": {
-        "endpointPrefix": "/smartcharging",
-        "requests": [
-          "ClearedChargingLimit",
-          "NotifyChargingLimit",
-          "NotifyEVChargingNeeds",
-          "NotifyEVChargingSchedule",
-          "ReportChargingProfiles"
-        ],
-        "responses": [
-          "ClearChargingProfile",
-          "GetChargingProfiles",
-          "GetCompositeSchedule",
-          "SetChargingProfile"
-        ]
-      },
-      "tenant": {
-        "endpointPrefix": "/tenant",
-        "requests": [],
-        "responses": []
-      },
-      "transactions": {
-        "costUpdatedInterval": 60,
-        "endpointPrefix": "/transactions",
-        "requests": [
-          "MeterValues",
-          "StatusNotification",
-          "TransactionEvent",
-          "MeterValues",
-          "StartTransaction",
-          "StopTransaction",
-          "NotifySettlement"
-        ],
-        "responses": [
-          "CostUpdated",
-          "GetTransactionStatus",
-          "SetDefaultTariff"
-        ]
-      }
-    },
-    "newVal": "<MISSING>"
-  },
-  {
-    "path": "$body.notReadyThresholdSeconds",
-    "oldVal": 60,
-    "newVal": "<MISSING>"
-  },
-  {
-    "path": "$body.ocpiServer",
-    "oldVal": {
-      "host": "0.0.0.0",
-      "port": 8085
-    },
-    "newVal": "<MISSING>"
-  },
-  {
-    "path": "$body.realTimeAuthDefaultTimeoutSeconds",
-    "oldVal": 15,
-    "newVal": "<MISSING>"
-  },
-  {
-    "path": "$body.shutdownGracePeriodSeconds",
-    "oldVal": 30,
-    "newVal": "<MISSING>"
-  },
-  {
-    "path": "$body.statusCode",
-    "oldVal": "<MISSING>",
-    "newVal": 404
-  },
-  {
-    "path": "$body.userPreferences",
+    "path": "$body.database.pool",
     "oldVal": {},
     "newVal": "<MISSING>"
   },
   {
-    "path": "$body.util",
-    "oldVal": {
-      "authProvider": {
-        "localByPass": false,
-        "oidc": {
-          "audience": "http://localhost",
-          "cacheTime": 3600000,
-          "issuer": "http://localhost",
-          "jwksUri": "http://localhost",
-          "rateLimit": true
-        }
-      },
-      "cache": {
-        "memory": true
-      },
-      "certificateAuthority": {
-        "chargingStationCA": {
-          "acme": {
-            "accountKeyFilePath": "D:\\Node\\JAKHAR_JS\\apps\\Server\\dist\\assets\\certificates\\acme_account_key.pem",
-            "email": "test@citrineos.com",
-            "env": "staging"
-          },
-          "name": "acme"
-        },
-        "v2gCA": {
-          "hubject": {
-            "baseUrl": "https://open.plugncharge-test.hubject.com",
-            "clientId": "YOUR_CLIENT_ID",
-            "clientSecret": "YOUR_CLIENT_SECRET",
-            "tokenUrl": "https://hubject.stoplight.io/api/v1/projects/cHJqOjk0NTg5/nodes/6bb8b3bc79c2e-authorization-token"
-          },
-          "name": "hubject"
-        }
-      },
-      "messageBroker": {
-        "amqp": {
-          "exchange": "parity_old",
-          "url": "amqp://guest:guest@127.0.0.1:5672/parity_old"
-        }
-      },
-      "networkConnection": {
-        "websocketServers": [
-          {
-            "allowUnknownChargingStations": true,
-            "dynamicTenantResolution": false,
-            "host": "127.0.0.1",
-            "id": "0",
-            "ignoreAuthenticationHeaders": false,
-            "pingInterval": 60,
-            "port": 18081,
-            "protocols": [
-              "ocpp2.1",
-              "ocpp2.0.1",
-              "ocpp1.6"
-            ],
-            "securityProfile": 0,
-            "tenantId": 1
-          },
-          {
-            "allowUnknownChargingStations": false,
-            "dynamicTenantResolution": false,
-            "host": "127.0.0.1",
-            "id": "1",
-            "ignoreAuthenticationHeaders": false,
-            "pingInterval": 60,
-            "port": 18082,
-            "protocols": [
-              "ocpp2.1",
-              "ocpp2.0.1",
-              "ocpp1.6"
-            ],
-            "securityProfile": 1,
-            "tenantId": 1
-          }
-        ]
-      },
-      "swagger": {
-        "exposeData": true,
-        "exposeMessage": true,
-        "logoPath": "D:\\Node\\JAKHAR_JS\\apps\\Server\\dist\\assets\\logo.png",
-        "path": "/docs"
-      }
-    },
-    "newVal": "<MISSING>"
-  }
-]
-```
-
-### GET /data/configuration/boot (`GET /data/configuration/boot?ocppConnectionName=CHG-A2&tenantId=1` — Swagger)
-- Old status: `200` | New status: `404`
-```json
-[
-  {
-    "path": "$status",
-    "oldVal": 200,
-    "newVal": 404
+    "path": "$body.fileAccess.local.defaultFilePath",
+    "oldVal": "C:\\Users\\hp\\AppData\\Local\\Temp\\jakhar-parity-03h228\\old-cfg",
+    "newVal": "C:\\Users\\hp\\AppData\\Local\\Temp\\jakhar-parity-03h228\\new-cfg"
   },
   {
-    "path": "$text",
-    "oldVal": "null",
-    "newVal": "{\"message\":\"Route GET:/data/configuration/boot?ocppConnectionName=CHG-A2&tenantId=1 not found\",\"error\":\"Not Found\",\"statusCode\":404}"
+    "path": "$body.modules.transactions.requests.length",
+    "oldVal": 7,
+    "newVal": 6
+  },
+  {
+    "path": "$body.modules.transactions.requests[3]",
+    "oldVal": "MeterValues",
+    "newVal": "StartTransaction"
+  },
+  {
+    "path": "$body.modules.transactions.requests[4]",
+    "oldVal": "StartTransaction",
+    "newVal": "StopTransaction"
+  },
+  {
+    "path": "$body.modules.transactions.requests[5]",
+    "oldVal": "StopTransaction",
+    "newVal": "NotifySettlement"
+  },
+  {
+    "path": "$body.rbacRulesFileName",
+    "oldVal": "<MISSING>",
+    "newVal": "rbac-rules.json"
+  },
+  {
+    "path": "$body.util.certificateAuthority.chargingStationCA.acme.accountKeyFilePath",
+    "oldVal": "D:\\Node\\JAKHAR_JS\\apps\\Server\\dist\\assets\\certificates\\acme_account_key.pem",
+    "newVal": "D:\\Node\\JAKHAR_JS\\migrated\\src\\assets\\certificates\\acme_account_key.pem"
+  },
+  {
+    "path": "$body.util.certificateAuthority.chargingStationCA.acme.email",
+    "oldVal": "test@citrineos.com",
+    "newVal": "admin@jakhar.local"
+  },
+  {
+    "path": "$body.util.certificateAuthority.v2gCA.hubject.clientId",
+    "oldVal": "YOUR_CLIENT_ID",
+    "newVal": "HUBJECT_CLIENT_ID_NOT_SET"
+  },
+  {
+    "path": "$body.util.certificateAuthority.v2gCA.hubject.clientSecret",
+    "oldVal": "YOUR_CLIENT_SECRET",
+    "newVal": "HUBJECT_CLIENT_SECRET_NOT_SET"
+  },
+  {
+    "path": "$body.util.messageBroker.amqp.exchange",
+    "oldVal": "parity_old",
+    "newVal": "parity_new"
+  },
+  {
+    "path": "$body.util.messageBroker.amqp.url",
+    "oldVal": "amqp://guest:guest@127.0.0.1:5672/parity_old",
+    "newVal": "amqp://guest:guest@127.0.0.1:5672/parity_new"
+  },
+  {
+    "path": "$body.util.networkConnection.websocketServers[0].ignoreAuthenticationHeaders",
+    "oldVal": false,
+    "newVal": "<MISSING>"
+  },
+  {
+    "path": "$body.util.networkConnection.websocketServers[0].port",
+    "oldVal": 18081,
+    "newVal": 28081
+  },
+  {
+    "path": "$body.util.networkConnection.websocketServers[1].ignoreAuthenticationHeaders",
+    "oldVal": false,
+    "newVal": "<MISSING>"
+  },
+  {
+    "path": "$body.util.networkConnection.websocketServers[1].port",
+    "oldVal": 18082,
+    "newVal": 28082
+  },
+  {
+    "path": "$body.util.swagger.logoPath",
+    "oldVal": "D:\\Node\\JAKHAR_JS\\apps\\Server\\dist\\assets\\logo.png",
+    "newVal": "D:\\Node\\JAKHAR_JS\\migrated\\src\\assets\\logo.png"
   }
 ]
 ```
 
 ### GET /data/configuration/systemConfig (`GET /data/configuration/systemConfig` — Swagger)
-- Old status: `200` | New status: `404`
+- Old status: `200` | New status: `200`
 ```json
 [
   {
-    "path": "$status",
-    "oldVal": 200,
-    "newVal": 404
+    "path": "$body.centralSystem.port",
+    "oldVal": 18080,
+    "newVal": 28080
   },
   {
-    "path": "$body.centralSystem",
-    "oldVal": {
-      "host": "127.0.0.1",
-      "port": 18080
-    },
-    "newVal": "<MISSING>"
+    "path": "$body.database.database",
+    "oldVal": "jakhar_parity_old",
+    "newVal": "jakhar_parity_new"
   },
   {
-    "path": "$body.configFileName",
-    "oldVal": "config.json",
-    "newVal": "<MISSING>"
-  },
-  {
-    "path": "$body.database",
-    "oldVal": {
-      "alter": false,
-      "database": "jakhar_parity_old",
-      "dialect": "postgres",
-      "force": false,
-      "host": "localhost",
-      "maxRetries": 3,
-      "password": "citrine",
-      "pool": {},
-      "port": 5432,
-      "retryDelay": 1000,
-      "sync": false,
-      "username": "citrine"
-    },
-    "newVal": "<MISSING>"
-  },
-  {
-    "path": "$body.env",
-    "oldVal": "development",
-    "newVal": "<MISSING>"
-  },
-  {
-    "path": "$body.error",
-    "oldVal": "<MISSING>",
-    "newVal": "Not Found"
-  },
-  {
-    "path": "$body.fileAccess",
-    "oldVal": {
-      "local": {
-        "defaultFilePath": "C:\\Users\\hp\\AppData\\Local\\Temp\\jakhar-parity-39mpQL\\old-cfg"
-      },
-      "type": "local"
-    },
-    "newVal": "<MISSING>"
-  },
-  {
-    "path": "$body.logLevel",
-    "oldVal": 2,
-    "newVal": "<MISSING>"
-  },
-  {
-    "path": "$body.maxCachingSeconds",
-    "oldVal": 30,
-    "newVal": "<MISSING>"
-  },
-  {
-    "path": "$body.maxCallLengthSeconds",
-    "oldVal": 30,
-    "newVal": "<MISSING>"
-  },
-  {
-    "path": "$body.maxReconnectDelay",
-    "oldVal": 30,
-    "newVal": "<MISSING>"
-  },
-  {
-    "path": "$body.message",
-    "oldVal": "<MISSING>",
-    "newVal": "Route GET:/data/configuration/systemConfig not found"
-  },
-  {
-    "path": "$body.modules",
-    "oldVal": {
-      "certificates": {
-        "endpointPrefix": "/certificates",
-        "requests": [
-          "Get15118EVCertificate",
-          "GetCertificateStatus",
-          "SignCertificate"
-        ],
-        "responses": [
-          "CertificateSigned",
-          "DeleteCertificate",
-          "GetInstalledCertificateIds",
-          "InstallCertificate"
-        ]
-      },
-      "configuration": {
-        "bootRetryInterval": 15,
-        "endpointPrefix": "/configuration",
-        "heartbeatInterval": 60,
-        "ocpp1_6": {
-          "unknownChargerStatus": "Accepted"
-        },
-        "ocpp2_0_1": {
-          "autoAccept": true,
-          "bootWithRejectedVariables": true,
-          "getBaseReportOnPending": true,
-          "unknownChargerStatus": "Accepted"
-        },
-        "requests": [
-          "BootNotification",
-          "DataTransfer",
-          "FirmwareStatusNotification",
-          "Heartbeat",
-          "NotifyDisplayMessages",
-          "PublishFirmwareStatusNotification"
-        ],
-        "responses": [
-          "ChangeAvailability",
-          "ClearDisplayMessage",
-          "DataTransfer",
-          "GetDisplayMessages",
-          "PublishFirmware",
-          "Reset",
-          "SetDisplayMessage",
-          "SetNetworkProfile",
-          "TriggerMessage",
-          "UnpublishFirmware",
-          "UpdateFirmware",
-          "ChangeConfiguration",
-          "GetConfiguration"
-        ]
-      },
-      "evdriver": {
-        "enableGetChargingProfilesOnStartTransaction": false,
-        "endpointPrefix": "/evdriver",
-        "requests": [
-          "Authorize",
-          "ReservationStatusUpdate",
-          "VatNumberValidation"
-        ],
-        "responses": [
-          "CancelReservation",
-          "ClearCache",
-          "GetLocalListVersion",
-          "RequestStartTransaction",
-          "RequestStopTransaction",
-          "ReserveNow",
-          "SendLocalList",
-          "UnlockConnector",
-          "RemoteStopTransaction",
-          "RemoteStartTransaction",
-          "NotifyWebPaymentStarted"
-        ]
-      },
-      "monitoring": {
-        "endpointPrefix": "/monitoring",
-        "requests": [
-          "NotifyEvent"
-        ],
-        "responses": [
-          "ClearVariableMonitoring",
-          "GetVariables",
-          "SetMonitoringBase",
-          "SetMonitoringLevel",
-          "GetMonitoringReport",
-          "SetVariableMonitoring",
-          "SetVariables"
-        ]
-      },
-      "reporting": {
-        "endpointPrefix": "/reporting",
-        "requests": [
-          "LogStatusNotification",
-          "NotifyCustomerInformation",
-          "NotifyReport",
-          "SecurityEventNotification",
-          "NotifyMonitoringReport",
-          "DiagnosticsStatusNotification"
-        ],
-        "responses": [
-          "CustomerInformation",
-          "GetLog",
-          "GetReport",
-          "GetBaseReport",
-          "GetMonitoringReport",
-          "GetDiagnostics"
-        ]
-      },
-      "smartcharging": {
-        "endpointPrefix": "/smartcharging",
-        "requests": [
-          "ClearedChargingLimit",
-          "NotifyChargingLimit",
-          "NotifyEVChargingNeeds",
-          "NotifyEVChargingSchedule",
-          "ReportChargingProfiles"
-        ],
-        "responses": [
-          "ClearChargingProfile",
-          "GetChargingProfiles",
-          "GetCompositeSchedule",
-          "SetChargingProfile"
-        ]
-      },
-      "tenant": {
-        "endpointPrefix": "/tenant",
-        "requests": [],
-        "responses": []
-      },
-      "transactions": {
-        "costUpdatedInterval": 60,
-        "endpointPrefix": "/transactions",
-        "requests": [
-          "MeterValues",
-          "StatusNotification",
-          "TransactionEvent",
-          "MeterValues",
-          "StartTransaction",
-          "StopTransaction",
-          "NotifySettlement"
-        ],
-        "responses": [
-          "CostUpdated",
-          "GetTransactionStatus",
-          "SetDefaultTariff"
-        ]
-      }
-    },
-    "newVal": "<MISSING>"
-  },
-  {
-    "path": "$body.notReadyThresholdSeconds",
-    "oldVal": 60,
-    "newVal": "<MISSING>"
-  },
-  {
-    "path": "$body.ocpiServer",
-    "oldVal": {
-      "host": "0.0.0.0",
-      "port": 8085
-    },
-    "newVal": "<MISSING>"
-  },
-  {
-    "path": "$body.realTimeAuthDefaultTimeoutSeconds",
-    "oldVal": 15,
-    "newVal": "<MISSING>"
-  },
-  {
-    "path": "$body.shutdownGracePeriodSeconds",
-    "oldVal": 30,
-    "newVal": "<MISSING>"
-  },
-  {
-    "path": "$body.statusCode",
-    "oldVal": "<MISSING>",
-    "newVal": 404
-  },
-  {
-    "path": "$body.userPreferences",
+    "path": "$body.database.pool",
     "oldVal": {},
     "newVal": "<MISSING>"
   },
   {
-    "path": "$body.util",
-    "oldVal": {
-      "authProvider": {
-        "localByPass": false,
-        "oidc": {
-          "audience": "http://localhost",
-          "cacheTime": 3600000,
-          "issuer": "http://localhost",
-          "jwksUri": "http://localhost",
-          "rateLimit": true
-        }
-      },
-      "cache": {
-        "memory": true
-      },
-      "certificateAuthority": {
-        "chargingStationCA": {
-          "acme": {
-            "accountKeyFilePath": "D:\\Node\\JAKHAR_JS\\apps\\Server\\dist\\assets\\certificates\\acme_account_key.pem",
-            "email": "test@citrineos.com",
-            "env": "staging"
-          },
-          "name": "acme"
-        },
-        "v2gCA": {
-          "hubject": {
-            "baseUrl": "https://open.plugncharge-test.hubject.com",
-            "clientId": "YOUR_CLIENT_ID",
-            "clientSecret": "YOUR_CLIENT_SECRET",
-            "tokenUrl": "https://hubject.stoplight.io/api/v1/projects/cHJqOjk0NTg5/nodes/6bb8b3bc79c2e-authorization-token"
-          },
-          "name": "hubject"
-        }
-      },
-      "messageBroker": {
-        "amqp": {
-          "exchange": "parity_old",
-          "url": "amqp://guest:guest@127.0.0.1:5672/parity_old"
-        }
-      },
-      "networkConnection": {
-        "websocketServers": [
-          {
-            "allowUnknownChargingStations": true,
-            "dynamicTenantResolution": false,
-            "host": "127.0.0.1",
-            "id": "0",
-            "ignoreAuthenticationHeaders": false,
-            "pingInterval": 60,
-            "port": 18081,
-            "protocols": [
-              "ocpp2.1",
-              "ocpp2.0.1",
-              "ocpp1.6"
-            ],
-            "securityProfile": 0,
-            "tenantId": 1
-          },
-          {
-            "allowUnknownChargingStations": false,
-            "dynamicTenantResolution": false,
-            "host": "127.0.0.1",
-            "id": "1",
-            "ignoreAuthenticationHeaders": false,
-            "pingInterval": 60,
-            "port": 18082,
-            "protocols": [
-              "ocpp2.1",
-              "ocpp2.0.1",
-              "ocpp1.6"
-            ],
-            "securityProfile": 1,
-            "tenantId": 1
-          }
-        ]
-      },
-      "swagger": {
-        "exposeData": true,
-        "exposeMessage": true,
-        "logoPath": "D:\\Node\\JAKHAR_JS\\apps\\Server\\dist\\assets\\logo.png",
-        "path": "/docs"
-      }
-    },
+    "path": "$body.fileAccess.local.defaultFilePath",
+    "oldVal": "C:\\Users\\hp\\AppData\\Local\\Temp\\jakhar-parity-03h228\\old-cfg",
+    "newVal": "C:\\Users\\hp\\AppData\\Local\\Temp\\jakhar-parity-03h228\\new-cfg"
+  },
+  {
+    "path": "$body.modules.transactions.requests.length",
+    "oldVal": 7,
+    "newVal": 6
+  },
+  {
+    "path": "$body.modules.transactions.requests[3]",
+    "oldVal": "MeterValues",
+    "newVal": "StartTransaction"
+  },
+  {
+    "path": "$body.modules.transactions.requests[4]",
+    "oldVal": "StartTransaction",
+    "newVal": "StopTransaction"
+  },
+  {
+    "path": "$body.modules.transactions.requests[5]",
+    "oldVal": "StopTransaction",
+    "newVal": "NotifySettlement"
+  },
+  {
+    "path": "$body.rbacRulesFileName",
+    "oldVal": "<MISSING>",
+    "newVal": "rbac-rules.json"
+  },
+  {
+    "path": "$body.util.certificateAuthority.chargingStationCA.acme.accountKeyFilePath",
+    "oldVal": "D:\\Node\\JAKHAR_JS\\apps\\Server\\dist\\assets\\certificates\\acme_account_key.pem",
+    "newVal": "D:\\Node\\JAKHAR_JS\\migrated\\src\\assets\\certificates\\acme_account_key.pem"
+  },
+  {
+    "path": "$body.util.certificateAuthority.chargingStationCA.acme.email",
+    "oldVal": "test@citrineos.com",
+    "newVal": "admin@jakhar.local"
+  },
+  {
+    "path": "$body.util.certificateAuthority.v2gCA.hubject.clientId",
+    "oldVal": "YOUR_CLIENT_ID",
+    "newVal": "HUBJECT_CLIENT_ID_NOT_SET"
+  },
+  {
+    "path": "$body.util.certificateAuthority.v2gCA.hubject.clientSecret",
+    "oldVal": "YOUR_CLIENT_SECRET",
+    "newVal": "HUBJECT_CLIENT_SECRET_NOT_SET"
+  },
+  {
+    "path": "$body.util.messageBroker.amqp.exchange",
+    "oldVal": "parity_old",
+    "newVal": "parity_new"
+  },
+  {
+    "path": "$body.util.messageBroker.amqp.url",
+    "oldVal": "amqp://guest:guest@127.0.0.1:5672/parity_old",
+    "newVal": "amqp://guest:guest@127.0.0.1:5672/parity_new"
+  },
+  {
+    "path": "$body.util.networkConnection.websocketServers[0].ignoreAuthenticationHeaders",
+    "oldVal": false,
     "newVal": "<MISSING>"
+  },
+  {
+    "path": "$body.util.networkConnection.websocketServers[0].port",
+    "oldVal": 18081,
+    "newVal": 28081
+  },
+  {
+    "path": "$body.util.networkConnection.websocketServers[1].ignoreAuthenticationHeaders",
+    "oldVal": false,
+    "newVal": "<MISSING>"
+  },
+  {
+    "path": "$body.util.networkConnection.websocketServers[1].port",
+    "oldVal": 18082,
+    "newVal": 28082
+  },
+  {
+    "path": "$body.util.swagger.logoPath",
+    "oldVal": "D:\\Node\\JAKHAR_JS\\apps\\Server\\dist\\assets\\logo.png",
+    "newVal": "D:\\Node\\JAKHAR_JS\\migrated\\src\\assets\\logo.png"
   }
 ]
 ```
@@ -1322,1121 +549,322 @@ New Server: Express (`migrated`, port `28080`, DB `jakhar_parity_new`)
 ```
 
 ### GET /data/evdriver/systemConfig (`GET /data/evdriver/systemConfig` — Swagger)
-- Old status: `200` | New status: `404`
+- Old status: `200` | New status: `200`
 ```json
 [
   {
-    "path": "$status",
-    "oldVal": 200,
-    "newVal": 404
+    "path": "$body.centralSystem.port",
+    "oldVal": 18080,
+    "newVal": 28080
   },
   {
-    "path": "$body.centralSystem",
-    "oldVal": {
-      "host": "127.0.0.1",
-      "port": 18080
-    },
-    "newVal": "<MISSING>"
+    "path": "$body.database.database",
+    "oldVal": "jakhar_parity_old",
+    "newVal": "jakhar_parity_new"
   },
   {
-    "path": "$body.configFileName",
-    "oldVal": "config.json",
-    "newVal": "<MISSING>"
-  },
-  {
-    "path": "$body.database",
-    "oldVal": {
-      "alter": false,
-      "database": "jakhar_parity_old",
-      "dialect": "postgres",
-      "force": false,
-      "host": "localhost",
-      "maxRetries": 3,
-      "password": "citrine",
-      "pool": {},
-      "port": 5432,
-      "retryDelay": 1000,
-      "sync": false,
-      "username": "citrine"
-    },
-    "newVal": "<MISSING>"
-  },
-  {
-    "path": "$body.env",
-    "oldVal": "development",
-    "newVal": "<MISSING>"
-  },
-  {
-    "path": "$body.error",
-    "oldVal": "<MISSING>",
-    "newVal": "Not Found"
-  },
-  {
-    "path": "$body.fileAccess",
-    "oldVal": {
-      "local": {
-        "defaultFilePath": "C:\\Users\\hp\\AppData\\Local\\Temp\\jakhar-parity-39mpQL\\old-cfg"
-      },
-      "type": "local"
-    },
-    "newVal": "<MISSING>"
-  },
-  {
-    "path": "$body.logLevel",
-    "oldVal": 2,
-    "newVal": "<MISSING>"
-  },
-  {
-    "path": "$body.maxCachingSeconds",
-    "oldVal": 30,
-    "newVal": "<MISSING>"
-  },
-  {
-    "path": "$body.maxCallLengthSeconds",
-    "oldVal": 30,
-    "newVal": "<MISSING>"
-  },
-  {
-    "path": "$body.maxReconnectDelay",
-    "oldVal": 30,
-    "newVal": "<MISSING>"
-  },
-  {
-    "path": "$body.message",
-    "oldVal": "<MISSING>",
-    "newVal": "Route GET:/data/evdriver/systemConfig not found"
-  },
-  {
-    "path": "$body.modules",
-    "oldVal": {
-      "certificates": {
-        "endpointPrefix": "/certificates",
-        "requests": [
-          "Get15118EVCertificate",
-          "GetCertificateStatus",
-          "SignCertificate"
-        ],
-        "responses": [
-          "CertificateSigned",
-          "DeleteCertificate",
-          "GetInstalledCertificateIds",
-          "InstallCertificate"
-        ]
-      },
-      "configuration": {
-        "bootRetryInterval": 15,
-        "endpointPrefix": "/configuration",
-        "heartbeatInterval": 60,
-        "ocpp1_6": {
-          "unknownChargerStatus": "Accepted"
-        },
-        "ocpp2_0_1": {
-          "autoAccept": true,
-          "bootWithRejectedVariables": true,
-          "getBaseReportOnPending": true,
-          "unknownChargerStatus": "Accepted"
-        },
-        "requests": [
-          "BootNotification",
-          "DataTransfer",
-          "FirmwareStatusNotification",
-          "Heartbeat",
-          "NotifyDisplayMessages",
-          "PublishFirmwareStatusNotification"
-        ],
-        "responses": [
-          "ChangeAvailability",
-          "ClearDisplayMessage",
-          "DataTransfer",
-          "GetDisplayMessages",
-          "PublishFirmware",
-          "Reset",
-          "SetDisplayMessage",
-          "SetNetworkProfile",
-          "TriggerMessage",
-          "UnpublishFirmware",
-          "UpdateFirmware",
-          "ChangeConfiguration",
-          "GetConfiguration"
-        ]
-      },
-      "evdriver": {
-        "enableGetChargingProfilesOnStartTransaction": false,
-        "endpointPrefix": "/evdriver",
-        "requests": [
-          "Authorize",
-          "ReservationStatusUpdate",
-          "VatNumberValidation"
-        ],
-        "responses": [
-          "CancelReservation",
-          "ClearCache",
-          "GetLocalListVersion",
-          "RequestStartTransaction",
-          "RequestStopTransaction",
-          "ReserveNow",
-          "SendLocalList",
-          "UnlockConnector",
-          "RemoteStopTransaction",
-          "RemoteStartTransaction",
-          "NotifyWebPaymentStarted"
-        ]
-      },
-      "monitoring": {
-        "endpointPrefix": "/monitoring",
-        "requests": [
-          "NotifyEvent"
-        ],
-        "responses": [
-          "ClearVariableMonitoring",
-          "GetVariables",
-          "SetMonitoringBase",
-          "SetMonitoringLevel",
-          "GetMonitoringReport",
-          "SetVariableMonitoring",
-          "SetVariables"
-        ]
-      },
-      "reporting": {
-        "endpointPrefix": "/reporting",
-        "requests": [
-          "LogStatusNotification",
-          "NotifyCustomerInformation",
-          "NotifyReport",
-          "SecurityEventNotification",
-          "NotifyMonitoringReport",
-          "DiagnosticsStatusNotification"
-        ],
-        "responses": [
-          "CustomerInformation",
-          "GetLog",
-          "GetReport",
-          "GetBaseReport",
-          "GetMonitoringReport",
-          "GetDiagnostics"
-        ]
-      },
-      "smartcharging": {
-        "endpointPrefix": "/smartcharging",
-        "requests": [
-          "ClearedChargingLimit",
-          "NotifyChargingLimit",
-          "NotifyEVChargingNeeds",
-          "NotifyEVChargingSchedule",
-          "ReportChargingProfiles"
-        ],
-        "responses": [
-          "ClearChargingProfile",
-          "GetChargingProfiles",
-          "GetCompositeSchedule",
-          "SetChargingProfile"
-        ]
-      },
-      "tenant": {
-        "endpointPrefix": "/tenant",
-        "requests": [],
-        "responses": []
-      },
-      "transactions": {
-        "costUpdatedInterval": 60,
-        "endpointPrefix": "/transactions",
-        "requests": [
-          "MeterValues",
-          "StatusNotification",
-          "TransactionEvent",
-          "MeterValues",
-          "StartTransaction",
-          "StopTransaction",
-          "NotifySettlement"
-        ],
-        "responses": [
-          "CostUpdated",
-          "GetTransactionStatus",
-          "SetDefaultTariff"
-        ]
-      }
-    },
-    "newVal": "<MISSING>"
-  },
-  {
-    "path": "$body.notReadyThresholdSeconds",
-    "oldVal": 60,
-    "newVal": "<MISSING>"
-  },
-  {
-    "path": "$body.ocpiServer",
-    "oldVal": {
-      "host": "0.0.0.0",
-      "port": 8085
-    },
-    "newVal": "<MISSING>"
-  },
-  {
-    "path": "$body.realTimeAuthDefaultTimeoutSeconds",
-    "oldVal": 15,
-    "newVal": "<MISSING>"
-  },
-  {
-    "path": "$body.shutdownGracePeriodSeconds",
-    "oldVal": 30,
-    "newVal": "<MISSING>"
-  },
-  {
-    "path": "$body.statusCode",
-    "oldVal": "<MISSING>",
-    "newVal": 404
-  },
-  {
-    "path": "$body.userPreferences",
+    "path": "$body.database.pool",
     "oldVal": {},
     "newVal": "<MISSING>"
   },
   {
-    "path": "$body.util",
-    "oldVal": {
-      "authProvider": {
-        "localByPass": false,
-        "oidc": {
-          "audience": "http://localhost",
-          "cacheTime": 3600000,
-          "issuer": "http://localhost",
-          "jwksUri": "http://localhost",
-          "rateLimit": true
-        }
-      },
-      "cache": {
-        "memory": true
-      },
-      "certificateAuthority": {
-        "chargingStationCA": {
-          "acme": {
-            "accountKeyFilePath": "D:\\Node\\JAKHAR_JS\\apps\\Server\\dist\\assets\\certificates\\acme_account_key.pem",
-            "email": "test@citrineos.com",
-            "env": "staging"
-          },
-          "name": "acme"
-        },
-        "v2gCA": {
-          "hubject": {
-            "baseUrl": "https://open.plugncharge-test.hubject.com",
-            "clientId": "YOUR_CLIENT_ID",
-            "clientSecret": "YOUR_CLIENT_SECRET",
-            "tokenUrl": "https://hubject.stoplight.io/api/v1/projects/cHJqOjk0NTg5/nodes/6bb8b3bc79c2e-authorization-token"
-          },
-          "name": "hubject"
-        }
-      },
-      "messageBroker": {
-        "amqp": {
-          "exchange": "parity_old",
-          "url": "amqp://guest:guest@127.0.0.1:5672/parity_old"
-        }
-      },
-      "networkConnection": {
-        "websocketServers": [
-          {
-            "allowUnknownChargingStations": true,
-            "dynamicTenantResolution": false,
-            "host": "127.0.0.1",
-            "id": "0",
-            "ignoreAuthenticationHeaders": false,
-            "pingInterval": 60,
-            "port": 18081,
-            "protocols": [
-              "ocpp2.1",
-              "ocpp2.0.1",
-              "ocpp1.6"
-            ],
-            "securityProfile": 0,
-            "tenantId": 1
-          },
-          {
-            "allowUnknownChargingStations": false,
-            "dynamicTenantResolution": false,
-            "host": "127.0.0.1",
-            "id": "1",
-            "ignoreAuthenticationHeaders": false,
-            "pingInterval": 60,
-            "port": 18082,
-            "protocols": [
-              "ocpp2.1",
-              "ocpp2.0.1",
-              "ocpp1.6"
-            ],
-            "securityProfile": 1,
-            "tenantId": 1
-          }
-        ]
-      },
-      "swagger": {
-        "exposeData": true,
-        "exposeMessage": true,
-        "logoPath": "D:\\Node\\JAKHAR_JS\\apps\\Server\\dist\\assets\\logo.png",
-        "path": "/docs"
-      }
-    },
-    "newVal": "<MISSING>"
-  }
-]
-```
-
-### GET /data/monitoring/variableAttribute (`GET /data/monitoring/variableAttribute?ocppConnectionName=CHG-A2&tenantId=1` — Swagger)
-- Old status: `200` | New status: `404`
-```json
-[
-  {
-    "path": "$status",
-    "oldVal": 200,
-    "newVal": 404
+    "path": "$body.fileAccess.local.defaultFilePath",
+    "oldVal": "C:\\Users\\hp\\AppData\\Local\\Temp\\jakhar-parity-03h228\\old-cfg",
+    "newVal": "C:\\Users\\hp\\AppData\\Local\\Temp\\jakhar-parity-03h228\\new-cfg"
   },
   {
-    "path": "$body",
-    "oldVal": [],
-    "newVal": {
-      "error": "Not Found",
-      "message": "Route GET:/data/monitoring/variableAttribute?ocppConnectionName=CHG-A2&tenantId=1 not found",
-      "statusCode": 404
-    }
+    "path": "$body.modules.transactions.requests.length",
+    "oldVal": 7,
+    "newVal": 6
+  },
+  {
+    "path": "$body.modules.transactions.requests[3]",
+    "oldVal": "MeterValues",
+    "newVal": "StartTransaction"
+  },
+  {
+    "path": "$body.modules.transactions.requests[4]",
+    "oldVal": "StartTransaction",
+    "newVal": "StopTransaction"
+  },
+  {
+    "path": "$body.modules.transactions.requests[5]",
+    "oldVal": "StopTransaction",
+    "newVal": "NotifySettlement"
+  },
+  {
+    "path": "$body.rbacRulesFileName",
+    "oldVal": "<MISSING>",
+    "newVal": "rbac-rules.json"
+  },
+  {
+    "path": "$body.util.certificateAuthority.chargingStationCA.acme.accountKeyFilePath",
+    "oldVal": "D:\\Node\\JAKHAR_JS\\apps\\Server\\dist\\assets\\certificates\\acme_account_key.pem",
+    "newVal": "D:\\Node\\JAKHAR_JS\\migrated\\src\\assets\\certificates\\acme_account_key.pem"
+  },
+  {
+    "path": "$body.util.certificateAuthority.chargingStationCA.acme.email",
+    "oldVal": "test@citrineos.com",
+    "newVal": "admin@jakhar.local"
+  },
+  {
+    "path": "$body.util.certificateAuthority.v2gCA.hubject.clientId",
+    "oldVal": "YOUR_CLIENT_ID",
+    "newVal": "HUBJECT_CLIENT_ID_NOT_SET"
+  },
+  {
+    "path": "$body.util.certificateAuthority.v2gCA.hubject.clientSecret",
+    "oldVal": "YOUR_CLIENT_SECRET",
+    "newVal": "HUBJECT_CLIENT_SECRET_NOT_SET"
+  },
+  {
+    "path": "$body.util.messageBroker.amqp.exchange",
+    "oldVal": "parity_old",
+    "newVal": "parity_new"
+  },
+  {
+    "path": "$body.util.messageBroker.amqp.url",
+    "oldVal": "amqp://guest:guest@127.0.0.1:5672/parity_old",
+    "newVal": "amqp://guest:guest@127.0.0.1:5672/parity_new"
+  },
+  {
+    "path": "$body.util.networkConnection.websocketServers[0].ignoreAuthenticationHeaders",
+    "oldVal": false,
+    "newVal": "<MISSING>"
+  },
+  {
+    "path": "$body.util.networkConnection.websocketServers[0].port",
+    "oldVal": 18081,
+    "newVal": 28081
+  },
+  {
+    "path": "$body.util.networkConnection.websocketServers[1].ignoreAuthenticationHeaders",
+    "oldVal": false,
+    "newVal": "<MISSING>"
+  },
+  {
+    "path": "$body.util.networkConnection.websocketServers[1].port",
+    "oldVal": 18082,
+    "newVal": 28082
+  },
+  {
+    "path": "$body.util.swagger.logoPath",
+    "oldVal": "D:\\Node\\JAKHAR_JS\\apps\\Server\\dist\\assets\\logo.png",
+    "newVal": "D:\\Node\\JAKHAR_JS\\migrated\\src\\assets\\logo.png"
   }
 ]
 ```
 
 ### GET /data/monitoring/systemConfig (`GET /data/monitoring/systemConfig` — Swagger)
-- Old status: `200` | New status: `404`
+- Old status: `200` | New status: `200`
 ```json
 [
   {
-    "path": "$status",
-    "oldVal": 200,
-    "newVal": 404
+    "path": "$body.centralSystem.port",
+    "oldVal": 18080,
+    "newVal": 28080
   },
   {
-    "path": "$body.centralSystem",
-    "oldVal": {
-      "host": "127.0.0.1",
-      "port": 18080
-    },
-    "newVal": "<MISSING>"
+    "path": "$body.database.database",
+    "oldVal": "jakhar_parity_old",
+    "newVal": "jakhar_parity_new"
   },
   {
-    "path": "$body.configFileName",
-    "oldVal": "config.json",
-    "newVal": "<MISSING>"
-  },
-  {
-    "path": "$body.database",
-    "oldVal": {
-      "alter": false,
-      "database": "jakhar_parity_old",
-      "dialect": "postgres",
-      "force": false,
-      "host": "localhost",
-      "maxRetries": 3,
-      "password": "citrine",
-      "pool": {},
-      "port": 5432,
-      "retryDelay": 1000,
-      "sync": false,
-      "username": "citrine"
-    },
-    "newVal": "<MISSING>"
-  },
-  {
-    "path": "$body.env",
-    "oldVal": "development",
-    "newVal": "<MISSING>"
-  },
-  {
-    "path": "$body.error",
-    "oldVal": "<MISSING>",
-    "newVal": "Not Found"
-  },
-  {
-    "path": "$body.fileAccess",
-    "oldVal": {
-      "local": {
-        "defaultFilePath": "C:\\Users\\hp\\AppData\\Local\\Temp\\jakhar-parity-39mpQL\\old-cfg"
-      },
-      "type": "local"
-    },
-    "newVal": "<MISSING>"
-  },
-  {
-    "path": "$body.logLevel",
-    "oldVal": 2,
-    "newVal": "<MISSING>"
-  },
-  {
-    "path": "$body.maxCachingSeconds",
-    "oldVal": 30,
-    "newVal": "<MISSING>"
-  },
-  {
-    "path": "$body.maxCallLengthSeconds",
-    "oldVal": 30,
-    "newVal": "<MISSING>"
-  },
-  {
-    "path": "$body.maxReconnectDelay",
-    "oldVal": 30,
-    "newVal": "<MISSING>"
-  },
-  {
-    "path": "$body.message",
-    "oldVal": "<MISSING>",
-    "newVal": "Route GET:/data/monitoring/systemConfig not found"
-  },
-  {
-    "path": "$body.modules",
-    "oldVal": {
-      "certificates": {
-        "endpointPrefix": "/certificates",
-        "requests": [
-          "Get15118EVCertificate",
-          "GetCertificateStatus",
-          "SignCertificate"
-        ],
-        "responses": [
-          "CertificateSigned",
-          "DeleteCertificate",
-          "GetInstalledCertificateIds",
-          "InstallCertificate"
-        ]
-      },
-      "configuration": {
-        "bootRetryInterval": 15,
-        "endpointPrefix": "/configuration",
-        "heartbeatInterval": 60,
-        "ocpp1_6": {
-          "unknownChargerStatus": "Accepted"
-        },
-        "ocpp2_0_1": {
-          "autoAccept": true,
-          "bootWithRejectedVariables": true,
-          "getBaseReportOnPending": true,
-          "unknownChargerStatus": "Accepted"
-        },
-        "requests": [
-          "BootNotification",
-          "DataTransfer",
-          "FirmwareStatusNotification",
-          "Heartbeat",
-          "NotifyDisplayMessages",
-          "PublishFirmwareStatusNotification"
-        ],
-        "responses": [
-          "ChangeAvailability",
-          "ClearDisplayMessage",
-          "DataTransfer",
-          "GetDisplayMessages",
-          "PublishFirmware",
-          "Reset",
-          "SetDisplayMessage",
-          "SetNetworkProfile",
-          "TriggerMessage",
-          "UnpublishFirmware",
-          "UpdateFirmware",
-          "ChangeConfiguration",
-          "GetConfiguration"
-        ]
-      },
-      "evdriver": {
-        "enableGetChargingProfilesOnStartTransaction": false,
-        "endpointPrefix": "/evdriver",
-        "requests": [
-          "Authorize",
-          "ReservationStatusUpdate",
-          "VatNumberValidation"
-        ],
-        "responses": [
-          "CancelReservation",
-          "ClearCache",
-          "GetLocalListVersion",
-          "RequestStartTransaction",
-          "RequestStopTransaction",
-          "ReserveNow",
-          "SendLocalList",
-          "UnlockConnector",
-          "RemoteStopTransaction",
-          "RemoteStartTransaction",
-          "NotifyWebPaymentStarted"
-        ]
-      },
-      "monitoring": {
-        "endpointPrefix": "/monitoring",
-        "requests": [
-          "NotifyEvent"
-        ],
-        "responses": [
-          "ClearVariableMonitoring",
-          "GetVariables",
-          "SetMonitoringBase",
-          "SetMonitoringLevel",
-          "GetMonitoringReport",
-          "SetVariableMonitoring",
-          "SetVariables"
-        ]
-      },
-      "reporting": {
-        "endpointPrefix": "/reporting",
-        "requests": [
-          "LogStatusNotification",
-          "NotifyCustomerInformation",
-          "NotifyReport",
-          "SecurityEventNotification",
-          "NotifyMonitoringReport",
-          "DiagnosticsStatusNotification"
-        ],
-        "responses": [
-          "CustomerInformation",
-          "GetLog",
-          "GetReport",
-          "GetBaseReport",
-          "GetMonitoringReport",
-          "GetDiagnostics"
-        ]
-      },
-      "smartcharging": {
-        "endpointPrefix": "/smartcharging",
-        "requests": [
-          "ClearedChargingLimit",
-          "NotifyChargingLimit",
-          "NotifyEVChargingNeeds",
-          "NotifyEVChargingSchedule",
-          "ReportChargingProfiles"
-        ],
-        "responses": [
-          "ClearChargingProfile",
-          "GetChargingProfiles",
-          "GetCompositeSchedule",
-          "SetChargingProfile"
-        ]
-      },
-      "tenant": {
-        "endpointPrefix": "/tenant",
-        "requests": [],
-        "responses": []
-      },
-      "transactions": {
-        "costUpdatedInterval": 60,
-        "endpointPrefix": "/transactions",
-        "requests": [
-          "MeterValues",
-          "StatusNotification",
-          "TransactionEvent",
-          "MeterValues",
-          "StartTransaction",
-          "StopTransaction",
-          "NotifySettlement"
-        ],
-        "responses": [
-          "CostUpdated",
-          "GetTransactionStatus",
-          "SetDefaultTariff"
-        ]
-      }
-    },
-    "newVal": "<MISSING>"
-  },
-  {
-    "path": "$body.notReadyThresholdSeconds",
-    "oldVal": 60,
-    "newVal": "<MISSING>"
-  },
-  {
-    "path": "$body.ocpiServer",
-    "oldVal": {
-      "host": "0.0.0.0",
-      "port": 8085
-    },
-    "newVal": "<MISSING>"
-  },
-  {
-    "path": "$body.realTimeAuthDefaultTimeoutSeconds",
-    "oldVal": 15,
-    "newVal": "<MISSING>"
-  },
-  {
-    "path": "$body.shutdownGracePeriodSeconds",
-    "oldVal": 30,
-    "newVal": "<MISSING>"
-  },
-  {
-    "path": "$body.statusCode",
-    "oldVal": "<MISSING>",
-    "newVal": 404
-  },
-  {
-    "path": "$body.userPreferences",
+    "path": "$body.database.pool",
     "oldVal": {},
     "newVal": "<MISSING>"
   },
   {
-    "path": "$body.util",
-    "oldVal": {
-      "authProvider": {
-        "localByPass": false,
-        "oidc": {
-          "audience": "http://localhost",
-          "cacheTime": 3600000,
-          "issuer": "http://localhost",
-          "jwksUri": "http://localhost",
-          "rateLimit": true
-        }
-      },
-      "cache": {
-        "memory": true
-      },
-      "certificateAuthority": {
-        "chargingStationCA": {
-          "acme": {
-            "accountKeyFilePath": "D:\\Node\\JAKHAR_JS\\apps\\Server\\dist\\assets\\certificates\\acme_account_key.pem",
-            "email": "test@citrineos.com",
-            "env": "staging"
-          },
-          "name": "acme"
-        },
-        "v2gCA": {
-          "hubject": {
-            "baseUrl": "https://open.plugncharge-test.hubject.com",
-            "clientId": "YOUR_CLIENT_ID",
-            "clientSecret": "YOUR_CLIENT_SECRET",
-            "tokenUrl": "https://hubject.stoplight.io/api/v1/projects/cHJqOjk0NTg5/nodes/6bb8b3bc79c2e-authorization-token"
-          },
-          "name": "hubject"
-        }
-      },
-      "messageBroker": {
-        "amqp": {
-          "exchange": "parity_old",
-          "url": "amqp://guest:guest@127.0.0.1:5672/parity_old"
-        }
-      },
-      "networkConnection": {
-        "websocketServers": [
-          {
-            "allowUnknownChargingStations": true,
-            "dynamicTenantResolution": false,
-            "host": "127.0.0.1",
-            "id": "0",
-            "ignoreAuthenticationHeaders": false,
-            "pingInterval": 60,
-            "port": 18081,
-            "protocols": [
-              "ocpp2.1",
-              "ocpp2.0.1",
-              "ocpp1.6"
-            ],
-            "securityProfile": 0,
-            "tenantId": 1
-          },
-          {
-            "allowUnknownChargingStations": false,
-            "dynamicTenantResolution": false,
-            "host": "127.0.0.1",
-            "id": "1",
-            "ignoreAuthenticationHeaders": false,
-            "pingInterval": 60,
-            "port": 18082,
-            "protocols": [
-              "ocpp2.1",
-              "ocpp2.0.1",
-              "ocpp1.6"
-            ],
-            "securityProfile": 1,
-            "tenantId": 1
-          }
-        ]
-      },
-      "swagger": {
-        "exposeData": true,
-        "exposeMessage": true,
-        "logoPath": "D:\\Node\\JAKHAR_JS\\apps\\Server\\dist\\assets\\logo.png",
-        "path": "/docs"
-      }
-    },
+    "path": "$body.fileAccess.local.defaultFilePath",
+    "oldVal": "C:\\Users\\hp\\AppData\\Local\\Temp\\jakhar-parity-03h228\\old-cfg",
+    "newVal": "C:\\Users\\hp\\AppData\\Local\\Temp\\jakhar-parity-03h228\\new-cfg"
+  },
+  {
+    "path": "$body.modules.transactions.requests.length",
+    "oldVal": 7,
+    "newVal": 6
+  },
+  {
+    "path": "$body.modules.transactions.requests[3]",
+    "oldVal": "MeterValues",
+    "newVal": "StartTransaction"
+  },
+  {
+    "path": "$body.modules.transactions.requests[4]",
+    "oldVal": "StartTransaction",
+    "newVal": "StopTransaction"
+  },
+  {
+    "path": "$body.modules.transactions.requests[5]",
+    "oldVal": "StopTransaction",
+    "newVal": "NotifySettlement"
+  },
+  {
+    "path": "$body.rbacRulesFileName",
+    "oldVal": "<MISSING>",
+    "newVal": "rbac-rules.json"
+  },
+  {
+    "path": "$body.util.certificateAuthority.chargingStationCA.acme.accountKeyFilePath",
+    "oldVal": "D:\\Node\\JAKHAR_JS\\apps\\Server\\dist\\assets\\certificates\\acme_account_key.pem",
+    "newVal": "D:\\Node\\JAKHAR_JS\\migrated\\src\\assets\\certificates\\acme_account_key.pem"
+  },
+  {
+    "path": "$body.util.certificateAuthority.chargingStationCA.acme.email",
+    "oldVal": "test@citrineos.com",
+    "newVal": "admin@jakhar.local"
+  },
+  {
+    "path": "$body.util.certificateAuthority.v2gCA.hubject.clientId",
+    "oldVal": "YOUR_CLIENT_ID",
+    "newVal": "HUBJECT_CLIENT_ID_NOT_SET"
+  },
+  {
+    "path": "$body.util.certificateAuthority.v2gCA.hubject.clientSecret",
+    "oldVal": "YOUR_CLIENT_SECRET",
+    "newVal": "HUBJECT_CLIENT_SECRET_NOT_SET"
+  },
+  {
+    "path": "$body.util.messageBroker.amqp.exchange",
+    "oldVal": "parity_old",
+    "newVal": "parity_new"
+  },
+  {
+    "path": "$body.util.messageBroker.amqp.url",
+    "oldVal": "amqp://guest:guest@127.0.0.1:5672/parity_old",
+    "newVal": "amqp://guest:guest@127.0.0.1:5672/parity_new"
+  },
+  {
+    "path": "$body.util.networkConnection.websocketServers[0].ignoreAuthenticationHeaders",
+    "oldVal": false,
     "newVal": "<MISSING>"
-  }
-]
-```
-
-### GET /data/transactions/transaction (`GET /data/transactions/transaction?ocppConnectionName=CHG-A2&transactionId=TX-MISSING&tenantId=1` — Swagger)
-- Old status: `200` | New status: `404`
-```json
-[
-  {
-    "path": "$status",
-    "oldVal": 200,
-    "newVal": 404
   },
   {
-    "path": "$headers.content-type",
-    "oldVal": "",
-    "newVal": "application/json"
+    "path": "$body.util.networkConnection.websocketServers[0].port",
+    "oldVal": 18081,
+    "newVal": 28081
   },
   {
-    "path": "$text",
-    "oldVal": "",
-    "newVal": "{\"message\":\"Route GET:/data/transactions/transaction?ocppConnectionName=CHG-A2&transactionId=TX-MISSING&tenantId=1 not found\",\"error\":\"Not Found\",\"statusCode\":404}"
+    "path": "$body.util.networkConnection.websocketServers[1].ignoreAuthenticationHeaders",
+    "oldVal": false,
+    "newVal": "<MISSING>"
+  },
+  {
+    "path": "$body.util.networkConnection.websocketServers[1].port",
+    "oldVal": 18082,
+    "newVal": 28082
+  },
+  {
+    "path": "$body.util.swagger.logoPath",
+    "oldVal": "D:\\Node\\JAKHAR_JS\\apps\\Server\\dist\\assets\\logo.png",
+    "newVal": "D:\\Node\\JAKHAR_JS\\migrated\\src\\assets\\logo.png"
   }
 ]
 ```
 
 ### GET /data/transactions/systemConfig (`GET /data/transactions/systemConfig` — Swagger)
-- Old status: `200` | New status: `404`
+- Old status: `200` | New status: `200`
 ```json
 [
   {
-    "path": "$status",
-    "oldVal": 200,
-    "newVal": 404
+    "path": "$body.centralSystem.port",
+    "oldVal": 18080,
+    "newVal": 28080
   },
   {
-    "path": "$body.centralSystem",
-    "oldVal": {
-      "host": "127.0.0.1",
-      "port": 18080
-    },
-    "newVal": "<MISSING>"
+    "path": "$body.database.database",
+    "oldVal": "jakhar_parity_old",
+    "newVal": "jakhar_parity_new"
   },
   {
-    "path": "$body.configFileName",
-    "oldVal": "config.json",
-    "newVal": "<MISSING>"
-  },
-  {
-    "path": "$body.database",
-    "oldVal": {
-      "alter": false,
-      "database": "jakhar_parity_old",
-      "dialect": "postgres",
-      "force": false,
-      "host": "localhost",
-      "maxRetries": 3,
-      "password": "citrine",
-      "pool": {},
-      "port": 5432,
-      "retryDelay": 1000,
-      "sync": false,
-      "username": "citrine"
-    },
-    "newVal": "<MISSING>"
-  },
-  {
-    "path": "$body.env",
-    "oldVal": "development",
-    "newVal": "<MISSING>"
-  },
-  {
-    "path": "$body.error",
-    "oldVal": "<MISSING>",
-    "newVal": "Not Found"
-  },
-  {
-    "path": "$body.fileAccess",
-    "oldVal": {
-      "local": {
-        "defaultFilePath": "C:\\Users\\hp\\AppData\\Local\\Temp\\jakhar-parity-39mpQL\\old-cfg"
-      },
-      "type": "local"
-    },
-    "newVal": "<MISSING>"
-  },
-  {
-    "path": "$body.logLevel",
-    "oldVal": 2,
-    "newVal": "<MISSING>"
-  },
-  {
-    "path": "$body.maxCachingSeconds",
-    "oldVal": 30,
-    "newVal": "<MISSING>"
-  },
-  {
-    "path": "$body.maxCallLengthSeconds",
-    "oldVal": 30,
-    "newVal": "<MISSING>"
-  },
-  {
-    "path": "$body.maxReconnectDelay",
-    "oldVal": 30,
-    "newVal": "<MISSING>"
-  },
-  {
-    "path": "$body.message",
-    "oldVal": "<MISSING>",
-    "newVal": "Route GET:/data/transactions/systemConfig not found"
-  },
-  {
-    "path": "$body.modules",
-    "oldVal": {
-      "certificates": {
-        "endpointPrefix": "/certificates",
-        "requests": [
-          "Get15118EVCertificate",
-          "GetCertificateStatus",
-          "SignCertificate"
-        ],
-        "responses": [
-          "CertificateSigned",
-          "DeleteCertificate",
-          "GetInstalledCertificateIds",
-          "InstallCertificate"
-        ]
-      },
-      "configuration": {
-        "bootRetryInterval": 15,
-        "endpointPrefix": "/configuration",
-        "heartbeatInterval": 60,
-        "ocpp1_6": {
-          "unknownChargerStatus": "Accepted"
-        },
-        "ocpp2_0_1": {
-          "autoAccept": true,
-          "bootWithRejectedVariables": true,
-          "getBaseReportOnPending": true,
-          "unknownChargerStatus": "Accepted"
-        },
-        "requests": [
-          "BootNotification",
-          "DataTransfer",
-          "FirmwareStatusNotification",
-          "Heartbeat",
-          "NotifyDisplayMessages",
-          "PublishFirmwareStatusNotification"
-        ],
-        "responses": [
-          "ChangeAvailability",
-          "ClearDisplayMessage",
-          "DataTransfer",
-          "GetDisplayMessages",
-          "PublishFirmware",
-          "Reset",
-          "SetDisplayMessage",
-          "SetNetworkProfile",
-          "TriggerMessage",
-          "UnpublishFirmware",
-          "UpdateFirmware",
-          "ChangeConfiguration",
-          "GetConfiguration"
-        ]
-      },
-      "evdriver": {
-        "enableGetChargingProfilesOnStartTransaction": false,
-        "endpointPrefix": "/evdriver",
-        "requests": [
-          "Authorize",
-          "ReservationStatusUpdate",
-          "VatNumberValidation"
-        ],
-        "responses": [
-          "CancelReservation",
-          "ClearCache",
-          "GetLocalListVersion",
-          "RequestStartTransaction",
-          "RequestStopTransaction",
-          "ReserveNow",
-          "SendLocalList",
-          "UnlockConnector",
-          "RemoteStopTransaction",
-          "RemoteStartTransaction",
-          "NotifyWebPaymentStarted"
-        ]
-      },
-      "monitoring": {
-        "endpointPrefix": "/monitoring",
-        "requests": [
-          "NotifyEvent"
-        ],
-        "responses": [
-          "ClearVariableMonitoring",
-          "GetVariables",
-          "SetMonitoringBase",
-          "SetMonitoringLevel",
-          "GetMonitoringReport",
-          "SetVariableMonitoring",
-          "SetVariables"
-        ]
-      },
-      "reporting": {
-        "endpointPrefix": "/reporting",
-        "requests": [
-          "LogStatusNotification",
-          "NotifyCustomerInformation",
-          "NotifyReport",
-          "SecurityEventNotification",
-          "NotifyMonitoringReport",
-          "DiagnosticsStatusNotification"
-        ],
-        "responses": [
-          "CustomerInformation",
-          "GetLog",
-          "GetReport",
-          "GetBaseReport",
-          "GetMonitoringReport",
-          "GetDiagnostics"
-        ]
-      },
-      "smartcharging": {
-        "endpointPrefix": "/smartcharging",
-        "requests": [
-          "ClearedChargingLimit",
-          "NotifyChargingLimit",
-          "NotifyEVChargingNeeds",
-          "NotifyEVChargingSchedule",
-          "ReportChargingProfiles"
-        ],
-        "responses": [
-          "ClearChargingProfile",
-          "GetChargingProfiles",
-          "GetCompositeSchedule",
-          "SetChargingProfile"
-        ]
-      },
-      "tenant": {
-        "endpointPrefix": "/tenant",
-        "requests": [],
-        "responses": []
-      },
-      "transactions": {
-        "costUpdatedInterval": 60,
-        "endpointPrefix": "/transactions",
-        "requests": [
-          "MeterValues",
-          "StatusNotification",
-          "TransactionEvent",
-          "MeterValues",
-          "StartTransaction",
-          "StopTransaction",
-          "NotifySettlement"
-        ],
-        "responses": [
-          "CostUpdated",
-          "GetTransactionStatus",
-          "SetDefaultTariff"
-        ]
-      }
-    },
-    "newVal": "<MISSING>"
-  },
-  {
-    "path": "$body.notReadyThresholdSeconds",
-    "oldVal": 60,
-    "newVal": "<MISSING>"
-  },
-  {
-    "path": "$body.ocpiServer",
-    "oldVal": {
-      "host": "0.0.0.0",
-      "port": 8085
-    },
-    "newVal": "<MISSING>"
-  },
-  {
-    "path": "$body.realTimeAuthDefaultTimeoutSeconds",
-    "oldVal": 15,
-    "newVal": "<MISSING>"
-  },
-  {
-    "path": "$body.shutdownGracePeriodSeconds",
-    "oldVal": 30,
-    "newVal": "<MISSING>"
-  },
-  {
-    "path": "$body.statusCode",
-    "oldVal": "<MISSING>",
-    "newVal": 404
-  },
-  {
-    "path": "$body.userPreferences",
+    "path": "$body.database.pool",
     "oldVal": {},
     "newVal": "<MISSING>"
   },
   {
-    "path": "$body.util",
-    "oldVal": {
-      "authProvider": {
-        "localByPass": false,
-        "oidc": {
-          "audience": "http://localhost",
-          "cacheTime": 3600000,
-          "issuer": "http://localhost",
-          "jwksUri": "http://localhost",
-          "rateLimit": true
-        }
-      },
-      "cache": {
-        "memory": true
-      },
-      "certificateAuthority": {
-        "chargingStationCA": {
-          "acme": {
-            "accountKeyFilePath": "D:\\Node\\JAKHAR_JS\\apps\\Server\\dist\\assets\\certificates\\acme_account_key.pem",
-            "email": "test@citrineos.com",
-            "env": "staging"
-          },
-          "name": "acme"
-        },
-        "v2gCA": {
-          "hubject": {
-            "baseUrl": "https://open.plugncharge-test.hubject.com",
-            "clientId": "YOUR_CLIENT_ID",
-            "clientSecret": "YOUR_CLIENT_SECRET",
-            "tokenUrl": "https://hubject.stoplight.io/api/v1/projects/cHJqOjk0NTg5/nodes/6bb8b3bc79c2e-authorization-token"
-          },
-          "name": "hubject"
-        }
-      },
-      "messageBroker": {
-        "amqp": {
-          "exchange": "parity_old",
-          "url": "amqp://guest:guest@127.0.0.1:5672/parity_old"
-        }
-      },
-      "networkConnection": {
-        "websocketServers": [
-          {
-            "allowUnknownChargingStations": true,
-            "dynamicTenantResolution": false,
-            "host": "127.0.0.1",
-            "id": "0",
-            "ignoreAuthenticationHeaders": false,
-            "pingInterval": 60,
-            "port": 18081,
-            "protocols": [
-              "ocpp2.1",
-              "ocpp2.0.1",
-              "ocpp1.6"
-            ],
-            "securityProfile": 0,
-            "tenantId": 1
-          },
-          {
-            "allowUnknownChargingStations": false,
-            "dynamicTenantResolution": false,
-            "host": "127.0.0.1",
-            "id": "1",
-            "ignoreAuthenticationHeaders": false,
-            "pingInterval": 60,
-            "port": 18082,
-            "protocols": [
-              "ocpp2.1",
-              "ocpp2.0.1",
-              "ocpp1.6"
-            ],
-            "securityProfile": 1,
-            "tenantId": 1
-          }
-        ]
-      },
-      "swagger": {
-        "exposeData": true,
-        "exposeMessage": true,
-        "logoPath": "D:\\Node\\JAKHAR_JS\\apps\\Server\\dist\\assets\\logo.png",
-        "path": "/docs"
-      }
-    },
+    "path": "$body.fileAccess.local.defaultFilePath",
+    "oldVal": "C:\\Users\\hp\\AppData\\Local\\Temp\\jakhar-parity-03h228\\old-cfg",
+    "newVal": "C:\\Users\\hp\\AppData\\Local\\Temp\\jakhar-parity-03h228\\new-cfg"
+  },
+  {
+    "path": "$body.modules.transactions.requests.length",
+    "oldVal": 7,
+    "newVal": 6
+  },
+  {
+    "path": "$body.modules.transactions.requests[3]",
+    "oldVal": "MeterValues",
+    "newVal": "StartTransaction"
+  },
+  {
+    "path": "$body.modules.transactions.requests[4]",
+    "oldVal": "StartTransaction",
+    "newVal": "StopTransaction"
+  },
+  {
+    "path": "$body.modules.transactions.requests[5]",
+    "oldVal": "StopTransaction",
+    "newVal": "NotifySettlement"
+  },
+  {
+    "path": "$body.rbacRulesFileName",
+    "oldVal": "<MISSING>",
+    "newVal": "rbac-rules.json"
+  },
+  {
+    "path": "$body.util.certificateAuthority.chargingStationCA.acme.accountKeyFilePath",
+    "oldVal": "D:\\Node\\JAKHAR_JS\\apps\\Server\\dist\\assets\\certificates\\acme_account_key.pem",
+    "newVal": "D:\\Node\\JAKHAR_JS\\migrated\\src\\assets\\certificates\\acme_account_key.pem"
+  },
+  {
+    "path": "$body.util.certificateAuthority.chargingStationCA.acme.email",
+    "oldVal": "test@citrineos.com",
+    "newVal": "admin@jakhar.local"
+  },
+  {
+    "path": "$body.util.certificateAuthority.v2gCA.hubject.clientId",
+    "oldVal": "YOUR_CLIENT_ID",
+    "newVal": "HUBJECT_CLIENT_ID_NOT_SET"
+  },
+  {
+    "path": "$body.util.certificateAuthority.v2gCA.hubject.clientSecret",
+    "oldVal": "YOUR_CLIENT_SECRET",
+    "newVal": "HUBJECT_CLIENT_SECRET_NOT_SET"
+  },
+  {
+    "path": "$body.util.messageBroker.amqp.exchange",
+    "oldVal": "parity_old",
+    "newVal": "parity_new"
+  },
+  {
+    "path": "$body.util.messageBroker.amqp.url",
+    "oldVal": "amqp://guest:guest@127.0.0.1:5672/parity_old",
+    "newVal": "amqp://guest:guest@127.0.0.1:5672/parity_new"
+  },
+  {
+    "path": "$body.util.networkConnection.websocketServers[0].ignoreAuthenticationHeaders",
+    "oldVal": false,
     "newVal": "<MISSING>"
+  },
+  {
+    "path": "$body.util.networkConnection.websocketServers[0].port",
+    "oldVal": 18081,
+    "newVal": 28081
+  },
+  {
+    "path": "$body.util.networkConnection.websocketServers[1].ignoreAuthenticationHeaders",
+    "oldVal": false,
+    "newVal": "<MISSING>"
+  },
+  {
+    "path": "$body.util.networkConnection.websocketServers[1].port",
+    "oldVal": 18082,
+    "newVal": 28082
+  },
+  {
+    "path": "$body.util.swagger.logoPath",
+    "oldVal": "D:\\Node\\JAKHAR_JS\\apps\\Server\\dist\\assets\\logo.png",
+    "newVal": "D:\\Node\\JAKHAR_JS\\migrated\\src\\assets\\logo.png"
   }
 ]
 ```
@@ -5988,7 +4416,7 @@ New Server: Express (`migrated`, port `28080`, DB `jakhar_parity_new`)
 [
   {
     "path": "$text",
-    "oldVal": "{\"success\":true,\"statusCode\":200,\"message\":\"Success\",\"timestamp\":\"2026-12-07T12:36:16.628Z\",\"data\":{\"title\":\"Terms of Service\",\"version\":\"1.0\",\"lastUpdated\":\"2026-01-01\",\"sections\":[{\"heading\":\"Acceptance of Terms\",\"body\":\"By creating an account and using the app you agree to these terms and to our ",
+    "oldVal": "{\"success\":true,\"statusCode\":200,\"message\":\"Success\",\"timestamp\":\"2026-12-07T12:52:49.330Z\",\"data\":{\"title\":\"Terms of Service\",\"version\":\"1.0\",\"lastUpdated\":\"2026-01-01\",\"sections\":[{\"heading\":\"Acceptance of Terms\",\"body\":\"By creating an account and using the app you agree to these terms and to our ",
     "newVal": ""
   }
 ]
@@ -6000,7 +4428,7 @@ New Server: Express (`migrated`, port `28080`, DB `jakhar_parity_new`)
 [
   {
     "path": "$text",
-    "oldVal": "{\"success\":true,\"statusCode\":200,\"message\":\"Success\",\"timestamp\":\"2026-12-07T12:36:16.632Z\",\"data\":{\"title\":\"Privacy Policy\",\"version\":\"1.0\",\"lastUpdated\":\"2026-01-01\",\"sections\":[{\"heading\":\"Information We Collect\",\"body\":\"We collect your profile details, vehicle information and approximate locatio",
+    "oldVal": "{\"success\":true,\"statusCode\":200,\"message\":\"Success\",\"timestamp\":\"2026-12-07T12:52:49.335Z\",\"data\":{\"title\":\"Privacy Policy\",\"version\":\"1.0\",\"lastUpdated\":\"2026-01-01\",\"sections\":[{\"heading\":\"Information We Collect\",\"body\":\"We collect your profile details, vehicle information and approximate locatio",
     "newVal": ""
   }
 ]
@@ -7003,8 +5431,8 @@ New Server: Express (`migrated`, port `28080`, DB `jakhar_parity_new`)
   },
   {
     "path": "$body.profile.lastLogin",
-    "oldVal": "2026-12-07T12:36:17.429Z",
-    "newVal": "2026-12-07T12:36:17.428Z"
+    "oldVal": "2026-12-07T12:52:50.418Z",
+    "newVal": "2026-12-07T12:52:50.417Z"
   }
 ]
 ```
@@ -7114,48 +5542,6 @@ New Server: Express (`migrated`, port `28080`, DB `jakhar_parity_new`)
     "path": "$body.length",
     "oldVal": 0,
     "newVal": 1
-  }
-]
-```
-
-### GET /data/superadmin/masters/locations (`GET /data/superadmin/masters/locations` — Swagger)
-- Old status: `200` | New status: `404`
-```json
-[
-  {
-    "path": "$status",
-    "oldVal": 200,
-    "newVal": 404
-  },
-  {
-    "path": "$body.data",
-    "oldVal": [],
-    "newVal": "<MISSING>"
-  },
-  {
-    "path": "$body.error",
-    "oldVal": "<MISSING>",
-    "newVal": "Not Found"
-  },
-  {
-    "path": "$body.message",
-    "oldVal": "<MISSING>",
-    "newVal": "Route GET:/data/superadmin/masters/locations not found"
-  },
-  {
-    "path": "$body.stats",
-    "oldVal": {
-      "serviceZones": 0,
-      "totalAreas": 0,
-      "totalCities": 0,
-      "totalStates": 0
-    },
-    "newVal": "<MISSING>"
-  },
-  {
-    "path": "$body.statusCode",
-    "oldVal": "<MISSING>",
-    "newVal": 404
   }
 ]
 ```
@@ -56956,13 +55342,13 @@ New Server: Express (`migrated`, port `28080`, DB `jakhar_parity_new`)
 [
   {
     "path": "$ws_ocpp.frames[0][2].currentTime",
-    "oldVal": "2026-12-07T12:36:21.271Z",
-    "newVal": "2026-12-07T12:36:21.310Z"
+    "oldVal": "2026-12-07T12:52:54.972Z",
+    "newVal": "2026-12-07T12:52:54.811Z"
   },
   {
     "path": "$ws_ocpp.frames[1][2].currentTime",
-    "oldVal": "2026-12-07T12:36:21.341Z",
-    "newVal": "2026-12-07T12:36:21.349Z"
+    "oldVal": "2026-12-07T12:52:55.103Z",
+    "newVal": "2026-12-07T12:52:54.910Z"
   }
 ]
 ```
