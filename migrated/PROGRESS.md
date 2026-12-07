@@ -18,7 +18,7 @@ Branch: `migration/nodejs-express`
 | services/jakhar-ev | done | EvStationService, EvBookingChargingService, EvWalletService, EvConsumerService, EvNotificationService, ReverseGeocoder, stationsV1 (`tests/services-jakhar-ev.test.js`) |
 | services/jakhar-admin | done | AdminDataApi, JakharDataApi, StationOwner, Technician, StationScreen, Cron jobs |
 | routes | done | All Express routers (OCPP Data/Message, AuthV1, EV, PayU, Admin, SuperAdmin, CRM, Owner, Tech, Screen, Bookmarks, Health) |
-| websockets | pending | OCPP WebSocketNetworkConnection (ws), Socket.IO (/socket.io), EV Live Charging WS |
+| websockets | done | OCPP WebSocketNetworkConnection (ws), Socket.IO (/socket.io), EV Live Charging WS |
 | app-entry | pending | Express app assembly, startup self-healing, graceful shutdown |
 | infra-native | pending | .env.example, ecosystem.config.js, Nginx, create-new-db scripts, README.md |
 | parity-verification | pending | End-to-end API & WS parity tests against old vs new DB copies |
