@@ -39,7 +39,7 @@ export function createAuthRouter(container) {
     ip: clientIp(req),
   });
 
-  v1Router.use((_req, res, next) => {
+  v1Router.use(['/auth', '/users', '/mpin'], (_req, res, next) => {
     res.setHeader('Cache-Control', 'no-store');
     next();
   });

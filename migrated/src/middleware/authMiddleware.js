@@ -80,7 +80,8 @@ export function isExcludedRoute(rawUrl, method, securityFlags = getSecurityFlags
     '/payment-success',
     '/payment-failed',
     '/data/superadmin/public/*',
-    '/data/public/*',
+    '/data/public/queries',
+    '/data/public/partner-requests',
     '/data/superadmin/website/queries*',
     '/data/admin/website/queries*',
     '/data/superadmin/website/partner-requests*',
@@ -204,10 +205,8 @@ export function createAuthMiddleware({
         return next();
       }
       return res.status(401).json({
-        success: false,
-        statusCode: 401,
-        message: 'Authentication required',
         error: 'Unauthorized',
+        message: 'Missing or invalid authorization header',
       });
     }
 

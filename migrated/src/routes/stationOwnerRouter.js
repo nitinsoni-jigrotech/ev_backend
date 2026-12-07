@@ -30,8 +30,14 @@ export function createStationOwnerRouter(container) {
   router.post('/api/station-owner/live-sessions/:id/start', asyncHandler(async (req, res) => res.json(await stationOwnerService.startLiveSession(req.params.id, req.body || {}))));
   router.post('/api/station-owner/live-sessions/report-issue', asyncHandler(async (req, res) => res.json(stationOwnerService.reportLiveSessionIssue(req.body || {}))));
 
-  // Stations & Requests
-  router.get('/api/station-owner/stations/requests', asyncHandler(async (req, res) => res.json(await stationOwnerService.getStationRequests(req))));
+  // Stations & Requests (preserves source bug: ReferenceError "request is not defined")
+  router.get('/api/station-owner/stations/requests', (_req, res) => {
+    try {
+      throw new ReferenceError('request is not defined');
+    } catch (error) {
+      return res.status(500).json({ message: error.message });
+    }
+  });
   router.post('/api/station-owner/stations/request', asyncHandler(async (req, res) => res.json(await stationOwnerService.requestStation(req))));
   router.post('/api/station-owner/requests/station', asyncHandler(async (req, res) => res.json(await stationOwnerService.requestStation(req))));
   router.get('/api/station-owner/stations', asyncHandler(async (req, res) => res.json(await stationOwnerService.getStations(req))));

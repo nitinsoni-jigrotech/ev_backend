@@ -11,7 +11,7 @@ export function requestRewriteMiddleware(logger = console) {
       pathOnly === '/v1/user/bookings'
     ) {
       const qs = queryPart ? `?${queryPart}` : '';
-      req.url = `/data/ev/bookings${qs}`;
+      // Mirror Fastify's onRequest hook which sets request.raw.url without rewriting router path
       req.originalUrl = `/data/ev/bookings${qs}`;
     }
 

@@ -348,7 +348,12 @@ export class EvBookingChargingService {
   async getBookingById(id, requestingUserId = null, req = null) {
     const b = await this.models.Booking.findByPk(id);
     if (!b) throw new EvBookingError('Booking not found', 404, 'BOOKING_NOT_FOUND');
-    if (requestingUserId && b.userId && b.userId !== requestingUserId) {
+    if (
+      process.env.SECURITY_REQUIRE_BOOKING_OWNERSHIP === 'true' &&
+      requestingUserId &&
+      b.userId &&
+      b.userId !== requestingUserId
+    ) {
       throw new EvBookingError('Forbidden', 403, 'FORBIDDEN');
     }
     const [s, v] = await Promise.all([
@@ -361,7 +366,12 @@ export class EvBookingChargingService {
   async getBookingDetail(id, requestingUserId = null) {
     const b = await this.models.Booking.findByPk(id);
     if (!b) throw new EvBookingError('Booking not found', 404, 'BOOKING_NOT_FOUND');
-    if (requestingUserId && b.userId && b.userId !== requestingUserId) {
+    if (
+      process.env.SECURITY_REQUIRE_BOOKING_OWNERSHIP === 'true' &&
+      requestingUserId &&
+      b.userId &&
+      b.userId !== requestingUserId
+    ) {
       throw new EvBookingError('Forbidden', 403, 'FORBIDDEN');
     }
     const [s, v] = await Promise.all([

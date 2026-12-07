@@ -176,8 +176,25 @@ export function createOcppRouter(container) {
     '/data/evdriver/localListVersion',
     asyncHandler(async (req, res) => {
       const { tenantId } = parseOcppIdentifiers(req.query);
-      const stationId = String(req.query?.stationId || '');
-      const row = await repos.localListVersionRepository?.findByChargingStationId?.(tenantId, stationId);
+      const stationId = String(req.query?.ocppConnectionName || req.query?.stationId || '');
+      // Preserve source bug: Old SequelizeLocalAuthListRepository passes Authorization.MODEL_NAME
+      // to super(), and EVDriverDataApi omits `where` in readOnlyOneByQuery, querying Authorizations.
+      const repo = repos.authorizationRepository || repos.localAuthListRepository || repos.localListVersionRepository;
+      if (repo?.readAllByQuery) {
+        const rows = await repo.readAllByQuery(tenantId, {});
+        if (Array.isArray(rows) && rows.length > 1) {
+          const err = new Error(
+            `More than one value found for query: ${JSON.stringify({ tenantId, ocppConnectionName: stationId })}`,
+          );
+          err.statusCode = 500;
+          throw err;
+        }
+        if (!rows || rows.length === 0) {
+          return res.status(200).send();
+        }
+        return res.json(rows[0]);
+      }
+      const row = await repo?.findByChargingStationId?.(tenantId, stationId);
       return res.json(row || null);
     }),
   );

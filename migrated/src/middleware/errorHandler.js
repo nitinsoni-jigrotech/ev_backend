@@ -35,12 +35,11 @@ export function createErrorHandler(logger = console) {
       );
     }
 
-    if (statusCode >= 500 && isProd) {
-      return res.status(500).json({
-        success: false,
-        statusCode: 500,
+    if (statusCode >= 500) {
+      return res.status(statusCode).json({
+        statusCode,
         error: 'Internal Server Error',
-        message: 'Internal Server Error',
+        message: isProd ? 'Internal Server Error' : err?.message || 'Internal Server Error',
       });
     }
 

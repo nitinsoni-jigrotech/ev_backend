@@ -57,15 +57,15 @@ describe('middleware module', () => {
     assert.equal(r3.status, 200);
   });
 
-  it('rewrites legacy booking aliases to /data/ev/bookings', async () => {
+  it('mirrors Fastify onRequest rewrite behavior for legacy booking aliases', async () => {
     const app = express();
     app.use(requestRewriteMiddleware({ info: () => {} }));
     app.get('/data/ev/bookings', (req, res) => res.json({ url: req.url, q: req.query }));
+    app.use(notFoundHandler);
 
     const res = await requestApp(app, 'GET', '/api/v1/user/bookings?status=active');
-    assert.equal(res.status, 200);
-    assert.equal(res.json.url, '/data/ev/bookings?status=active');
-    assert.equal(res.json.q.status, 'active');
+    assert.equal(res.status, 404);
+    assert.equal(res.json.message, 'Route GET:/data/ev/bookings?status=active not found');
   });
 
   it('enforces strict jwt.verify (rejects forged/unsigned JWTs) and RBAC rules', async () => {

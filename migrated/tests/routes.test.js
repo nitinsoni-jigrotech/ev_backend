@@ -409,8 +409,8 @@ describe('routes module integration suite', () => {
     const rw = await requestApp(app, 'GET', '/user/bookings', {
       headers: { Authorization: `Bearer ${userToken}` },
     });
-    assert.equal(rw.status, 200);
-    assert.equal(rw.json.data[0].id, 'BK-1');
+    assert.equal(rw.status, 404);
+    assert.equal(rw.json.message, 'Route GET:/data/ev/bookings not found');
 
     const pdfRes = await requestApp(app, 'GET', '/data/ev/bookings/BK-1/invoice/download', {
       headers: { Authorization: `Bearer ${userToken}` },

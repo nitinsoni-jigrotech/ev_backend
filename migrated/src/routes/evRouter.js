@@ -5,6 +5,7 @@ import { Op, queryAll } from '../db/index.js';
 import { ReverseGeocoder, OCCUPYING_STATUSES, getChargingStationsMap, selectStationsPage, toStationCard } from '../services/jakhar-ev/index.js';
 import { GlobalResponse } from '../utils/validation.js';
 import { asyncHandler, resolveCallerUserId } from './routeUtils.js';
+import { validateSchema } from '../middleware/validate.js';
 
 export function createEvRouter(container) {
   const router = express.Router();
@@ -153,7 +154,19 @@ export function createEvRouter(container) {
   router.get('/data/ev/places/search', asyncHandler(async (req, res) => res.json(await evStationService.searchPlaces(req.query))));
   router.post('/data/ev/route/plan', asyncHandler(async (req, res) => res.json(await evStationService.planRoute(req.body || {}, req))));
   router.get('/data/ev/stations', asyncHandler(async (req, res) => res.json(await evStationService.listStations(req.query, resolveCallerUserId(req), req))));
-  router.post('/data/ev/qr/scan', asyncHandler(async (req, res) => res.json(await evStationService.scanQrCode(req.body || {}, resolveCallerUserId(req), req))));
+  router.post(
+    '/data/ev/qr/scan',
+    validateSchema({
+      body: {
+        type: 'object',
+        required: ['payload'],
+        properties: {
+          payload: { type: 'string', minLength: 1 },
+        },
+      },
+    }),
+    asyncHandler(async (req, res) => res.json(await evStationService.scanQrCode(req.body || {}, resolveCallerUserId(req), req))),
+  );
   router.get('/data/ev/stations/:id/chargers', asyncHandler(async (req, res) => res.json(await evStationService.getStationChargers(req.params.id))));
   router.get('/data/ev/stations/:id/slots', asyncHandler(async (req, res) => res.json(await evStationService.getStationSlots(req.params.id, req.query))));
   router.get('/data/ev/stations/:id', asyncHandler(async (req, res) => res.json(await evStationService.getStation(req.params.id, resolveCallerUserId(req), req))));
@@ -391,7 +404,19 @@ export function createEvRouter(container) {
   router.get('/data/ev/info/support', asyncHandler(async (_req, res) => res.json({ support: evConsumerService.SUPPORT_CONTACT })));
   router.get('/data/ev/info/terms', asyncHandler(async (_req, res) => res.json(evConsumerService.TERMS_CONTENT)));
   router.get('/data/ev/info/privacy', asyncHandler(async (_req, res) => res.json(evConsumerService.PRIVACY_CONTENT)));
-  router.get('/data/ev/policy', asyncHandler(async (req, res) => res.json(await evConsumerService.getPublicPolicy(req.query?.key))));
+  router.get(
+    '/data/ev/policy',
+    validateSchema({
+      query: {
+        type: 'object',
+        required: ['key'],
+        properties: {
+          key: { type: 'string' },
+        },
+      },
+    }),
+    asyncHandler(async (req, res) => res.json(await evConsumerService.getPublicPolicy(req.query?.key))),
+  );
   router.put('/data/ev/policy', asyncHandler(async (req, res) => res.json(await evConsumerService.updatePublicPolicy(req.body?.key || req.query?.key, req.body || {}))));
 
   // EV Notifications

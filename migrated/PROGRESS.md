@@ -21,7 +21,7 @@ Branch: `migration/nodejs-express`
 | websockets | done | OCPP WebSocketNetworkConnection (ws), Socket.IO (/socket.io), EV Live Charging WS |
 | app-entry | done | Express app assembly, startup self-healing, graceful shutdown |
 | infra-native | done | .env.example, ecosystem.config.js (single fork, `APP_NAME=all`), start/stop scripts (`sh`/`ps1`), Nginx WS/Socket.IO config, `create-new-db` (`pg_dump --schema-only` + manual opt-in data copy), `001_schema.sql`, `002_seed_defaults.sql`, `003_optional_data_copy_post.sql`, port & native setup docs in `README.md`, `initDbPool`/graceful shutdown fixes (`tests/infra-native.test.js` 9/9 pass) |
-| parity-verification | done | End-to-end mocked suite (`tests/parity/parity-e2e.test.js`, `tests/parity-verification.test.js`) + Phase 4 dual-server parity suite (`tests/parity/dual-server-parity.mjs`) run against cloned DBs (`jakhar_parity_old` vs `jakhar_parity_new`): Group 2 fixed -> 139 tested, 77 matches, 62 mismatches (`tests/parity/PARITY_REPORT.md`) |
+| parity-verification | done | End-to-end mocked suite (`tests/parity/parity-e2e.test.js`, `tests/parity-verification.test.js`) + Phase 4 dual-server parity suite (`tests/parity/dual-server-parity.mjs`) run against cloned DBs (`jakhar_parity_old` vs `jakhar_parity_new`): Group 3 fixed -> 139 tested, 88 matches, 51 mismatches (`tests/parity/PARITY_REPORT.md`) |
 
 ---
 
@@ -36,6 +36,13 @@ Branch: `migration/nodejs-express`
   - Mounted `/data/configuration/boot` (and `/password`), `/data/monitoring/variableAttribute`, and `/data/transactions/transaction` in `src/routes/ocppRouter.js` supporting `ocppConnectionName` query param and Fastify empty `200` response when transaction is not found — all 3 now match (`200`).
   - Mounted `/data/superadmin/masters/locations` (`GET`/`POST`/`PUT /:id`/`DELETE /:id`) in `src/routes/superadminRouter.js` — now matches (`200`).
   - Parity after Group 2: `139` tested, `77` matches, `62` mismatches (`npm test`: `99/99` pass).
+- **Group 3 (Done):**
+  - Aligned bot shield (`src/middleware/botShield.js` -> `403 { error: "Forbidden", message: "Access Denied" }`), uploads fallback (`src/middleware/upload.js` -> empty `302` with `Location`), and auth middleware (`src/middleware/authMiddleware.js` -> `401 { error: "Unauthorized", message: "Missing or invalid authorization header" }`, removing accidental `/data/public/*` exclusion so `GET /data/public/contact-info` returns `401` matching `ApiAuthPlugin.ts`).
+  - Preserved Fastify `onRequest` URL rewrite behavior in `src/middleware/requestRewrite.js` and scoped `Cache-Control: no-store` in `src/routes/authRouter.js` to `/auth`, `/users`, `/mpin` (`/user/bookings`, `/api/v1/user/bookings`, `/v1/user/bookings` now match Old `404`).
+  - Gated `GET /data/ev/bookings/:id` & `/:id/detail` ownership check behind `SECURITY_REQUIRE_BOOKING_OWNERSHIP` in `src/services/jakhar-ev/EvBookingChargingService.js` (`200` matching Old `EvAppDataApi.ts`).
+  - Preserved source bugs: `GET /api/station-owner/stations/requests` (`src/routes/stationOwnerRouter.js` -> `500 { message: "request is not defined" }`) and `GET /data/evdriver/localListVersion` (`src/routes/ocppRouter.js` -> `500` `"More than one value found..."` + `src/middleware/errorHandler.js` Fastify 500 JSON shape).
+  - Aligned AJV schema error formatting (`body`/`querystring`/`params` prefix in `src/middleware/validate.js`) and wired schemas on `POST /data/ev/qr/scan` and `GET /data/ev/policy` (`src/routes/evRouter.js`) — both now match `400` validation errors identically.
+  - Updated unit test assertions (`tests/middleware.test.js`, `tests/routes.test.js`, `tests/parity/parity-e2e.test.js`, `tests/infra-native.test.js`). Parity after Group 3: `139` tested, `88` matches, `51` mismatches (`npm test`: `99/99` pass).
 
 ---
 

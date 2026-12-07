@@ -63,16 +63,11 @@ export function uploadsFallbackMiddleware(req, res, next) {
   if (!url.startsWith('/uploads/')) return next();
 
   if (/\.(png|jpe?g|webp|gif|svg)$/i.test(url)) {
-    if (url.includes('/profile/') || url.includes('/avatar/')) {
-      return res.redirect(
-        302,
-        'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=300&q=80',
-      );
-    }
-    return res.redirect(
-      302,
-      'https://images.unsplash.com/photo-1593941707882-a5bba14938c7?auto=format&fit=crop&w=600&q=80',
-    );
+    const targetUrl =
+      url.includes('/profile/') || url.includes('/avatar/')
+        ? 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=300&q=80'
+        : 'https://images.unsplash.com/photo-1593941707882-a5bba14938c7?auto=format&fit=crop&w=600&q=80';
+    return res.status(302).set('Location', targetUrl).end();
   }
 
   return res.status(404).json({

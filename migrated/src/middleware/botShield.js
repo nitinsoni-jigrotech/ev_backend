@@ -14,10 +14,8 @@ export function botShieldMiddleware(req, res, next) {
   const url = String(req.originalUrl || req.url || '').toLowerCase();
   if (BOT_PATTERNS.some((p) => url.includes(p))) {
     return res.status(403).json({
-      success: false,
-      statusCode: 403,
       error: 'Forbidden',
-      message: 'Forbidden',
+      message: 'Access Denied',
     });
   }
   return next();

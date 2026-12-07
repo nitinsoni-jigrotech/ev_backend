@@ -9,17 +9,27 @@ export function validateSchema({ body, query, params } = {}) {
 
   return (req, _res, next) => {
     const errors = [];
+    const messages = [];
     if (bodyValidate && !bodyValidate(req.body || {})) {
-      errors.push(...(bodyValidate.errors || []));
+      for (const e of bodyValidate.errors || []) {
+        errors.push(e);
+        messages.push(`body${e.instancePath || ''} ${e.message}`);
+      }
     }
     if (queryValidate && !queryValidate(req.query || {})) {
-      errors.push(...(queryValidate.errors || []));
+      for (const e of queryValidate.errors || []) {
+        errors.push(e);
+        messages.push(`querystring${e.instancePath || ''} ${e.message}`);
+      }
     }
     if (paramsValidate && !paramsValidate(req.params || {})) {
-      errors.push(...(paramsValidate.errors || []));
+      for (const e of paramsValidate.errors || []) {
+        errors.push(e);
+        messages.push(`params${e.instancePath || ''} ${e.message}`);
+      }
     }
     if (errors.length > 0) {
-      const err = new Error(errors.map((e) => `${e.instancePath || '/'} ${e.message}`).join('; '));
+      const err = new Error(messages.join(', '));
       err.statusCode = 400;
       err.validation = errors;
       return next(err);
