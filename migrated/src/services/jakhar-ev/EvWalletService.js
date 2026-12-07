@@ -200,14 +200,30 @@ export class EvWalletService {
   }
 
   async getPaymentMethods(userId) {
+    const user = await this.models.User.findByPk(userId);
+    if (!user) throw new EvWalletError('User not found', 404, 'USER_NOT_FOUND');
     const cards = await this.getSavedCards(userId);
+    const balance = Number(user.walletBalance) || 0;
     return {
-      methods: [
-        { id: 'upi', label: 'UPI', type: 'upi' },
-        { id: 'card', label: 'Credit / Debit Card', type: 'card', savedCards: cards },
-        { id: 'netbanking', label: 'Net Banking', type: 'netbanking' },
-      ],
+      recommended: {
+        type: 'wallet',
+        label: 'EV Wallet',
+        balance,
+        balanceLabel: `₹${balance.toFixed(2)}`,
+        description: `Available ₹${balance.toFixed(2)}`,
+      },
+      wallet: {
+        type: 'wallet',
+        label: 'EV Wallet',
+        balance,
+        balanceLabel: `₹${balance.toFixed(2)}`,
+      },
+      upi: { type: 'upi', label: 'UPI', description: 'Pay using any UPI app' },
       savedCards: cards,
+      moreOptions: [
+        { type: 'netbanking', label: 'Net Banking', description: 'Pay using your bank account' },
+        { type: 'other_upi', label: 'Other UPI Apps', description: 'PhonePe, Paytm & more' },
+      ],
     };
   }
 

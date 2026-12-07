@@ -58,12 +58,69 @@ export function toReviewCard(r) {
   };
 }
 
+export const SUPPORT_CONTACT = {
+  email: 'support@devcharge.in',
+  phone: '1000-123-4567',
+  hours: 'Mon-Sat, 9:00 AM - 7:00 PM',
+};
+
+export const TERMS_CONTENT = {
+  title: 'Terms of Service',
+  version: '1.0',
+  lastUpdated: '2026-01-01',
+  sections: [
+    {
+      heading: 'Acceptance of Terms',
+      body: 'By creating an account and using the app you agree to these terms and to our charging-network usage policy.',
+    },
+    {
+      heading: 'Use of Charging Stations',
+      body: 'You are responsible for using chargers safely and for any fees incurred during a charging session booked through the app.',
+    },
+    {
+      heading: 'Payments & Wallet',
+      body: 'Wallet top-ups and session charges are processed through our payment partners. Refunds for unused reservations are credited back to your wallet.',
+    },
+    {
+      heading: 'Account Security',
+      body: 'Keep your password, M-PIN and device biometrics confidential. You are responsible for activity carried out under your account.',
+    },
+  ],
+};
+
+export const PRIVACY_CONTENT = {
+  title: 'Privacy Policy',
+  version: '1.0',
+  lastUpdated: '2026-01-01',
+  sections: [
+    {
+      heading: 'Information We Collect',
+      body: 'We collect your profile details, vehicle information and approximate location to help you find and book nearby charging stations.',
+    },
+    {
+      heading: 'How We Use Your Data',
+      body: 'Your data is used to operate the charging service, process payments and improve recommendations. We do not sell your personal data.',
+    },
+    {
+      heading: 'Location Data',
+      body: 'Location is used only to show nearby stations and plan routes. You can disable location access from your device settings.',
+    },
+    {
+      heading: 'Contact',
+      body: 'For privacy questions contact support@devcharge.in.',
+    },
+  ],
+};
+
 export class EvConsumerService {
   constructor(deps = {}) {
     this.models = deps.models || createJakharModels(deps.logger || console);
     this.sendEmailCustomFn = deps.sendEmailCustom || sendEmailCustom;
     this.sendPushNotificationFn = deps.sendPushNotification || sendPushNotification;
     this.logger = deps.logger || console;
+    this.SUPPORT_CONTACT = SUPPORT_CONTACT;
+    this.TERMS_CONTENT = TERMS_CONTENT;
+    this.PRIVACY_CONTENT = PRIVACY_CONTENT;
   }
 
   // ── Offers ────────────────────────────────────────────────────────────────

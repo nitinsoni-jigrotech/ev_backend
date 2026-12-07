@@ -1086,8 +1086,87 @@ export class EvStationService {
       };
     }
 
-    if (hasLocation) cards.sort((a, b) => (a.distanceKm ?? Infinity) - (b.distanceKm ?? Infinity));
-    return cards;
+    const limit = q.limit ? Number(q.limit) : 10;
+    const page = q.page ? Number(q.page) : 1;
+    const offset = q.offset !== undefined ? Number(q.offset) : (page - 1) * limit;
+    const searchQuery = String(q.q || q.search || '').trim().toLowerCase();
+    const filterParam = String(q.filter || '').trim().toLowerCase();
+
+    if (searchQuery) {
+      cards = cards.filter((c) => {
+        const name = (c.name || '').toLowerCase();
+        const fullAddr = (c.fullAddress || '').toLowerCase();
+        const city = (c.city || '').toLowerCase();
+        const state = (c.state || '').toLowerCase();
+        return name.includes(searchQuery) || fullAddr.includes(searchQuery) || city.includes(searchQuery) || state.includes(searchQuery);
+      });
+    }
+    if (q.isAvailable === 'true' || q.isAvailable === true) {
+      cards = cards.filter((c) => c.isAvailable === true);
+    }
+
+    let sort = q.sort ? String(q.sort).toLowerCase() : '';
+    if (!sort) {
+      if (filterParam === 'price') sort = 'price';
+      else if (filterParam === 'fast') sort = 'fast';
+      else if (filterParam === 'rating') sort = 'rating';
+      else if (hasLocation) sort = 'distance';
+    }
+    if (sort === 'distance' && hasLocation) {
+      if (q.radius && Number(q.radius) > 0) {
+        cards = cards.filter((c) => c.distanceKm != null && c.distanceKm <= Number(q.radius));
+      }
+      cards = cards
+        .filter((c) => c.distanceKm != null)
+        .sort((a, b) => a.distanceKm - b.distanceKm)
+        .concat(cards.filter((c) => c.distanceKm == null));
+    } else if (sort === 'price') {
+      cards.sort((a, b) => (a.pricePerUnit || 0) - (b.pricePerUnit || 0));
+    } else if (sort === 'fast' || sort === 'power') {
+      cards.sort((a, b) => (b.maxPower || 0) - (a.maxPower || 0));
+    } else if (sort === 'rating') {
+      cards.sort((a, b) => (b.rating || 0) - (a.rating || 0));
+    }
+
+    const totalItems = cards.length;
+    const paginatedNearby = cards.slice(offset, offset + limit).map((c) => ({
+      id: c.id,
+      name: c.name,
+      fullAddress: c.fullAddress,
+      lat: c.lat,
+      lng: c.lng,
+      rating: c.rating,
+      reviewCount: c.reviewCount,
+      distanceKm: c.distanceKm != null ? String(c.distanceKm) : null,
+      image: c.image,
+      isFavourite: Boolean(c.isFavorite),
+      contactNumber: c.contactNumber || '+919876543210',
+      getDirectionUrl: c.getDirectionUrl,
+      availableChargers: c.availableChargers ?? 0,
+      totalChargers: c.totalChargers ?? 0,
+      availableConnectors: c.availableConnectors ?? c.availableChargers ?? 0,
+      totalConnectors: c.totalConnectors ?? c.totalChargers ?? 0,
+      connectorAvailabilityLabel:
+        c.connectorAvailabilityLabel ||
+        `${c.availableConnectors ?? c.availableChargers ?? 0}/${c.totalConnectors ?? c.totalChargers ?? 0} Guns Available`,
+      isAvailable: Boolean(c.isAvailable),
+      availabilityLabel: c.availabilityLabel,
+      status: c.status,
+      priceLabel: c.priceLabel,
+      powerLabel: c.powerLabel,
+      isFastCharging: c.isFastCharging,
+      connectorTypes: c.connectorTypes || [],
+    }));
+
+    return {
+      stations: paginatedNearby,
+      pagination: {
+        totalItems,
+        totalPages: limit ? Math.ceil(totalItems / limit) : 1,
+        currentPage: page,
+        pageSize: limit,
+      },
+    };
   }
 
   async scanQrCode(body = {}, userId = null, req = null) {
@@ -1230,38 +1309,123 @@ export class EvStationService {
   }
 
   async getStationChargers(stationId) {
-    const station = await this.models.Station.findByPk(stationId);
-    if (!station) throw new EvStationError('Station not found', 404);
-    const chargers = await this.models.Charger.findAll({ where: { stationId } }).catch(() => []);
-    const csMap = await getChargingStationsMap();
-    return chargers.map((c) => ({ ...c, online: isChargerActuallyOnline(c, csMap) }));
+    return this.models.Charger.findAll({
+      where: { stationId, status: { [Op.in]: ['online', 'active'] } },
+    }).catch(() => []);
   }
 
   async getStationSlots(stationId, q = {}) {
-    const station = await this.models.Station.findByPk(stationId);
-    if (!station) throw new EvStationError('Station not found', 404);
+    const startDateStr = q.date || new Date().toISOString().slice(0, 10);
+    const startDate = new Date(startDateStr);
+    const HOURS = [9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21];
+    const numDays = 7;
+    const endDate = new Date(startDate);
+    endDate.setDate(endDate.getDate() + numDays - 1);
 
-    const chargers = await this.models.Charger.findAll({ where: { stationId } }).catch(() => []);
-    const dateStr = q.date || new Date().toISOString().slice(0, 10);
-    const chargerId = q.chargerId || chargers[0]?.id || null;
-    const durationMinutes = Number(q.durationMinutes || 60);
+    const dayStart = new Date(`${startDateStr}T00:00:00`);
+    const dayEnd = new Date(`${endDate.toISOString().slice(0, 10)}T23:59:59`);
 
-    const existing = chargerId
-      ? await queryAll(
-          `SELECT "startTime", "endTime" FROM "Bookings" WHERE "chargerId" = $1 AND "status" = ANY($2::text[])`,
-          [chargerId, ['confirmed', 'upcoming', 'active', 'charging']],
-        ).catch(() => [])
-      : [];
-
-    const slots = [];
-    for (let hour = 0; hour < 24; hour++) {
-      const slotLabel = `${String(hour).padStart(2, '0')}:00`;
-      const start = new Date(`${dateStr}T${slotLabel}:00+05:30`);
-      const end = new Date(start.getTime() + durationMinutes * 60000);
-      const conflict = existing.some((b) => new Date(b.startTime) < end && new Date(b.endTime) > start);
-      slots.push({ time: slotLabel, startTime: start.toISOString(), endTime: end.toISOString(), available: !conflict });
+    const conds = [
+      `"stationId" = $1`,
+      `"status" = ANY($2::text[])`,
+      `"startTime" BETWEEN $3 AND $4`,
+    ];
+    const params = [stationId, OCCUPYING_STATUSES, dayStart, dayEnd];
+    if (q.chargerId) {
+      params.push(q.chargerId);
+      conds.push(`"chargerId" = $${params.length}`);
     }
-    return { stationId, chargerId, date: dateStr, slots };
+    if (q.connectorId) {
+      params.push(q.connectorId);
+      conds.push(`"connectorId" = $${params.length}`);
+    }
+    const weekBookings = await queryAll(
+      `SELECT * FROM "Bookings" WHERE ${conds.join(' AND ')}`,
+      params,
+    ).catch(() => []);
+
+    let maxCapacity = 1;
+    if (q.connectorId) {
+      maxCapacity = 1;
+    } else if (q.chargerId) {
+      const cnt = await this.models.ConnectorType.count({ where: { chargerId: q.chargerId, status: 'active' } }).catch(() => 0);
+      maxCapacity = cnt > 0 ? cnt : 1;
+    } else {
+      const cnt = await this.models.ConnectorType.count({ where: { stationId, status: 'active' } }).catch(() => 0);
+      maxCapacity = cnt > 0 ? cnt : 1;
+    }
+
+    const to12h = (h) => {
+      const period = h >= 12 ? 'PM' : 'AM';
+      const hour12 = h % 12 === 0 ? 12 : h % 12;
+      return `${String(hour12).padStart(2, '0')}:00 ${period}`;
+    };
+
+    const dates = [];
+    const todayStr = new Date().toISOString().slice(0, 10);
+
+    for (let i = 0; i < numDays; i++) {
+      const currentDate = new Date(startDate);
+      currentDate.setDate(currentDate.getDate() + i);
+      const currentDateStr = currentDate.toISOString().slice(0, 10);
+
+      const dayBookings = weekBookings.filter((b) => {
+        if (!b.startTime) return false;
+        const bStart = new Date(b.startTime);
+        const bEnd = b.endTime ? new Date(b.endTime) : new Date(bStart.getTime() + (b.estimatedStayMinutes || 60) * 60000);
+        return (
+          (bStart.getFullYear() === currentDate.getFullYear() &&
+            bStart.getMonth() === currentDate.getMonth() &&
+            bStart.getDate() === currentDate.getDate()) ||
+          (bEnd.getFullYear() === currentDate.getFullYear() &&
+            bEnd.getMonth() === currentDate.getMonth() &&
+            bEnd.getDate() === currentDate.getDate())
+        );
+      });
+
+      const hourBookingCounts = new Map();
+      for (const b of dayBookings) {
+        if (b.startTime) {
+          const bStart = new Date(b.startTime);
+          const bEnd = b.endTime ? new Date(b.endTime) : new Date(bStart.getTime() + (b.estimatedStayMinutes || 60) * 60000);
+          const startHour = bStart.getHours();
+          const endHour = Math.max(startHour + 1, Math.ceil(bEnd.getHours() + (bEnd.getMinutes() > 0 ? 1 : 0)));
+          for (let h = startHour; h < endHour && h <= 23; h++) {
+            hourBookingCounts.set(h, (hourBookingCounts.get(h) || 0) + 1);
+          }
+        }
+      }
+
+      let activeHours = HOURS;
+      if (currentDateStr < todayStr) {
+        activeHours = [];
+      } else if (currentDateStr === todayStr) {
+        const cutoffMs = Date.now() - 5 * 60000;
+        activeHours = HOURS.filter((h) => {
+          const slotStart = new Date(`${currentDateStr}T${String(h).padStart(2, '0')}:00:00+05:30`);
+          return slotStart.getTime() >= cutoffMs;
+        });
+      }
+
+      const slots = activeHours.map((h) => {
+        const reserved = (hourBookingCounts.get(h) || 0) >= maxCapacity;
+        return {
+          value: `${String(h).padStart(2, '0')}:00`,
+          label: to12h(h),
+          status: reserved ? 'reserved' : 'available',
+          available: !reserved,
+        };
+      });
+
+      dates.push({ date: currentDateStr, slots });
+    }
+
+    return {
+      stationId,
+      date: startDateStr,
+      slots: dates[0]?.slots || [],
+      dates,
+    };
   }
 
   async getHomeData(userId = null, q = {}, req = null) {

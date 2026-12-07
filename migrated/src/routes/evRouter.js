@@ -153,7 +153,7 @@ export function createEvRouter(container) {
   router.get('/data/ev/stations/filter', asyncHandler(async (req, res) => res.json(await evStationService.filterHomeStations(req.query, resolveCallerUserId(req), req))));
   router.get('/data/ev/places/search', asyncHandler(async (req, res) => res.json(await evStationService.searchPlaces(req.query))));
   router.post('/data/ev/route/plan', asyncHandler(async (req, res) => res.json(await evStationService.planRoute(req.body || {}, req))));
-  router.get('/data/ev/stations', asyncHandler(async (req, res) => res.json(await evStationService.listStations(req.query, resolveCallerUserId(req), req))));
+  router.get('/data/ev/stations', asyncHandler(async (req, res) => res.json(GlobalResponse.success('Stations fetched successfully', await evStationService.listStations(req.query, resolveCallerUserId(req), req)))));
   router.post(
     '/data/ev/qr/scan',
     validateSchema({
@@ -217,8 +217,8 @@ export function createEvRouter(container) {
   router.get('/data/ev/bookings/history', asyncHandler(async (req, res) => res.json(await evBookingService.getBookingHistory(requireUserId(req), req.query, req))));
   router.post('/data/ev/bookings/quote', asyncHandler(async (req, res) => res.json(await evBookingService.quoteBooking(req.body || {}))));
   router.get('/data/ev/bookings/item/:id', asyncHandler(async (req, res) => res.json(await evBookingService.getBookingById(req.params.id, resolveCallerUserId(req), req))));
-  router.get('/data/ev/bookings/:id/detail', asyncHandler(async (req, res) => res.json(await evBookingService.getBookingDetail(req.params.id, resolveCallerUserId(req)))));
-  router.get('/data/ev/bookings/:id/review', asyncHandler(async (req, res) => res.json(await evBookingService.getBookingDetail(req.params.id, resolveCallerUserId(req)))));
+  router.get('/data/ev/bookings/:id/detail', asyncHandler(async (req, res) => res.json(await evBookingService.getBookingDetail(req.params.id, resolveCallerUserId(req), req))));
+  router.get('/data/ev/bookings/:id/review', asyncHandler(async (req, res) => res.json(await evBookingService.getBookingDetail(req.params.id, resolveCallerUserId(req), req))));
   router.get('/data/ev/bookings/:id/summary', asyncHandler(async (req, res) => res.json(await evBookingService.getBookingSummary(req.params.id))));
   router.get('/data/ev/bookings/:id/refund', asyncHandler(async (req, res) => res.json(await evWalletService.getBookingRefund(req.params.id))));
   router.get('/data/ev/bookings/:id', asyncHandler(async (req, res) => res.json(await evBookingService.getBookingById(req.params.id, resolveCallerUserId(req), req))));
@@ -231,7 +231,7 @@ export function createEvRouter(container) {
 
   // Sessions & Live Charging
   router.get('/data/ev/sessions/:id/completed-summary', asyncHandler(async (req, res) => res.json(await evBookingService.getSessionCompletedSummary(req.params.id))));
-  router.get('/data/ev/sessions/:id', asyncHandler(async (req, res) => res.json(await evBookingService.getBookingDetail(req.params.id, resolveCallerUserId(req)))));
+  router.get('/data/ev/sessions/:id', asyncHandler(async (req, res) => res.json(await evBookingService.getBookingDetail(req.params.id, resolveCallerUserId(req), req))));
 
   router.post(
     '/data/ev/charging/:bookingId/set-limit',
@@ -420,12 +420,12 @@ export function createEvRouter(container) {
   router.put('/data/ev/policy', asyncHandler(async (req, res) => res.json(await evConsumerService.updatePublicPolicy(req.body?.key || req.query?.key, req.body || {}))));
 
   // EV Notifications
-  router.get('/data/ev/notifications/unread-count', asyncHandler(async (req, res) => res.json(await evNotificationService.getUnreadCount(requireUserId(req)))));
+  router.get('/data/ev/notifications/unread-count', asyncHandler(async (req, res) => res.json(GlobalResponse.success('Unread count fetched', await evNotificationService.getUnreadCount(requireUserId(req))))));
   router.put('/data/ev/notifications/read-all', asyncHandler(async (req, res) => res.json(await evNotificationService.markAllRead(requireUserId(req), req.body?.notificationIds))));
   router.delete('/data/ev/notifications/delete-all', asyncHandler(async (req, res) => res.json(await evNotificationService.deleteMultipleNotifications(requireUserId(req), req.body?.notificationIds))));
   router.put('/data/ev/notifications/item/:id/read', asyncHandler(async (req, res) => res.json(await evNotificationService.markRead(req.params.id))));
   router.delete('/data/ev/notifications/item/:id', asyncHandler(async (req, res) => res.json(await evNotificationService.deleteNotification(req.params.id))));
-  router.get('/data/ev/notifications', asyncHandler(async (req, res) => res.json(await evNotificationService.listNotifications(requireUserId(req), req.query))));
+  router.get('/data/ev/notifications', asyncHandler(async (req, res) => res.json(GlobalResponse.success('Notifications fetched successfully', await evNotificationService.listNotifications(requireUserId(req), req.query)))));
   router.post('/data/ev/notifications', asyncHandler(async (req, res) => res.json(await evNotificationService.createNotification(req.body || {}))));
 
   // =========================================================================

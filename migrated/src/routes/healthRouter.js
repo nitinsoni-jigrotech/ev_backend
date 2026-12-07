@@ -115,6 +115,12 @@ export function createHealthRouter(container) {
     '/data/sampleAis/hello',
     asyncHandler(async (_req, res) => {
       const result = await container.sampleAisModule.getHello();
+      if (typeof result === 'string') {
+        return res.json({
+          success: true,
+          message: 'Hello from Sample AIS (CitrineOS core module)',
+        });
+      }
       return res.json(result);
     }),
   );

@@ -50,7 +50,7 @@ export function createOcppRouter(container) {
         const result = await mod.sendCall(id, tenantId, protocol, action, req.body || {}, callbackUrl);
         results.push(result);
       }
-      return res.json(results.length === 1 ? results[0] : results);
+      return res.json(results);
     });
 
   // =========================================================================
@@ -277,6 +277,17 @@ export function createOcppRouter(container) {
     '/data/ocpprouter/websocket',
     asyncHandler(async (req, res) => {
       const id = req.query?.id;
+      const wsServers = container.systemConfig?.util?.networkConnection?.websocketServers;
+      if (Array.isArray(wsServers)) {
+        if (id) {
+          const found = wsServers.find((ws) => String(ws.id) === String(id));
+          if (!found) {
+            return res.status(404).json({ message: `Could not find websocket configuration with id ${id}` });
+          }
+          return res.json(found);
+        }
+        return res.json(wsServers);
+      }
       const repo = repos.serverNetworkProfileRepository;
       if (id) {
         const cfg = repo?.findByPk

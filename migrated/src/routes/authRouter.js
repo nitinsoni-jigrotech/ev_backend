@@ -485,7 +485,7 @@ export function createAuthRouter(container) {
     '/data/ev/settings',
     asyncHandler(async (req, res) => {
       const user = await requireEvUser(req);
-      return res.json(await legacyEvAuthService.getSettings(user));
+      return res.json(await legacyEvAuthService.getSettings(user, req));
     }),
   );
 

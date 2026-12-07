@@ -21,7 +21,7 @@ Branch: `migration/nodejs-express`
 | websockets | done | OCPP WebSocketNetworkConnection (ws), Socket.IO (/socket.io), EV Live Charging WS |
 | app-entry | done | Express app assembly, startup self-healing, graceful shutdown |
 | infra-native | done | .env.example, ecosystem.config.js (single fork, `APP_NAME=all`), start/stop scripts (`sh`/`ps1`), Nginx WS/Socket.IO config, `create-new-db` (`pg_dump --schema-only` + manual opt-in data copy), `001_schema.sql`, `002_seed_defaults.sql`, `003_optional_data_copy_post.sql`, port & native setup docs in `README.md`, `initDbPool`/graceful shutdown fixes (`tests/infra-native.test.js` 9/9 pass) |
-| parity-verification | done | End-to-end mocked suite (`tests/parity/parity-e2e.test.js`, `tests/parity-verification.test.js`) + Phase 4 dual-server parity suite (`tests/parity/dual-server-parity.mjs`) run against cloned DBs (`jakhar_parity_old` vs `jakhar_parity_new`): Group 3 fixed -> 139 tested, 88 matches, 51 mismatches (`tests/parity/PARITY_REPORT.md`) |
+| parity-verification | done | End-to-end mocked suite (`tests/parity/parity-e2e.test.js`, `tests/parity-verification.test.js`) + Phase 4 dual-server parity suite (`tests/parity/dual-server-parity.mjs`) run against cloned DBs (`jakhar_parity_old` vs `jakhar_parity_new`): Group 4 fixed -> 139 tested, 106 matches, 33 mismatches (`tests/parity/PARITY_REPORT.md`) |
 
 ---
 
@@ -43,6 +43,12 @@ Branch: `migration/nodejs-express`
   - Preserved source bugs: `GET /api/station-owner/stations/requests` (`src/routes/stationOwnerRouter.js` -> `500 { message: "request is not defined" }`) and `GET /data/evdriver/localListVersion` (`src/routes/ocppRouter.js` -> `500` `"More than one value found..."` + `src/middleware/errorHandler.js` Fastify 500 JSON shape).
   - Aligned AJV schema error formatting (`body`/`querystring`/`params` prefix in `src/middleware/validate.js`) and wired schemas on `POST /data/ev/qr/scan` and `GET /data/ev/policy` (`src/routes/evRouter.js`) — both now match `400` validation errors identically.
   - Updated unit test assertions (`tests/middleware.test.js`, `tests/routes.test.js`, `tests/parity/parity-e2e.test.js`, `tests/infra-native.test.js`). Parity after Group 3: `139` tested, `88` matches, `51` mismatches (`npm test`: `99/99` pass).
+- **Group 4 (Done):**
+  - Aligned `GET /data/sampleAis/hello` (`src/routes/healthRouter.js` -> `{ success: true, message: "Hello from Sample AIS (CitrineOS core module)" }`), `POST /ocpp/*` array response `[...]` (`src/routes/ocppRouter.js`, `tests/routes.test.js`), `GET /data/ocpprouter/websocket` reading `systemConfig.util.networkConnection.websocketServers`, and `notFoundHandler` removing `Cache-Control` (`src/middleware/errorHandler.js` -> `/v1/auth/session` 404 match).
+  - Implemented `getSuperadminFinanceWallets()` and `getSuperadminFinanceRefunds()` in `src/services/jakhar-admin/AdminFinanceService.js` wired to `src/routes/superadminRouter.js` matching `DataApi.ts` (`{ platformWallet, userAggregates, transactions }` and `{ stats, data }`).
+  - Exposed `SUPPORT_CONTACT`, `TERMS_CONTENT`, `PRIVACY_CONTENT` on `EvConsumerService` instances (`src/services/jakhar-ev/EvConsumerService.js`), matched `GET /data/ev/wallet/payment-methods` (`src/services/jakhar-ev/EvWalletService.js`), `GET /data/ev/settings` (`src/services/jakhar-auth/LegacyEvAuthService.js`, `src/routes/authRouter.js`), and notification `GlobalResponse.success(...)` messages (`src/routes/evRouter.js`).
+  - Aligned `GET /data/ev/stations`, `stations/:id/chargers`, `stations/:id/slots` (`src/services/jakhar-ev/EvStationService.js`, `src/routes/evRouter.js`) and `GET /data/ev/bookings`, `bookings/:id`, `bookings/:id/detail`, `sessions/:id/completed-summary` (`src/services/jakhar-ev/EvBookingChargingService.js`).
+  - Parity after Group 4: `139` tested, `106` matches, `33` mismatches (`npm test`: `99/99` pass).
 
 ---
 

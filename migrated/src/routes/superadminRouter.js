@@ -114,11 +114,11 @@ export function createSuperadminRouter(container) {
   router.get('/data/superadmin/finance/revenue-summary', asyncHandler(async (req, res) => res.json(await adminFinanceService.getFinanceRevenueSummary(req))));
   router.get('/data/superadmin/finance/revenue-details', asyncHandler(async (_req, res) => res.json(await adminFinanceService.getRevenueDetails())));
   router.get('/data/superadmin/finance/wallet', asyncHandler(async (req, res) => res.json(await adminFinanceService.getFinanceWallet(req))));
-  router.get('/data/superadmin/finance/wallets', asyncHandler(async (req, res) => res.json(await adminFinanceService.getFinanceWallet(req))));
+  router.get('/data/superadmin/finance/wallets', asyncHandler(async (_req, res) => res.json(await adminFinanceService.getSuperadminFinanceWallets())));
   router.get('/data/superadmin/finance/commission', asyncHandler(async (_req, res) => res.json(await adminFinanceService.getCommission())));
   router.post('/data/superadmin/finance/commission', asyncHandler(async (req, res) => res.json(await adminFinanceService.saveCommission(req))));
   router.put('/data/superadmin/finance/commission/station/:id', asyncHandler(async (req, res) => res.json(await adminFinanceService.saveStationCommission(req))));
-  router.get('/data/superadmin/finance/refunds', asyncHandler(async (req, res) => res.json(await adminFinanceService.getFinanceRefunds(req))));
+  router.get('/data/superadmin/finance/refunds', asyncHandler(async (_req, res) => res.json(await adminFinanceService.getSuperadminFinanceRefunds())));
   router.get('/data/superadmin/refunds', asyncHandler(async (req, res) => res.json(await adminFinanceService.getFinanceRefunds(req))));
   router.get('/data/superadmin/finance/settlements', asyncHandler(async (req, res) => res.json(await adminFinanceService.getSettlements(req))));
   router.post('/data/superadmin/settlements/:id/approve', asyncHandler(async (req, res) => res.json(await adminFinanceService.approveSettlement(req))));

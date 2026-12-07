@@ -348,15 +348,15 @@ describe('routes module integration suite', () => {
       body: { connectorId: 1, idTag: 'TAG1' },
     });
     assert.equal(msgRes.status, 200);
-    assert.equal(msgRes.json.success, true);
-    assert.equal(msgRes.json.dispatched.protocol, 'ocpp1.6');
-    assert.equal(msgRes.json.dispatched.action, 'RemoteStartTransaction');
+    assert.equal(msgRes.json[0].success, true);
+    assert.equal(msgRes.json[0].dispatched.protocol, 'ocpp1.6');
+    assert.equal(msgRes.json[0].dispatched.action, 'RemoteStartTransaction');
 
     const v21Res = await requestApp(app, 'POST', '/ocpp/2.1/evdriver/notifyWebPaymentStarted?identifier=CHG-02', {
       body: { evseId: 1 },
     });
     assert.equal(v21Res.status, 200);
-    assert.equal(v21Res.json.dispatched.protocol, 'ocpp2.1');
+    assert.equal(v21Res.json[0].dispatched.protocol, 'ocpp2.1');
   });
 
   it('AuthV1 routes enforce Cache-Control: no-store, strict fields, idempotency & AuthError envelope', async () => {

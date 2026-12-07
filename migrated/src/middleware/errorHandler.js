@@ -1,6 +1,7 @@
 import { GlobalResponse } from '../utils/validation.js';
 
 export function notFoundHandler(req, res) {
+  res.removeHeader('Cache-Control');
   return res.status(404).json({
     message: `Route ${req.method}:${req.originalUrl || req.url} not found`,
     error: 'Not Found',

@@ -546,6 +546,117 @@ export class AdminFinanceService {
     });
   }
 
+  async getSuperadminFinanceRefunds() {
+    const { Refund } = this.models;
+    const refunds = await Refund.findAll();
+    const pending = refunds.filter((r) => r.status === 'Pending').length;
+    const approved = refunds.filter((r) => r.status === 'Approved').length;
+    const rejected = refunds.filter((r) => r.status === 'Rejected').length;
+    const processed = refunds.filter((r) => r.status === 'Processed').length;
+
+    return {
+      stats: { pending, approved, rejected, processed },
+      data: refunds.map((r) => ({
+        id: r.id,
+        bookingId: r.bookingId || 'BKG-0000',
+        userName: r.userId || 'Unknown User',
+        reason: r.reason || 'Other',
+        amount: r.amount || 0,
+        status: r.status || 'Pending',
+      })),
+    };
+  }
+
+  async getSuperadminFinanceWallets() {
+    const { WalletTransaction, Settlement } = this.models;
+    const [txns, settlements] = await Promise.all([
+      WalletTransaction.findAll(),
+      Settlement.findAll(),
+    ]);
+
+    let totalCredit = 0;
+    let totalDebit = 0;
+    let totalRefund = 0;
+    let rechargesCount = 0;
+    let deductionsCount = 0;
+    let refundsCount = 0;
+    const uniqueUsers = new Set();
+
+    const now = new Date();
+    let topUpMtd = 0;
+    let refundedMtd = 0;
+
+    txns.forEach((t) => {
+      if (t.userId) uniqueUsers.add(t.userId);
+      const amount = Number(t.amount || 0);
+      const date = new Date(t.createdAt);
+      const isMtd = date.getMonth() === now.getMonth() && date.getFullYear() === now.getFullYear();
+
+      if (t.type === 'Credit') {
+        totalCredit += amount;
+        rechargesCount += 1;
+        if (isMtd) topUpMtd += amount;
+      } else if (t.type === 'Debit') {
+        totalDebit += amount;
+        deductionsCount += 1;
+      } else if (t.type === 'Refund') {
+        totalRefund += amount;
+        refundsCount += 1;
+        if (isMtd) refundedMtd += amount;
+        totalCredit += amount;
+      }
+    });
+
+    const totalUserBalance = totalCredit - totalDebit;
+    const totalPlatformRevenue = totalDebit;
+    let totalSettled = 0;
+    let totalReserved = 0;
+    let settledToday = 0;
+
+    settlements.forEach((s) => {
+      const amount = Number(s.amount || 0);
+      const status = String(s.status || '');
+      const date = new Date(s.updatedAt || s.createdAt);
+      const isToday = date.toDateString() === now.toDateString();
+
+      if (['paid', 'processed', 'verified'].includes(status.toLowerCase())) {
+        totalSettled += amount;
+        if (isToday) settledToday += amount;
+      } else {
+        totalReserved += amount;
+      }
+    });
+
+    const platformAvailable = totalPlatformRevenue - totalSettled - totalReserved;
+
+    return {
+      platformWallet: {
+        available: platformAvailable > 0 ? platformAvailable : 0,
+        reserved: totalReserved,
+        settledToday,
+      },
+      userAggregates: {
+        totalBalance: totalUserBalance,
+        activeWallets: uniqueUsers.size,
+        topUpMtd,
+        refundedMtd,
+        recharges: rechargesCount,
+        deductions: deductionsCount,
+        refunds: refundsCount,
+      },
+      transactions: txns
+        .map((t) => ({
+          id: t.id,
+          user: t.userId || 'Unknown',
+          type: t.type === 'Credit' ? 'Recharge' : t.type === 'Debit' ? 'Deduction' : 'Refund',
+          method: t.method || 'UPI',
+          date: t.createdAt,
+          amount: t.amount,
+        }))
+        .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()),
+    };
+  }
+
   async getDataRefundsList() {
     const { Refund, User } = this.models;
     const [refunds, users] = await Promise.all([

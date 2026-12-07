@@ -1120,17 +1120,68 @@ export class LegacyEvAuthService {
   /**
    * GET /data/ev/settings
    */
-  async getSettings(user) {
+  async getSettings(user, req = null) {
     if (!user?.id) throw new EvAuthError('Authentication required', 401, 'UNAUTHORIZED');
     const row = await queryOne(`SELECT * FROM "Users" WHERE "id" = $1 LIMIT 1`, [user.id]);
     if (!row) throw new EvAuthError('User not found', 404, 'USER_NOT_FOUND');
 
+    const [vehRow, favRow] = await Promise.all([
+      queryOne(`SELECT COUNT(*)::int AS cnt FROM "Vehicles" WHERE "userId" = $1`, [user.id]).catch(() => ({ cnt: 0 })),
+      queryOne(`SELECT COUNT(*)::int AS cnt FROM "Favourites" WHERE "userId" = $1`, [user.id]).catch(() => ({ cnt: 0 })),
+    ]);
+    const vehicleCount = Number(vehRow?.cnt ?? 0);
+    const savedStationCount = Number(favRow?.cnt ?? 0);
+    const vehiclesLabel = `${vehicleCount} Vehicle${vehicleCount === 1 ? '' : 's'} Added`;
+    const savedLabel = savedStationCount > 0 ? 'Station Saved' : 'No Station Saved';
+
+    const rawAvatar = row.avatar || null;
+    let fullAvatar = rawAvatar;
+    if (rawAvatar && !String(rawAvatar).startsWith('http')) {
+      const host = req?.headers?.host || '127.0.0.1:8080';
+      const proto = req?.protocol || 'http';
+      fullAvatar = `${proto}://${host}${String(rawAvatar).startsWith('/') ? '' : '/'}${rawAvatar}`;
+    }
+
+    const support = {
+      email: 'support@devcharge.in',
+      phone: '1000-123-4567',
+      hours: 'Mon-Sat, 9:00 AM - 7:00 PM',
+    };
+
     return {
-      biometricEnabled: Boolean(row.biometricEnabled),
-      hasMpin: Boolean(row.mpinHash || row.pin),
-      pushNotifications: row.pushNotifications !== false,
-      emailNotifications: row.emailNotifications !== false,
-      smsNotifications: row.smsNotifications !== false,
+      profile: {
+        id: row.id,
+        name: row.name,
+        email: row.email,
+        mobile: row.mobile,
+        countryCode: row.countryCode,
+        phoneLabel: [row.countryCode, row.mobile].filter(Boolean).join(' ') || row.mobile || null,
+        avatar: fullAvatar,
+        address: row.address,
+        city: row.city,
+        state: row.state,
+        accountType: row.accountType,
+      },
+      counts: {
+        vehicles: vehicleCount,
+        vehiclesLabel,
+        savedStations: savedStationCount,
+        savedStationsLabel: savedLabel,
+      },
+      security: {
+        mpinSet: Boolean(row.mpin || row.mpinHash),
+        biometricEnabled: Boolean(row.biometricEnabled),
+      },
+      support,
+      menu: [
+        { key: 'address', label: 'Address', value: row.address || null },
+        { key: 'vehicle', label: 'Vehicle', value: vehiclesLabel, route: 'vehicles' },
+        { key: 'savedStation', label: 'Saved Station', value: savedLabel, route: 'favourites' },
+        { key: 'support', label: 'Support', value: support.email, route: 'info/support' },
+        { key: 'changePassword', label: 'Change Password', route: 'profile/password' },
+        { key: 'terms', label: 'Term of Services', route: 'info/terms' },
+        { key: 'privacy', label: 'Privacy Policy', route: 'info/privacy' },
+      ],
     };
   }
 }

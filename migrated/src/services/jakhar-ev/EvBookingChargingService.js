@@ -9,6 +9,7 @@ import {
   calculateSessionMetrics,
   extractString,
   resolveImageUrl,
+  splitConnectors,
 } from './EvStationService.js';
 import { toRefundDetail } from './EvWalletService.js';
 
@@ -338,47 +339,363 @@ export class EvBookingChargingService {
       params.push(q.status);
       conditions.push(`"status" = $${params.length}`);
     }
-    const rows = await queryAll(
-      `SELECT * FROM "Bookings" WHERE ${conditions.join(' AND ')} ORDER BY "createdAt" DESC`,
-      params,
+    const limit = q.limit !== undefined && q.limit !== '' && !Number.isNaN(Number(q.limit))
+      ? Math.max(1, Number(q.limit))
+      : 10;
+    const page = q.page !== undefined && q.page !== '' && !Number.isNaN(Number(q.page))
+      ? Math.max(1, Number(q.page))
+      : 1;
+    const offset = (page - 1) * limit;
+
+    const whereSql = conditions.join(' AND ');
+    const [countRow, rows] = await Promise.all([
+      queryOne(`SELECT COUNT(*)::int AS total FROM "Bookings" WHERE ${whereSql}`, params),
+      queryAll(
+        `SELECT * FROM "Bookings" WHERE ${whereSql} ORDER BY "createdAt" DESC LIMIT $${params.length + 1} OFFSET $${params.length + 2}`,
+        [...params, limit, offset],
+      ),
+    ]);
+    const totalItems = Number(countRow?.total ?? rows.length);
+    const data = await this._enrichBookings(rows, req);
+    return {
+      data,
+      pagination: {
+        totalItems,
+        totalPages: Math.ceil(totalItems / limit) || 1,
+        currentPage: page,
+        pageSize: limit,
+      },
+    };
+  }
+
+  async getBookingById(id, requestingUserId = null, _req = null) {
+    const b = await this.models.Booking.findByPk(id);
+    if (!b) throw new EvBookingError('Booking not found', 404, 'BOOKING_NOT_FOUND');
+    if (
+      process.env.SECURITY_REQUIRE_BOOKING_OWNERSHIP === 'true' &&
+      requestingUserId &&
+      b.userId &&
+      b.userId !== requestingUserId
+    ) {
+      throw new EvBookingError('Forbidden', 403, 'FORBIDDEN');
+    }
+    const [u, s, ch, v] = await Promise.all([
+      b.userId ? this.models.User.findByPk(b.userId).catch(() => null) : null,
+      b.stationId ? this.models.Station.findByPk(b.stationId).catch(() => null) : null,
+      b.chargerId ? this.models.Charger.findByPk(b.chargerId).catch(() => null) : null,
+      b.vehicleId ? this.models.Vehicle.findByPk(b.vehicleId).catch(() => null) : null,
+    ]);
+    return {
+      ...b,
+      userDetails: u || null,
+      stationDetails: s || null,
+      chargerDetails: ch || null,
+      vehicleDetails: v || null,
+    };
+  }
+
+  async getBookingDetail(id, requestingUserId = null, req = null) {
+    const b = await this.models.Booking.findByPk(id);
+    if (!b) throw new EvBookingError('Booking not found', 404, 'BOOKING_NOT_FOUND');
+    if (
+      process.env.SECURITY_REQUIRE_BOOKING_OWNERSHIP === 'true' &&
+      requestingUserId &&
+      b.userId &&
+      b.userId !== requestingUserId
+    ) {
+      throw new EvBookingError('Forbidden', 403, 'FORBIDDEN');
+    }
+    const [u, st, ch, veh, inv, ref] = await Promise.all([
+      b.userId ? this.models.User.findByPk(b.userId).catch(() => null) : null,
+      b.stationId ? this.models.Station.findByPk(b.stationId).catch(() => null) : null,
+      b.chargerId ? this.models.Charger.findByPk(b.chargerId).catch(() => null) : null,
+      b.vehicleId ? this.models.Vehicle.findByPk(b.vehicleId).catch(() => null) : null,
+      queryOne(`SELECT * FROM "Invoices" WHERE "bookingId" = $1 LIMIT 1`, [b.id]).catch(() => null),
+      queryOne(`SELECT * FROM "Refunds" WHERE "bookingId" = $1 ORDER BY "createdAt" DESC LIMIT 1`, [b.id]).catch(() => null),
+    ]);
+
+    const displayBookingId =
+      b.bookingCode ||
+      b.displayBookingId ||
+      `BK-${new Date(b.createdAt || Date.now()).getFullYear()}-${String(b.id).slice(0, 6).toUpperCase()}`;
+    const status = String(b.status || 'completed').toLowerCase();
+    const ratePerKwh = Number(b.ratePerKwh || st?.pricePerUnit || b.pricePerKwh || 0);
+
+    let energyKwh = Number(
+      b.energy ??
+        b.unitsConsumed ??
+        (['upcoming', 'confirmed'].includes(status) ? (b.unitsEntitled ?? b.limitKwh) : 0) ??
+        0,
     );
-    return this._enrichBookings(rows, req);
-  }
-
-  async getBookingById(id, requestingUserId = null, req = null) {
-    const b = await this.models.Booking.findByPk(id);
-    if (!b) throw new EvBookingError('Booking not found', 404, 'BOOKING_NOT_FOUND');
-    if (
-      process.env.SECURITY_REQUIRE_BOOKING_OWNERSHIP === 'true' &&
-      requestingUserId &&
-      b.userId &&
-      b.userId !== requestingUserId
-    ) {
-      throw new EvBookingError('Forbidden', 403, 'FORBIDDEN');
+    if (status !== 'cancelled' && status !== 'failed' && energyKwh === 0 && b.energyCharge && ratePerKwh > 0) {
+      energyKwh = Math.round((Number(b.energyCharge) / ratePerKwh) * 100) / 100;
     }
-    const [s, v] = await Promise.all([
-      b.stationId ? this.models.Station.findByPk(b.stationId).catch(() => null) : null,
-      b.vehicleId ? this.models.Vehicle.findByPk(b.vehicleId).catch(() => null) : null,
-    ]);
-    return toBookingCard(b, s, v, req);
-  }
 
-  async getBookingDetail(id, requestingUserId = null) {
-    const b = await this.models.Booking.findByPk(id);
-    if (!b) throw new EvBookingError('Booking not found', 404, 'BOOKING_NOT_FOUND');
-    if (
-      process.env.SECURITY_REQUIRE_BOOKING_OWNERSHIP === 'true' &&
-      requestingUserId &&
-      b.userId &&
-      b.userId !== requestingUserId
-    ) {
-      throw new EvBookingError('Forbidden', 403, 'FORBIDDEN');
+    const isCancelledOrZero =
+      status === 'cancelled' ||
+      status === 'failed' ||
+      (Number(b.energy ?? b.unitsConsumed ?? 0) === 0 &&
+        Number(b.actualAmount || 0) === 0 &&
+        (Number(b.refundedAmount || 0) > 0 || b.paymentStatus === 'refunded'));
+
+    let durationMins = 0;
+    if (isCancelledOrZero) {
+      durationMins = 0;
+    } else if (['upcoming', 'confirmed'].includes(status)) {
+      durationMins = Number(b.estimatedStayMinutes ?? b.durationMinutes ?? 0);
+      if (durationMins === 0 && b.startTime && b.endTime) {
+        durationMins = Math.max(0, Math.round((new Date(b.endTime).getTime() - new Date(b.startTime).getTime()) / 60000));
+      }
+    } else {
+      durationMins = Number(b.durationMinutes ?? b.durationMins ?? 0);
+      if (durationMins === 0 && b.startTime && b.endTime && energyKwh > 0) {
+        durationMins = Math.max(0, Math.round((new Date(b.endTime).getTime() - new Date(b.startTime).getTime()) / 60000));
+      }
     }
-    const [s, v] = await Promise.all([
-      b.stationId ? this.models.Station.findByPk(b.stationId).catch(() => null) : null,
-      b.vehicleId ? this.models.Vehicle.findByPk(b.vehicleId).catch(() => null) : null,
-    ]);
-    return toSessionDetail(b, s, v);
+
+    let energyCharge = 0;
+    let sessionCharge = 0;
+    let convenienceFee = 0;
+    let subtotal = 0;
+    const gstPercent = Number(b.gstPercent ?? inv?.gstPercent ?? 18);
+    let gstAmount = 0;
+    let cgstAmount = 0;
+    let sgstAmount = 0;
+    let totalAmountNum = 0;
+
+    if (!isCancelledOrZero) {
+      energyCharge = Number(b.energyCharge ?? 0);
+      if (energyCharge === 0 && energyKwh > 0 && ratePerKwh > 0) {
+        energyCharge = Number((energyKwh * ratePerKwh).toFixed(2));
+      }
+      sessionCharge = Number(b.sessionCharge ?? 0);
+      convenienceFee = Number(b.convenienceFee ?? 0);
+      subtotal = Number((energyCharge + sessionCharge + convenienceFee).toFixed(2));
+      if (subtotal > 0) {
+        gstAmount = b.gstAmount != null ? Number(b.gstAmount) : Number((subtotal * (gstPercent / 100)).toFixed(2));
+        cgstAmount = Math.round((gstAmount / 2) * 100) / 100;
+        sgstAmount = Math.round((gstAmount - cgstAmount) * 100) / 100;
+      }
+      if (status === 'completed') {
+        totalAmountNum =
+          b.actualAmount != null && b.actualAmount !== ''
+            ? Number(b.actualAmount)
+            : inv?.totalAmount != null
+              ? Number(inv.totalAmount)
+              : Number((subtotal + gstAmount).toFixed(2));
+      } else {
+        totalAmountNum = Number(
+          b.currentCost || b.actualAmount || (energyKwh > 0 ? subtotal + gstAmount : b.amountReserved || b.amount || 0),
+        );
+      }
+    } else {
+      totalAmountNum = Number(b.actualAmount || 0);
+      energyKwh = 0;
+      durationMins = 0;
+    }
+
+    const amountStr = totalAmountNum.toFixed(2);
+    const [amountInt, amountDec] = amountStr.split('.');
+
+    const startDateObj = b.startTime ? new Date(b.startTime) : b.createdAt ? new Date(b.createdAt) : new Date();
+    let endDateObj;
+    if (isCancelledOrZero) {
+      if (b.endTime) {
+        const rawEnd = new Date(b.endTime);
+        const stayMins = Number(b.estimatedStayMinutes || 60);
+        const slotEndExpected = new Date(startDateObj.getTime() + stayMins * 60000);
+        const isScheduledSlotEnd =
+          Math.abs(rawEnd.getTime() - slotEndExpected.getTime()) < 5000 ||
+          (b.updatedAt ? rawEnd.getTime() > new Date(b.updatedAt).getTime() + 60000 : false);
+        const fallbackEnd = isScheduledSlotEnd ? (b.updatedAt ? new Date(b.updatedAt) : startDateObj) : rawEnd;
+        endDateObj = fallbackEnd.getTime() >= startDateObj.getTime() ? fallbackEnd : startDateObj;
+      } else {
+        endDateObj = b.updatedAt ? new Date(b.updatedAt) : startDateObj;
+      }
+    } else {
+      endDateObj = b.endTime ? new Date(b.endTime) : new Date(startDateObj.getTime() + durationMins * 60000);
+    }
+
+    const dateLabel = startDateObj.toLocaleDateString('en-IN', {
+      timeZone: 'Asia/Kolkata',
+      day: 'numeric',
+      month: 'short',
+      year: 'numeric',
+    });
+    const formatTimeLower = (d) => {
+      const dt = new Date(d);
+      if (Number.isNaN(dt.getTime())) return '';
+      return dt
+        .toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', hour12: true })
+        .toLowerCase();
+    };
+    const timeLabel = `${formatTimeLower(startDateObj)} - ${formatTimeLower(endDateObj)}`;
+
+    let resolvedConnectorName = null;
+    let singleConnectorType = null;
+    let resolvedPower = null;
+    const rawConnId =
+      b.connectorId !== undefined && b.connectorId !== null && b.connectorId !== ''
+        ? Number.isNaN(Number(b.connectorId))
+          ? null
+          : Number(b.connectorId)
+        : null;
+
+    const chargerConnectors = Array.isArray(ch?.connectors) ? ch.connectors : [];
+    if (chargerConnectors.length > 0) {
+      const matchedConn =
+        rawConnId !== null
+          ? chargerConnectors.find((c) => Number(c.connectorId ?? c.id) === rawConnId)
+          : b.connectorId
+            ? chargerConnectors.find((c) => String(c.id) === String(b.connectorId) || String(c.connectorId) === String(b.connectorId))
+            : null;
+      if (matchedConn) {
+        if (typeof matchedConn.name === 'string' && matchedConn.name.trim()) resolvedConnectorName = matchedConn.name.trim();
+        else if (typeof matchedConn.label === 'string' && matchedConn.label.trim()) resolvedConnectorName = matchedConn.label.trim();
+        if (matchedConn.type || matchedConn.connectorType || matchedConn.plugType) {
+          singleConnectorType = extractString(matchedConn.type || matchedConn.connectorType || matchedConn.plugType);
+        }
+        if (matchedConn.maxPower || matchedConn.power) resolvedPower = Number(matchedConn.maxPower || matchedConn.power);
+      }
+    }
+
+    if (b.connectorId) {
+      const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(b.connectorId));
+      if (isUuid) {
+        const ctRec = await this.models.ConnectorType.findByPk(b.connectorId).catch(() => null);
+        if (ctRec) {
+          if (!singleConnectorType) singleConnectorType = extractString(ctRec.connectorType);
+          if (ctRec.capacity && !resolvedPower) {
+            const m = String(ctRec.capacity).match(/(\d+(\.\d+)?)/);
+            if (m) resolvedPower = parseFloat(m[1]);
+          }
+        }
+      } else if (rawConnId !== null && b.chargerId) {
+        const ctRecs = (await this.models.ConnectorType.findAll({ where: { chargerId: b.chargerId }, orderBy: [['createdAt', 'ASC']] }).catch(() => [])) || [];
+        const ctRec = ctRecs[rawConnId - 1];
+        if (ctRec) {
+          if (!singleConnectorType) singleConnectorType = extractString(ctRec.connectorType);
+          if (ctRec.capacity && !resolvedPower) {
+            const m = String(ctRec.capacity).match(/(\d+(\.\d+)?)/);
+            if (m) resolvedPower = parseFloat(m[1]);
+          }
+        }
+      }
+    }
+
+    if (!resolvedConnectorName && b.connectorName) {
+      const bName = String(b.connectorName).trim();
+      const chName = ch?.name ? String(ch.name).trim() : '';
+      const stName = st?.name ? String(st.name).trim() : '';
+      if (bName && bName.toLowerCase() !== chName.toLowerCase() && bName.toLowerCase() !== stName.toLowerCase()) {
+        resolvedConnectorName = bName;
+      }
+    }
+    if (!resolvedConnectorName && b.connectorLabel) resolvedConnectorName = String(b.connectorLabel).trim();
+    if (!resolvedConnectorName) {
+      resolvedConnectorName = rawConnId !== null && rawConnId > 0 ? `Gun ${rawConnId}` : b.connectorId ? `Connector ${b.connectorId}` : 'Gun 1';
+    }
+    if (!singleConnectorType && b.connectorType) {
+      const sp = splitConnectors(b.connectorType);
+      singleConnectorType = sp.length > 1 ? sp[(rawConnId > 0 ? rawConnId - 1 : 0)] || sp[0] : extractString(b.connectorType);
+    }
+    if (!singleConnectorType && ch?.connectorType) {
+      const sp = splitConnectors(ch.connectorType);
+      singleConnectorType = sp.length > 1 ? sp[(rawConnId > 0 ? rawConnId - 1 : 0)] || sp[0] : extractString(ch.connectorType);
+    }
+    if (!singleConnectorType) singleConnectorType = 'CCS2';
+
+    const powerKw = resolvedPower || ch?.power || ch?.powerRatingKw || b.power || 0;
+    const connectorSummary = `${resolvedConnectorName}${powerKw > 0 ? ` • ${powerKw}kW Fast Charge` : ''}`;
+
+    const invoiceId =
+      inv?.invoiceNumber ||
+      inv?.id ||
+      b.invoiceNo ||
+      b.invoiceId ||
+      `INV-${new Date(b.createdAt || Date.now()).getFullYear()}-${String(b.id).slice(0, 6).toUpperCase()}`;
+    let refundAmount = Number(b.refundedAmount ?? b.refundAmount ?? ref?.amount ?? inv?.refundAmount ?? 0);
+    if (refundAmount === 0 && (isCancelledOrZero || b.paymentStatus === 'refunded')) {
+      const originalReserved = Number(b.amountReserved || b.amount || b.limitAmount || 0);
+      const charged = Number(b.actualAmount || 0);
+      refundAmount = Math.max(0, Math.round((originalReserved - charged) * 100) / 100);
+    }
+
+    const host = req?.headers?.host || 'api.domain.com';
+    const protocol = req?.protocol || 'https';
+    const baseUrl = `${protocol}://${host}`;
+
+    const lineItems = isCancelledOrZero
+      ? [{ label: 'Charging Session (Cancelled / 0 kWh)', value: '₹0.00' }]
+      : [
+          { label: `Energy Charges (${energyKwh.toFixed(2)} kWh)`, value: `₹${energyCharge.toFixed(2)}` },
+          ...(sessionCharge > 0 ? [{ label: 'Session Charges', value: `₹${sessionCharge.toFixed(2)}` }] : []),
+          ...(convenienceFee > 0 ? [{ label: 'Convenience Fee', value: `₹${convenienceFee.toFixed(2)}` }] : []),
+          ...(cgstAmount > 0 ? [{ label: `CGST (${gstPercent / 2}%)`, value: `₹${cgstAmount.toFixed(2)}` }] : []),
+          ...(sgstAmount > 0 ? [{ label: `SGST (${gstPercent / 2}%)`, value: `₹${sgstAmount.toFixed(2)}` }] : []),
+        ];
+
+    return {
+      bookingId: b.id,
+      displayBookingId,
+      status,
+      station: {
+        id: st?.id || b.stationId || '',
+        name: st?.name || 'Charging Station',
+        address: st?.address ? `${st.address}${st.city ? `, ${st.city}` : ''}${st.state ? `, ${st.state}` : ''}` : st?.location || 'N/A',
+        image: st?.images?.[0] || st?.image || (st?.id ? resolveImageUrl(req, st.image) : null),
+        rating: Number(st?.rating || 0),
+        reviewCount: Number(st?.reviewCount || 0),
+      },
+      quickStats: [
+        { label: 'Duration', value: `${durationMins}`, unit: 'min' },
+        { label: 'Energy', value: energyKwh.toFixed(2), unit: 'kWh' },
+        { label: 'Amount', value: `₹${amountInt}`, unit: `.${amountDec}` },
+      ],
+      sessionDetails: {
+        dateLabel,
+        timeLabel,
+        startTime: formatTimeLower(startDateObj),
+        endTime: formatTimeLower(endDateObj),
+        connectorName: resolvedConnectorName,
+        connectorType: singleConnectorType,
+        connectorSummary,
+        rateLabel: `₹${ratePerKwh.toFixed(2)} / kWh`,
+      },
+      vehicle: {
+        id: veh?.id || b.vehicleId || '',
+        name: veh ? `${veh.brand || ''} ${veh.model || ''}`.trim() : b.vehicleModel || b.vehiclePlate || 'EV',
+        vehicleNumber: veh?.vehicleNumber || veh?.registrationNumber || b.vehiclePlate || 'N/A',
+        brand: veh?.brand || 'N/A',
+        model: veh?.model || b.vehicleModel || 'N/A',
+        vehicleType: veh?.vehicleType || '4-Wheeler',
+        batteryCapacity: veh?.batteryCapacity || 'N/A',
+        ownerName: u?.name || veh?.ownerName || 'N/A',
+        status: veh?.status || 'Active',
+        image: veh?.image ? resolveImageUrl(req, veh.image) : null,
+      },
+      invoice: {
+        invoiceId,
+        status:
+          isCancelledOrZero || b.paymentStatus === 'refunded'
+            ? 'refunded'
+            : String(inv?.status || b.paymentStatus || (status === 'completed' ? 'paid' : 'pending')).toLowerCase(),
+        lineItems,
+        totalAmountLabel: `₹${totalAmountNum.toFixed(2)}`,
+        hasRefund: refundAmount > 0,
+        refundAmountLabel: `₹${refundAmount.toFixed(2)}`,
+        refundNote: 'Refunded to original payment method',
+      },
+      actions: {
+        canDownloadInvoice: status === 'completed' || b.paymentStatus === 'paid' || b.paymentStatus === 'PAID' || inv?.status === 'paid',
+        invoiceDownloadUrl: `${baseUrl}/data/ev/invoices/booking/${b.id}/download`,
+        invoiceUrl: `${baseUrl}/data/ev/invoices/booking/${b.id}`,
+        canRebook: true,
+        canNavigate: status === 'confirmed' || status === 'upcoming',
+        canRaiseTicket: true,
+        supportUrl: `${baseUrl}/support/ticket?bookingId=${b.id}`,
+      },
+    };
   }
 
   async getUpcomingBookings(userId, req = null) {
@@ -858,15 +1175,69 @@ export class EvBookingChargingService {
   async getSessionCompletedSummary(id) {
     const b = await this.models.Booking.findByPk(id);
     if (!b) throw new EvBookingError('Session not found', 404, 'NOT_FOUND');
+    const s = b.stationId ? await this.models.Station.findByPk(b.stationId).catch(() => null) : null;
+
+    const startDt = b.startTime || b.createdAt;
+    const endDt = b.endTime || b.updatedAt;
+    const formatDateIn = (d) => {
+      if (!d) return '';
+      const dt = new Date(d);
+      if (Number.isNaN(dt.getTime())) return '';
+      return dt.toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', year: 'numeric' });
+    };
+    const formatTimeIn = (d) => {
+      if (!d) return '';
+      const dt = new Date(d);
+      if (Number.isNaN(dt.getTime())) return '';
+      return dt.toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', hour12: true });
+    };
+    const dateStr = formatDateIn(startDt);
+    const startTimeStr = formatTimeIn(startDt);
+    const endTimeStr = endDt ? formatTimeIn(endDt) : '';
+    const sessionTimeLabel = endDt && endTimeStr ? `${dateStr}, ${startTimeStr} - ${endTimeStr}` : `${dateStr}, ${startTimeStr}`;
+    const connectorLabel = [b.connectorType, b.connectorName ? `(${b.connectorName})` : null].filter(Boolean).join(' ');
+
+    const invoice = await this.invoiceService.ensureBookingInvoice(b);
+    const estimated = Number(b.amountReserved || b.amount || invoice.totalAmount || 0);
+    const actual = Number(invoice.totalAmount ?? b.actualAmount ?? 0);
+    const refund = Number(
+      invoice.refundAmount != null
+        ? invoice.refundAmount
+        : b.refundedAmount != null
+          ? b.refundedAmount
+          : Math.max(0, Math.round((estimated - actual) * 100) / 100),
+    );
+    const paidFromWallet = Number(b.paidFrom === 'wallet' ? estimated : actual);
+
+    return {
+      bookingId: b.bookingCode || b.id,
+      bookingCode: b.bookingCode || b.id,
+      sessionSummary: {
+        bookingId: b.bookingCode || b.id,
+        stationName: s?.name || 'Unknown Station',
+        connector: connectorLabel || 'Unknown',
+        sessionTime: sessionTimeLabel,
+        energyDelivered: `${invoice.chargingQuantity ?? b.energy ?? 0} kWh`,
+      },
+      paymentSummary: {
+        totalAmountEstimated: `₹${estimated.toFixed(2)}`,
+        actualAmountCharged: `₹${actual.toFixed(2)}`,
+        refundedToWallet: `₹${refund.toFixed(2)}`,
+        paidFromWallet: `₹${paidFromWallet.toFixed(2)}`,
+        walletRefundMessage: 'The refund has been credited to your wallet. It may take a few minutes to reflect',
+      },
+      invoice,
+    };
+  }
+
+  async getBookingSummary(id) {
+    const b = await this.models.Booking.findByPk(id);
+    if (!b) throw new EvBookingError('Session not found', 404, 'NOT_FOUND');
     const [s, v] = await Promise.all([
       b.stationId ? this.models.Station.findByPk(b.stationId).catch(() => null) : null,
       b.vehicleId ? this.models.Vehicle.findByPk(b.vehicleId).catch(() => null) : null,
     ]);
     return toSessionDetail(b, s, v);
-  }
-
-  async getBookingSummary(id) {
-    return this.getSessionCompletedSummary(id);
   }
 
   async startCharging(bookingId, requestingUserId = null, body = {}, req = null) {
