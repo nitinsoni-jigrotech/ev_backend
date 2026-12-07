@@ -1,0 +1,256 @@
+import EventEmitter from 'node:events';
+import {
+  Op,
+  buildSelect,
+  buildInsert,
+  buildUpdate,
+  buildDelete,
+  query,
+  queryOne,
+  queryAll,
+  quoteIdent,
+} from '../db/index.js';
+
+export class BaseRepository extends EventEmitter {
+  constructor({
+    tableName,
+    primaryKey = 'id',
+    hasTenantId = true,
+    hasTimestamps = true,
+    resolveStationId = false,
+    softDeleteWhere = null,
+    logger = console,
+  }) {
+    super();
+    this.tableName = tableName;
+    this.primaryKey = primaryKey;
+    this.hasTenantId = hasTenantId;
+    this.hasTimestamps = hasTimestamps;
+    this.resolveStationId = resolveStationId;
+    this.softDeleteWhere = softDeleteWhere;
+    this.logger = logger;
+  }
+
+  _mergeDefaultScope(where = {}, unscoped = false) {
+    if (unscoped || !this.softDeleteWhere) return { ...where };
+    return { [Op.and]: [this.softDeleteWhere, where] };
+  }
+
+  async _applyBeforeCreate(data, tx) {
+    const row = { ...data };
+    if (this.hasTenantId && (row.tenantId === undefined || row.tenantId === null)) {
+      row.tenantId = 1;
+    }
+    if (this.hasTimestamps) {
+      const now = new Date();
+      if (row.createdAt === undefined) row.createdAt = now;
+      if (row.updatedAt === undefined) row.updatedAt = now;
+    }
+    if (this.resolveStationId && !row.stationId && row.ocppConnectionName) {
+      const st = await queryOne(
+        'SELECT "id" FROM "ChargingStations" WHERE "ocppConnectionName" = $1 AND "tenantId" = $2 LIMIT 1',
+        [row.ocppConnectionName, row.tenantId ?? 1],
+        tx,
+      );
+      if (st) row.stationId = st.id;
+    }
+    return row;
+  }
+
+  async findByPk(id, options = {}) {
+    const where = this._mergeDefaultScope({ [this.primaryKey]: id }, options.unscoped);
+    const { sql, params } = buildSelect(this.tableName, {
+      where,
+      columns: options.columns,
+      limit: 1,
+      forUpdate: options.forUpdate,
+    });
+    return queryOne(sql, params, options.transaction || null);
+  }
+
+  async findOne(options = {}) {
+    const where = this._mergeDefaultScope(options.where || {}, options.unscoped);
+    const { sql, params } = buildSelect(this.tableName, {
+      where,
+      columns: options.columns,
+      orderBy: options.orderBy,
+      limit: 1,
+      forUpdate: options.forUpdate,
+    });
+    return queryOne(sql, params, options.transaction || null);
+  }
+
+  async findAll(options = {}) {
+    const where = this._mergeDefaultScope(options.where || {}, options.unscoped);
+    const { sql, params } = buildSelect(this.tableName, {
+      where,
+      columns: options.columns,
+      orderBy: options.orderBy,
+      limit: options.limit,
+      offset: options.offset,
+      forUpdate: options.forUpdate,
+    });
+    return queryAll(sql, params, options.transaction || null);
+  }
+
+  async findAndCountAll(options = {}) {
+    const rows = await this.findAll(options);
+    const count = await this.count({ where: options.where || {}, unscoped: options.unscoped, transaction: options.transaction });
+    return { rows, count };
+  }
+
+  async count(options = {}) {
+    const where = this._mergeDefaultScope(options.where || {}, options.unscoped);
+    const { sql: whereSql, params } = buildSelect(this.tableName, { where }).sql.includes(' WHERE ')
+      ? (() => {
+          const built = buildSelect(this.tableName, { where });
+          return { sql: built.sql.replace(/^SELECT \* FROM/, 'SELECT COUNT(*)::int AS cnt FROM'), params: built.params };
+        })()
+      : { sql: `SELECT COUNT(*)::int AS cnt FROM ${quoteIdent(this.tableName)}`, params: [] };
+    const row = await queryOne(whereSql, params, options.transaction || null);
+    return Number(row?.cnt ?? 0);
+  }
+
+  async max(column, options = {}) {
+    const where = this._mergeDefaultScope(options.where || {}, options.unscoped);
+    const built = buildSelect(this.tableName, { where });
+    const sql = built.sql.replace(/^SELECT \* FROM/, `SELECT MAX(${quoteIdent(column)}) AS max_val FROM`);
+    const row = await queryOne(sql, built.params, options.transaction || null);
+    return row?.max_val ?? null;
+  }
+
+  async create(data, options = {}) {
+    const prepared = await this._applyBeforeCreate(data, options.transaction || null);
+    const { sql, params } = buildInsert(this.tableName, prepared, {
+      onConflict: options.onConflict,
+    });
+    const row = await queryOne(sql, params, options.transaction || null);
+    if (row) this.emit('created', [row]);
+    return row;
+  }
+
+  async updateByPk(id, data, options = {}) {
+    const patch = { ...data };
+    if (this.hasTimestamps && patch.updatedAt === undefined) {
+      patch.updatedAt = new Date();
+    }
+    const where = { [this.primaryKey]: id };
+    if (options.tenantId !== undefined && this.hasTenantId) {
+      where.tenantId = options.tenantId;
+    }
+    const { sql, params } = buildUpdate(this.tableName, patch, where);
+    const row = await queryOne(sql, params, options.transaction || null);
+    if (row) this.emit('updated', [row]);
+    return row || undefined;
+  }
+
+  async updateAll(data, where, options = {}) {
+    const patch = { ...data };
+    if (this.hasTimestamps && patch.updatedAt === undefined) {
+      patch.updatedAt = new Date();
+    }
+    const { sql, params } = buildUpdate(this.tableName, patch, where);
+    const rows = await queryAll(sql, params, options.transaction || null);
+    if (rows.length > 0) this.emit('updated', rows);
+    return rows;
+  }
+
+  async deleteAll(where, options = {}) {
+    const { sql, params } = buildDelete(this.tableName, where, { returning: true });
+    const rows = await queryAll(sql, params, options.transaction || null);
+    if (rows.length > 0) this.emit('deleted', rows);
+    return rows;
+  }
+
+  // CitrineOS CrudRepository compatible methods
+  async readByKey(_tenantId, key, options = {}) {
+    const row = await this.findByPk(key, options);
+    return row || undefined;
+  }
+
+  async readAllByQuery(tenantId, queryOpts = {}) {
+    const where = { ...(queryOpts.where || {}) };
+    if (this.hasTenantId && tenantId !== undefined && where.tenantId === undefined) {
+      where.tenantId = tenantId;
+    }
+    return this.findAll({ ...queryOpts, where });
+  }
+
+  async readOnlyOneByQuery(tenantId, queryOpts = {}) {
+    const where = { ...(queryOpts.where || {}) };
+    if (this.hasTenantId && tenantId !== undefined && where.tenantId === undefined) {
+      where.tenantId = tenantId;
+    }
+    const row = await this.findOne({ ...queryOpts, where });
+    return row || undefined;
+  }
+
+  async readOrCreateByQuery(tenantId, queryOpts = {}) {
+    const existing = await this.readOnlyOneByQuery(tenantId, queryOpts);
+    if (existing) return [existing, false];
+    const defaults = { ...(queryOpts.where || {}), ...(queryOpts.defaults || {}) };
+    if (this.hasTenantId && defaults.tenantId === undefined) {
+      defaults.tenantId = tenantId;
+    }
+    const created = await this.create(defaults, { transaction: queryOpts.transaction });
+    return [created, true];
+  }
+
+  async existsByKey(_tenantId, key, options = {}) {
+    const row = await this.findByPk(key, options);
+    return row !== null;
+  }
+
+  async existByQuery(tenantId, queryOpts = {}) {
+    const where = { ...(queryOpts.where || {}) };
+    if (this.hasTenantId && tenantId !== undefined && where.tenantId === undefined) {
+      where.tenantId = tenantId;
+    }
+    return this.count({ where, transaction: queryOpts.transaction });
+  }
+
+  async updateByKey(tenantId, value, key, options = {}) {
+    const safeValue = { ...value };
+    delete safeValue.tenantId;
+    return this.updateByPk(key, safeValue, { ...options, tenantId });
+  }
+
+  async updateAllByQuery(tenantId, value, queryOpts = {}) {
+    const safeValue = { ...value };
+    delete safeValue.tenantId;
+    const where = { ...(queryOpts.where || {}) };
+    if (this.hasTenantId && tenantId !== undefined && where.tenantId === undefined) {
+      where.tenantId = tenantId;
+    }
+    return this.updateAll(safeValue, where, { transaction: queryOpts.transaction });
+  }
+
+  async deleteByKey(tenantId, key, options = {}) {
+    const where = { [this.primaryKey]: key };
+    if (this.hasTenantId && tenantId !== undefined) where.tenantId = tenantId;
+    const rows = await this.deleteAll(where, options);
+    return rows[0] || undefined;
+  }
+
+  async deleteAllByQuery(tenantId, queryOpts = {}) {
+    const where = { ...(queryOpts.where || {}) };
+    if (this.hasTenantId && tenantId !== undefined && where.tenantId === undefined) {
+      where.tenantId = tenantId;
+    }
+    return this.deleteAll(where, { transaction: queryOpts.transaction });
+  }
+
+  async readNextValue(_tenantId, columnName, queryOpts = {}, startValue = 1) {
+    const maxVal = await this.max(columnName, queryOpts);
+    if (maxVal === null || maxVal === undefined) return startValue;
+    return Number(maxVal) + 1;
+  }
+
+  async rawSelect(sql, params = [], client = null) {
+    return queryAll(sql, params, client);
+  }
+
+  async rawQuery(sql, params = [], client = null) {
+    return query(sql, params, client);
+  }
+}

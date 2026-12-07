@@ -1,0 +1,228 @@
+import { BaseRepository } from '../BaseRepository.js';
+import { Op, queryAll, queryOne } from '../../db/index.js';
+
+const NON_DELETED_USER = {
+  [Op.or]: [
+    { status: { [Op.notIn]: ['Deleted', 'deleted', 'DELETED'] } },
+    { status: null },
+  ],
+};
+
+const NON_DELETED_STANDARD = {
+  [Op.or]: [{ status: { [Op.ne]: 'Deleted' } }, { status: null }],
+};
+
+class ApprovalRequestRepository extends BaseRepository {
+  constructor(models, logger = console) {
+    super({ tableName: 'ApprovalRequests', primaryKey: 'id', hasTenantId: false, logger });
+    this._models = models;
+  }
+
+  async updateByPk(id, data, options = {}) {
+    const updated = await super.updateByPk(id, data, options);
+    if (updated && updated.type === 'NEW_CHARGER' && updated.details) {
+      await this._handleNewChargerApproval(updated, options.transaction || null);
+    }
+    return updated;
+  }
+
+  async _handleNewChargerApproval(instance, tx) {
+    try {
+      const payload = instance.details;
+      const newStatus = instance.status
+        ? instance.status.charAt(0).toUpperCase() + instance.status.slice(1).toLowerCase()
+        : 'Pending';
+
+      if (newStatus === 'Approved') {
+        const newChargerId =
+          payload.serialNumber || payload.chargerId || `CHG-${Math.floor(1000 + Math.random() * 9000)}`;
+        const targetStationId = payload.stationId || '1';
+
+        await this._models.Charger.create(
+          {
+            id: newChargerId,
+            ocppId: newChargerId,
+            stationId: targetStationId,
+            manufacturer: payload.manufacturer || 'Delta Electronics',
+            model: payload.modelName || 'DC Fast Charger',
+            serialNumber: payload.serialNumber || newChargerId,
+            connectorType: payload.connectorType || 'CCS2',
+            power: payload.capacity ? parseFloat(payload.capacity) : 60,
+            status: 'Online',
+            installationDate: payload.installationDate || new Date().toISOString(),
+          },
+          { transaction: tx },
+        ).catch(() => {});
+
+        const numGuns = Number(payload.numGuns || payload.numberOfGuns || 2);
+        for (let g = 1; g <= numGuns; g++) {
+          const existingEvse = await queryOne(
+            'SELECT * FROM "Evses" WHERE "ocppConnectionName" = $1 AND "evseTypeId" = $2 LIMIT 1',
+            [newChargerId, g],
+            tx,
+          );
+          let evseId = existingEvse?.id;
+          if (!evseId) {
+            const ev = await this._models.Evse.create(
+              {
+                tenantId: 1,
+                ocppConnectionName: newChargerId,
+                evseTypeId: g,
+                evseId: String(g),
+              },
+              { transaction: tx },
+            ).catch(() => null);
+            evseId = ev?.id;
+          }
+          if (evseId) {
+            await this._models.Connector.create(
+              {
+                tenantId: 1,
+                ocppConnectionName: newChargerId,
+                connectorId: g,
+                evseId,
+                evseTypeConnectorId: g,
+                status: 'Available',
+              },
+              { transaction: tx },
+            ).catch(() => {});
+          }
+        }
+      }
+
+      if (payload.requestId) {
+        await this._models.StationOwnerChargerRequest.updateByPk(
+          payload.requestId,
+          { status: newStatus },
+          { transaction: tx },
+        ).catch(() => {});
+      }
+    } catch (err) {
+      this.logger.error?.('Error in ApprovalRequest NEW_CHARGER hook:', err?.message || err);
+    }
+  }
+}
+
+export function createJakharModels(logger = console) {
+  const models = {
+    User: new BaseRepository({
+      tableName: 'Users',
+      primaryKey: 'id',
+      hasTenantId: false,
+      softDeleteWhere: NON_DELETED_USER,
+      logger,
+    }),
+    Station: new BaseRepository({
+      tableName: 'Stations',
+      primaryKey: 'id',
+      hasTenantId: false,
+      softDeleteWhere: NON_DELETED_STANDARD,
+      logger,
+    }),
+    StationExpense: new BaseRepository({ tableName: 'StationExpenses', primaryKey: 'id', hasTenantId: false, logger }),
+    StationSetting: new BaseRepository({ tableName: 'StationSettings', primaryKey: 'id', hasTenantId: false, logger }),
+    Charger: new BaseRepository({
+      tableName: 'Chargers',
+      primaryKey: 'id',
+      hasTenantId: false,
+      softDeleteWhere: NON_DELETED_STANDARD,
+      logger,
+    }),
+    ChargerType: new BaseRepository({
+      tableName: 'ChargerTypes',
+      primaryKey: 'id',
+      hasTenantId: false,
+      softDeleteWhere: NON_DELETED_STANDARD,
+      logger,
+    }),
+    ConnectorType: new BaseRepository({
+      tableName: 'ConnectorTypes',
+      primaryKey: 'id',
+      hasTenantId: false,
+      softDeleteWhere: NON_DELETED_STANDARD,
+      logger,
+    }),
+    Booking: new BaseRepository({ tableName: 'Bookings', primaryKey: 'id', hasTenantId: false, logger }),
+    Payment: new BaseRepository({ tableName: 'Payments', primaryKey: 'id', hasTenantId: false, logger }),
+    PaymentGatewayConfig: new BaseRepository({ tableName: 'PaymentGatewayConfigs', primaryKey: 'id', hasTenantId: false, logger }),
+    WalletTopUp: new BaseRepository({ tableName: 'WalletTopUps', primaryKey: 'id', hasTenantId: false, logger }),
+    WalletTransaction: new BaseRepository({ tableName: 'WalletTransactions', primaryKey: 'id', hasTenantId: false, logger }),
+    SavedCard: new BaseRepository({ tableName: 'SavedCards', primaryKey: 'id', hasTenantId: false, logger }),
+    Invoice: new BaseRepository({ tableName: 'Invoices', primaryKey: 'id', hasTenantId: false, logger }),
+    Settlement: new BaseRepository({ tableName: 'Settlements', primaryKey: 'id', hasTenantId: false, logger }),
+    Refund: new BaseRepository({ tableName: 'Refunds', primaryKey: 'id', hasTenantId: false, logger }),
+    Offer: new BaseRepository({ tableName: 'Offers', primaryKey: 'id', hasTenantId: false, logger }),
+    OfferCategory: new BaseRepository({ tableName: 'OfferCategories', primaryKey: 'id', hasTenantId: false, logger }),
+    CommissionRule: new BaseRepository({ tableName: 'CommissionRules', primaryKey: 'id', hasTenantId: false, logger }),
+    SupportTicket: new BaseRepository({
+      tableName: 'SupportTickets',
+      primaryKey: 'id',
+      hasTenantId: false,
+      softDeleteWhere: NON_DELETED_STANDARD,
+      logger,
+    }),
+    SupportCategory: new BaseRepository({ tableName: 'SupportCategories', primaryKey: 'id', hasTenantId: false, logger }),
+    DocumentType: new BaseRepository({ tableName: 'DocumentTypes', primaryKey: 'id', hasTenantId: false, logger }),
+    Notification: new BaseRepository({ tableName: 'Notifications', primaryKey: 'id', hasTenantId: false, logger }),
+    EvNotification: new BaseRepository({ tableName: 'EvNotifications', primaryKey: 'id', hasTenantId: false, logger }),
+    NotificationTemplate: new BaseRepository({ tableName: 'NotificationTemplates', primaryKey: 'id', hasTenantId: false, logger }),
+    Vehicle: new BaseRepository({ tableName: 'Vehicles', primaryKey: 'id', hasTenantId: false, logger }),
+    VehicleBrand: new BaseRepository({ tableName: 'VehicleBrands', primaryKey: 'id', hasTenantId: false, logger }),
+    VehicleModel: new BaseRepository({ tableName: 'VehicleModels', primaryKey: 'id', hasTenantId: false, logger }),
+    Rating: new BaseRepository({ tableName: 'Ratings', primaryKey: 'id', hasTenantId: false, logger }),
+    Favourite: new BaseRepository({ tableName: 'Favourites', primaryKey: 'id', hasTenantId: false, logger }),
+    CrmOnboardingRequest: new BaseRepository({ tableName: 'CrmOnboardingRequests', primaryKey: 'id', hasTenantId: false, logger }),
+    ActivityLog: new BaseRepository({ tableName: 'ActivityLogs', primaryKey: 'id', hasTenantId: false, logger }),
+    OtpVerification: new BaseRepository({ tableName: 'OtpVerifications', primaryKey: 'id', hasTenantId: false, logger }),
+    AppVersionConfig: new BaseRepository({ tableName: 'AppVersionConfigs', primaryKey: 'id', hasTenantId: false, logger }),
+    GovernmentEnergyRate: new BaseRepository({ tableName: 'GovernmentEnergyRates', primaryKey: 'id', hasTenantId: false, logger }),
+    LocationMaster: new BaseRepository({ tableName: 'LocationMasters', primaryKey: 'id', hasTenantId: false, logger }),
+    Role: new BaseRepository({ tableName: 'Roles', primaryKey: 'id', hasTenantId: false, logger }),
+    RoleConfig: new BaseRepository({ tableName: 'RoleConfigs', primaryKey: 'roleName', hasTenantId: false, logger }),
+    AccountDeleteRequest: new BaseRepository({ tableName: 'AccountDeleteRequests', primaryKey: 'id', hasTenantId: false, logger }),
+    OrphanedTelemetry: new BaseRepository({ tableName: 'orphaned_telemetry', primaryKey: 'id', hasTenantId: false, logger }),
+    WebsiteBlog: new BaseRepository({ tableName: 'WebsiteBlogs', primaryKey: 'id', hasTenantId: false, logger }),
+    WebsiteContactInfo: new BaseRepository({ tableName: 'WebsiteContactInfo', primaryKey: 'id', hasTenantId: false, logger }),
+    WebsitePartnerRequest: new BaseRepository({ tableName: 'WebsitePartnerRequests', primaryKey: 'id', hasTenantId: false, logger }),
+    WebsiteQuery: new BaseRepository({ tableName: 'WebsiteQueries', primaryKey: 'id', hasTenantId: false, logger }),
+    LoginSession: new BaseRepository({ tableName: 'LoginSessions', primaryKey: 'id', hasTenantId: false, logger }),
+
+    // OCPP models also referenced by Jakhar/StationOwner/Technician flows
+    Evse: new BaseRepository({ tableName: 'Evses', primaryKey: 'id', hasTenantId: true, resolveStationId: true, logger }),
+    Connector: new BaseRepository({ tableName: 'Connectors', primaryKey: 'id', hasTenantId: true, resolveStationId: true, logger }),
+    ChargingStation: new BaseRepository({ tableName: 'ChargingStations', primaryKey: 'id', hasTenantId: true, logger }),
+    Tenant: new BaseRepository({ tableName: 'Tenants', primaryKey: 'id', hasTenantId: false, logger }),
+    Transaction: new BaseRepository({ tableName: 'Transactions', primaryKey: 'id', hasTenantId: true, resolveStationId: true, logger }),
+    OCPPMessage: new BaseRepository({ tableName: 'OCPPMessages', primaryKey: 'id', hasTenantId: true, resolveStationId: true, logger }),
+
+    // Technician tables
+    TechnicianFault: new BaseRepository({ tableName: 'TechnicianFaults', primaryKey: 'id', hasTenantId: false, hasTimestamps: false, logger }),
+    TechnicianInspectionChecklist: new BaseRepository({ tableName: 'TechnicianInspectionChecklists', primaryKey: 'id', hasTenantId: false, hasTimestamps: false, logger }),
+    TechnicianInventoryPart: new BaseRepository({ tableName: 'TechnicianInventoryParts', primaryKey: 'id', hasTenantId: false, hasTimestamps: false, logger }),
+    TechnicianInventoryRequest: new BaseRepository({ tableName: 'TechnicianInventoryRequests', primaryKey: 'id', hasTenantId: false, hasTimestamps: false, logger }),
+    TechnicianInventoryUsage: new BaseRepository({ tableName: 'TechnicianInventoryUsages', primaryKey: 'id', hasTenantId: false, hasTimestamps: false, logger }),
+    TechnicianServiceReport: new BaseRepository({ tableName: 'TechnicianServiceReports', primaryKey: 'id', hasTenantId: false, hasTimestamps: false, logger }),
+
+    // Station Owner tables
+    StationOwnerChargerRequest: new BaseRepository({ tableName: 'StationOwnerChargerRequests', primaryKey: 'id', hasTenantId: false, logger }),
+    StationOwnerMaintenanceRequest: new BaseRepository({ tableName: 'StationOwnerMaintenanceRequests', primaryKey: 'id', hasTenantId: false, logger }),
+    StationOwnerRequest: new BaseRepository({ tableName: 'StationOwnerRequests', primaryKey: 'id', hasTenantId: false, logger }),
+
+    // Auth V1 tables
+    AuthIdentity: new BaseRepository({ tableName: 'AuthIdentities', primaryKey: 'id', hasTenantId: false, logger }),
+    AuthChallenge: new BaseRepository({ tableName: 'AuthChallenges', primaryKey: 'id', hasTenantId: false, hasTimestamps: false, logger }),
+    AuthSession: new BaseRepository({ tableName: 'AuthSessions', primaryKey: 'id', hasTenantId: false, hasTimestamps: false, logger }),
+    AuthRefreshToken: new BaseRepository({ tableName: 'AuthRefreshTokens', primaryKey: 'id', hasTenantId: false, hasTimestamps: false, logger }),
+    AuthSetupToken: new BaseRepository({ tableName: 'AuthSetupTokens', primaryKey: 'id', hasTenantId: false, hasTimestamps: false, logger }),
+    AuthIdempotencyRecord: new BaseRepository({ tableName: 'AuthIdempotencyRecords', primaryKey: 'id', hasTenantId: false, hasTimestamps: false, logger }),
+    AuthAuditEvent: new BaseRepository({ tableName: 'AuthAuditEvents', primaryKey: 'id', hasTenantId: false, hasTimestamps: false, logger }),
+    AuthMpinCredential: new BaseRepository({ tableName: 'AuthMpinCredentials', primaryKey: 'userId', hasTenantId: false, hasTimestamps: false, logger }),
+  };
+
+  models.ApprovalRequest = new ApprovalRequestRepository(models, logger);
+  return models;
+}
+
+export async function runRawQuery(sql, params = [], client = null) {
+  return queryAll(sql, params, client);
+}

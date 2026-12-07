@@ -10,7 +10,7 @@ Branch: `migration/nodejs-express`
 | config | done | Bootstrap/SystemConfig, env overrides, RBAC loader; 7/7 tests pass |
 | db | done | pg.Pool (OID 1700 string), sqlBuilder, advisory locks, auto-heal; 7/7 tests pass |
 | utils | done | Logger, decimal/Money, crypto (native argon2), XSS escape, cache, RabbitMQ, storage, SMS/Email, PayU hash, OCPPValidator, Totp, AppVersion, ReverseGeocoder; 9/9 tests pass |
-| models | pending | Raw SQL repositories & mappers (OCPP + Jakhar + AuthV1 + Technician + StationOwner) |
+| models | done | Raw SQL repositories (OCPP RepositoryStore + Jakhar/Technician/StationOwner/AuthV1 + hooks); 5/5 tests pass |
 | middleware | pending | Bot shield, CORS, request rewrite, auth/RBAC (strict jwt.verify), GlobalResponse, error handler, upload |
 | services/core-ocpp | pending | OCPP router, WebhookDispatcher, Certificates, Configuration, EVDriver, Monitoring, Reporting, SmartCharging, Tenant, Transactions, CostCalculator/Notifier |
 | services/jakhar-auth | pending | AuthV1, OtpService, Legacy EV Auth/Profile/Security |
