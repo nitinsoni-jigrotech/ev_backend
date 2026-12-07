@@ -1,0 +1,257 @@
+{
+  "env": "development",
+  "database": {
+    "host": "157.20.51.180",
+    "port": 6432,
+    "database": "citrine",
+    "dialect": "postgres",
+    "username": "citrine",
+    "password": "citrine"
+  },
+  "centralSystem": {
+    "host": "::",
+    "port": 8080
+  },
+  "modules": {
+    "certificates": {
+      "endpointPrefix": "/certificates",
+      "requests": [
+        "Get15118EVCertificate",
+        "GetCertificateStatus",
+        "SignCertificate"
+      ],
+      "responses": [
+        "CertificateSigned",
+        "DeleteCertificate",
+        "GetInstalledCertificateIds",
+        "InstallCertificate"
+      ]
+    },
+    "evdriver": {
+      "endpointPrefix": "/evdriver",
+      "requests": [
+        "Authorize",
+        "ReservationStatusUpdate",
+        "VatNumberValidation"
+      ],
+      "responses": [
+        "CancelReservation",
+        "ClearCache",
+        "GetLocalListVersion",
+        "RequestStartTransaction",
+        "RequestStopTransaction",
+        "ReserveNow",
+        "SendLocalList",
+        "UnlockConnector",
+        "RemoteStopTransaction",
+        "RemoteStartTransaction",
+        "NotifyWebPaymentStarted"
+      ],
+      "enableGetChargingProfilesOnStartTransaction": false
+    },
+    "configuration": {
+      "heartbeatInterval": 60,
+      "bootRetryInterval": 15,
+      "ocpp2_0_1": {
+        "unknownChargerStatus": "Accepted",
+        "getBaseReportOnPending": true,
+        "bootWithRejectedVariables": true,
+        "autoAccept": true
+      },
+      "ocpp1_6": {
+        "unknownChargerStatus": "Accepted"
+      },
+      "endpointPrefix": "/configuration",
+      "requests": [
+        "BootNotification",
+        "DataTransfer",
+        "FirmwareStatusNotification",
+        "Heartbeat",
+        "NotifyDisplayMessages",
+        "PublishFirmwareStatusNotification"
+      ],
+      "responses": [
+        "ChangeAvailability",
+        "ClearDisplayMessage",
+        "DataTransfer",
+        "GetDisplayMessages",
+        "PublishFirmware",
+        "Reset",
+        "SetDisplayMessage",
+        "SetNetworkProfile",
+        "TriggerMessage",
+        "UnpublishFirmware",
+        "UpdateFirmware",
+        "ChangeConfiguration",
+        "GetConfiguration"
+      ]
+    },
+    "monitoring": {
+      "endpointPrefix": "/monitoring",
+      "requests": [
+        "NotifyEvent"
+      ],
+      "responses": [
+        "ClearVariableMonitoring",
+        "GetVariables",
+        "SetMonitoringBase",
+        "SetMonitoringLevel",
+        "GetMonitoringReport",
+        "SetVariableMonitoring",
+        "SetVariables"
+      ]
+    },
+    "reporting": {
+      "endpointPrefix": "/reporting",
+      "requests": [
+        "LogStatusNotification",
+        "NotifyCustomerInformation",
+        "NotifyReport",
+        "SecurityEventNotification",
+        "NotifyMonitoringReport",
+        "DiagnosticsStatusNotification"
+      ],
+      "responses": [
+        "CustomerInformation",
+        "GetLog",
+        "GetReport",
+        "GetBaseReport",
+        "GetMonitoringReport",
+        "GetDiagnostics"
+      ]
+    },
+    "smartcharging": {
+      "endpointPrefix": "/smartcharging",
+      "requests": [
+        "ClearedChargingLimit",
+        "NotifyChargingLimit",
+        "NotifyEVChargingNeeds",
+        "NotifyEVChargingSchedule",
+        "ReportChargingProfiles"
+      ],
+      "responses": [
+        "ClearChargingProfile",
+        "GetChargingProfiles",
+        "GetCompositeSchedule",
+        "SetChargingProfile"
+      ]
+    },
+    "tenant": {
+      "endpointPrefix": "/tenant",
+      "requests": [],
+      "responses": []
+    },
+    "transactions": {
+      "endpointPrefix": "/transactions",
+      "costUpdatedInterval": 60,
+      "requests": [
+        "MeterValues",
+        "StatusNotification",
+        "TransactionEvent",
+        "MeterValues",
+        "StartTransaction",
+        "StopTransaction",
+        "NotifySettlement"
+      ],
+      "responses": [
+        "CostUpdated",
+        "GetTransactionStatus",
+        "SetDefaultTariff"
+      ]
+    }
+  },
+  "util": {
+    "cache": {
+      "memory": true
+    },
+    "messageBroker": {
+      "amqp": {
+        "url": "amqp://guest:guest@157.20.51.180:5672",
+        "exchange": "citrineos"
+      }
+    },
+    "authProvider": {
+      "oidc": {
+        "jwksUri": "http://localhost",
+        "issuer": "http://localhost",
+        "audience": "http://localhost",
+        "cacheTime": 3600000,
+        "rateLimit": true
+      },
+      "localByPass": false
+    },
+    "swagger": {
+      "path": "/docs",
+      "logoPath": "C:\\jigrotechproject\\jhakharProject\\ev-charger\\apps\\Server\\dist\\assets\\logo.png",
+      "exposeData": true,
+      "exposeMessage": true
+    },
+    "networkConnection": {
+      "websocketServers": [
+        {
+          "id": "0",
+          "host": "0.0.0.0",
+          "port": 8081,
+          "pingInterval": 60,
+          "protocols": [
+            "ocpp2.1",
+            "ocpp2.0.1",
+            "ocpp1.6"
+          ],
+          "securityProfile": 0,
+          "allowUnknownChargingStations": true,
+          "ignoreAuthenticationHeaders": false,
+          "tenantId": 1,
+          "dynamicTenantResolution": false
+        },
+        {
+          "id": "1",
+          "host": "0.0.0.0",
+          "port": 8082,
+          "pingInterval": 60,
+          "protocols": [
+            "ocpp2.1",
+            "ocpp2.0.1",
+            "ocpp1.6"
+          ],
+          "securityProfile": 1,
+          "allowUnknownChargingStations": false,
+          "ignoreAuthenticationHeaders": false,
+          "tenantId": 1,
+          "dynamicTenantResolution": false
+        }
+      ]
+    },
+    "certificateAuthority": {
+      "v2gCA": {
+        "name": "hubject",
+        "hubject": {
+          "baseUrl": "https://open.plugncharge-test.hubject.com",
+          "tokenUrl": "https://hubject.stoplight.io/api/v1/projects/cHJqOjk0NTg5/nodes/6bb8b3bc79c2e-authorization-token",
+          "clientId": "YOUR_CLIENT_ID",
+          "clientSecret": "YOUR_CLIENT_SECRET"
+        }
+      },
+      "chargingStationCA": {
+        "name": "acme",
+        "acme": {
+          "env": "staging",
+          "accountKeyFilePath": "C:\\jigrotechproject\\jhakharProject\\ev-charger\\apps\\Server\\dist\\assets\\certificates\\acme_account_key.pem",
+          "email": "test@citrineos.com"
+        }
+      }
+    }
+  },
+  "logLevel": 2,
+  "maxCallLengthSeconds": 30,
+  "maxCachingSeconds": 30,
+  "maxReconnectDelay": 30,
+  "shutdownGracePeriodSeconds": 30,
+  "ocpiServer": {
+    "host": "0.0.0.0",
+    "port": 8085
+  },
+  "userPreferences": {},
+  "realTimeAuthDefaultTimeoutSeconds": 15,
+  "notReadyThresholdSeconds": 60
+}

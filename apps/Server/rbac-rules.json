@@ -1,0 +1,866 @@
+{
+  "1": {
+    "/data/users/ev": {
+      "GET": [
+        "super_admin",
+        "admin",
+        "station_owner"
+      ]
+    },
+    "/data/admin/users/ev": {
+      "GET": [
+        "super_admin",
+        "admin",
+        "station_owner"
+      ]
+    },
+    "/data/superadmin/users/ev": {
+      "GET": [
+        "super_admin",
+        "admin",
+        "station_owner"
+      ]
+    },
+    "/data/superadmin/users/owners": {
+      "GET": ["super_admin", "admin", "crm", "crm_admin", "crm_user", "crm_partner", "station_owner"],
+      "POST": ["super_admin", "admin"],
+      "PUT": ["super_admin", "admin"],
+      "DELETE": ["super_admin", "admin"]
+    },
+    "/data/superadmin/users/station-owners": {
+      "GET": ["super_admin", "admin", "crm", "crm_admin", "crm_user", "crm_partner", "station_owner"],
+      "POST": ["super_admin", "admin"],
+      "PUT": ["super_admin", "admin"],
+      "DELETE": ["super_admin", "admin"]
+    },
+    "/data/admin/users/owners": {
+      "GET": ["super_admin", "admin", "crm", "crm_admin", "crm_user", "crm_partner", "station_owner"],
+      "POST": ["super_admin", "admin"],
+      "PUT": ["super_admin", "admin"],
+      "DELETE": ["super_admin", "admin"]
+    },
+    "/data/admin/users/station-owners": {
+      "GET": ["super_admin", "admin", "crm", "crm_admin", "crm_user", "crm_partner", "station_owner"],
+      "POST": ["super_admin", "admin"],
+      "PUT": ["super_admin", "admin"],
+      "DELETE": ["super_admin", "admin"]
+    },
+
+    "/data/admin/account-delete-requests": {
+      "GET": [
+        "super_admin"
+      ]
+    },
+    "/data/admin/account-delete-requests/:id/approve": {
+      "POST": [
+        "super_admin"
+      ]
+    },
+    "/data/admin/account-delete-requests/:id/reject": {
+      "POST": [
+        "super_admin"
+      ]
+    },
+    "/data/ocpprouter/subscription": {
+      "GET": [
+        "user",
+        "admin"
+      ],
+      "POST": [
+        "user",
+        "admin"
+      ],
+      "DELETE": [
+        "user",
+        "admin"
+      ]
+    },
+    "/data/ocpprouter/systemConfig": {
+      "GET": [
+        "user",
+        "admin"
+      ],
+      "PUT": [
+        "user",
+        "admin"
+      ]
+    },
+    "/ocpp/2.0.1/certificates/certificateSigned": {
+      "POST": [
+        "user",
+        "admin"
+      ]
+    },
+    "/ocpp/2.0.1/certificates/installCertificate": {
+      "POST": [
+        "user",
+        "admin"
+      ]
+    },
+    "/ocpp/2.0.1/certificates/getInstalledCertificateIds": {
+      "POST": [
+        "user",
+        "admin"
+      ]
+    },
+    "/ocpp/2.0.1/certificates/deleteCertificate": {
+      "POST": [
+        "user",
+        "admin"
+      ]
+    },
+    "/data/certificates/tlsCertificates": {
+      "PUT": [
+        "user",
+        "admin"
+      ]
+    },
+    "/data/certificates/certificateChain": {
+      "POST": [
+        "user",
+        "admin"
+      ]
+    },
+    "/data/certificates/rootCertificate": {
+      "PUT": [
+        "user",
+        "admin"
+      ]
+    },
+    "/data/certificates/systemConfig": {
+      "GET": [
+        "user",
+        "admin"
+      ],
+      "PUT": [
+        "user",
+        "admin"
+      ]
+    },
+    "/ocpp/2.0.1/configuration/setNetworkProfile": {
+      "POST": [
+        "user",
+        "admin"
+      ]
+    },
+    "/ocpp/2.0.1/configuration/clearDisplayMessage": {
+      "POST": [
+        "user",
+        "admin"
+      ]
+    },
+    "/ocpp/2.0.1/configuration/getDisplayMessages": {
+      "POST": [
+        "user",
+        "admin"
+      ]
+    },
+    "/ocpp/2.0.1/configuration/publishFirmware": {
+      "POST": [
+        "user",
+        "admin"
+      ]
+    },
+    "/ocpp/2.0.1/configuration/setDisplayMessage": {
+      "POST": [
+        "user",
+        "admin"
+      ]
+    },
+    "/ocpp/2.0.1/configuration/unpublishFirmware": {
+      "POST": [
+        "user",
+        "admin"
+      ]
+    },
+    "/ocpp/2.0.1/configuration/updateFirmware": {
+      "POST": [
+        "user",
+        "admin"
+      ]
+    },
+    "/ocpp/2.0.1/configuration/reset": {
+      "POST": [
+        "user",
+        "admin"
+      ]
+    },
+    "/ocpp/2.0.1/configuration/changeAvailability": {
+      "POST": [
+        "user",
+        "admin",
+        "super_admin",
+        "ADMIN",
+        "SUPER_ADMIN",
+        "station_owner",
+        "STATION_OWNER"
+      ]
+    },
+    "/ocpp/2.1/configuration/changeAvailability": {
+      "POST": [
+        "user",
+        "admin",
+        "super_admin",
+        "ADMIN",
+        "SUPER_ADMIN",
+        "station_owner",
+        "STATION_OWNER"
+      ]
+    },
+    "/ocpp/2.0.1/configuration/triggerMessage": {
+      "POST": [
+        "user",
+        "admin"
+      ]
+    },
+    "/ocpp/1.6/configuration/triggerMessage": {
+      "POST": [
+        "user",
+        "admin"
+      ]
+    },
+    "/ocpp/1.6/configuration/changeConfiguration": {
+      "POST": [
+        "user",
+        "admin"
+      ]
+    },
+    "/ocpp/1.6/configuration/getConfiguration": {
+      "POST": [
+        "user",
+        "admin"
+      ]
+    },
+    "/ocpp/1.6/configuration/reset": {
+      "POST": [
+        "user",
+        "admin"
+      ]
+    },
+    "/ocpp/1.6/configuration/changeAvailability": {
+      "POST": [
+        "user",
+        "admin",
+        "super_admin",
+        "ADMIN",
+        "SUPER_ADMIN",
+        "station_owner",
+        "STATION_OWNER"
+      ]
+    },
+    "/data/configuration/boot": {
+      "GET": [
+        "user",
+        "admin"
+      ],
+      "PUT": [
+        "user",
+        "admin"
+      ],
+      "DELETE": [
+        "user",
+        "admin"
+      ]
+    },
+    "/data/configuration/password": {
+      "POST": [
+        "user",
+        "admin"
+      ]
+    },
+    "/data/configuration/serverNetworkProfile": {
+      "GET": [
+        "user",
+        "admin"
+      ],
+      "DELETE": [
+        "user",
+        "admin"
+      ]
+    },
+    "/data/configuration/systemConfig": {
+      "GET": [
+        "user",
+        "admin"
+      ],
+      "PUT": [
+        "user",
+        "admin"
+      ]
+    },
+    "/ocpp/2.0.1/evdriver/requestStartTransaction": {
+      "POST": [
+        "user",
+        "admin"
+      ]
+    },
+    "/ocpp/2.0.1/evdriver/requestStopTransaction": {
+      "POST": [
+        "user",
+        "admin"
+      ]
+    },
+    "/ocpp/2.0.1/evdriver/cancelReservation": {
+      "POST": [
+        "user",
+        "admin"
+      ]
+    },
+    "/ocpp/2.0.1/evdriver/reserveNow": {
+      "POST": [
+        "user",
+        "admin"
+      ]
+    },
+    "/ocpp/2.0.1/evdriver/unlockConnector": {
+      "POST": [
+        "user",
+        "admin"
+      ]
+    },
+    "/ocpp/2.0.1/evdriver/clearCache": {
+      "POST": [
+        "user",
+        "admin"
+      ]
+    },
+    "/ocpp/2.0.1/evdriver/sendLocalList": {
+      "POST": [
+        "user",
+        "admin"
+      ]
+    },
+    "/ocpp/2.0.1/evdriver/getLocalListVersion": {
+      "POST": [
+        "user",
+        "admin"
+      ]
+    },
+    "/ocpp/1.6/evdriver/remoteStartTransaction": {
+      "POST": [
+        "user",
+        "admin"
+      ]
+    },
+    "/ocpp/1.6/evdriver/remoteStopTransaction": {
+      "POST": [
+        "user",
+        "admin"
+      ]
+    },
+    "/ocpp/1.6/evdriver/unlockConnector": {
+      "POST": [
+        "user",
+        "admin"
+      ]
+    },
+    "/ocpp/1.6/evdriver/clearCache": {
+      "POST": [
+        "user",
+        "admin"
+      ]
+    },
+    "/data/evdriver/authorization": {
+      "GET": [
+        "user",
+        "admin"
+      ],
+      "PUT": [
+        "user",
+        "admin"
+      ],
+      "DELETE": [
+        "user",
+        "admin"
+      ]
+    },
+    "/data/evdriver/authorizationRestrictions": {
+      "PUT": [
+        "user",
+        "admin"
+      ]
+    },
+    "/data/evdriver/localListVersion": {
+      "GET": [
+        "user",
+        "admin"
+      ]
+    },
+    "/data/evdriver/systemConfig": {
+      "GET": [
+        "user",
+        "admin"
+      ],
+      "PUT": [
+        "user",
+        "admin"
+      ]
+    },
+    "/ocpp/2.0.1/monitoring/setVariableMonitoring": {
+      "POST": [
+        "user",
+        "admin"
+      ]
+    },
+    "/ocpp/2.0.1/monitoring/clearVariableMonitoring": {
+      "POST": [
+        "user",
+        "admin"
+      ]
+    },
+    "/ocpp/2.0.1/monitoring/setMonitoringLevel": {
+      "POST": [
+        "user",
+        "admin"
+      ]
+    },
+    "/ocpp/2.0.1/monitoring/setMonitoringBase": {
+      "POST": [
+        "user",
+        "admin"
+      ]
+    },
+    "/ocpp/2.0.1/monitoring/setVariables": {
+      "POST": [
+        "user",
+        "admin"
+      ]
+    },
+    "/ocpp/2.0.1/monitoring/getVariables": {
+      "POST": [
+        "user",
+        "admin"
+      ]
+    },
+    "/data/monitoring/variableAttribute": {
+      "GET": [
+        "user",
+        "admin"
+      ],
+      "PUT": [
+        "user",
+        "admin"
+      ],
+      "DELETE": [
+        "user",
+        "admin"
+      ]
+    },
+    "/data/monitoring/systemConfig": {
+      "GET": [
+        "user",
+        "admin"
+      ],
+      "PUT": [
+        "user",
+        "admin"
+      ]
+    },
+    "/ocpp/2.0.1/reporting/getBaseReport": {
+      "POST": [
+        "user",
+        "admin"
+      ]
+    },
+    "/ocpp/2.0.1/reporting/getReport": {
+      "POST": [
+        "user",
+        "admin"
+      ]
+    },
+    "/ocpp/2.0.1/reporting/getMonitoringReport": {
+      "POST": [
+        "user",
+        "admin"
+      ]
+    },
+    "/ocpp/2.0.1/reporting/getLog": {
+      "POST": [
+        "user",
+        "admin"
+      ]
+    },
+    "/ocpp/2.0.1/reporting/customerInformation": {
+      "POST": [
+        "user",
+        "admin"
+      ]
+    },
+    "/ocpp/1.6/reporting/getDiagnostics": {
+      "POST": [
+        "user",
+        "admin"
+      ]
+    },
+    "/ocpp/2.0.1/smartcharging/clearChargingProfile": {
+      "POST": [
+        "user",
+        "admin"
+      ]
+    },
+    "/ocpp/2.0.1/smartcharging/getChargingProfiles": {
+      "POST": [
+        "user",
+        "admin"
+      ]
+    },
+    "/ocpp/2.0.1/smartcharging/setChargingProfile": {
+      "POST": [
+        "user",
+        "admin"
+      ]
+    },
+    "/ocpp/2.0.1/smartcharging/clearedChargingLimit": {
+      "POST": [
+        "user",
+        "admin"
+      ]
+    },
+    "/ocpp/2.0.1/smartcharging/getCompositeSchedule": {
+      "POST": [
+        "user",
+        "admin"
+      ]
+    },
+    "/ocpp/1.6/smartcharging/setChargingProfile": {
+      "POST": [
+        "user",
+        "admin"
+      ]
+    },
+    "/ocpp/1.6/smartcharging/clearChargingProfile": {
+      "POST": [
+        "user",
+        "admin"
+      ]
+    },
+    "/ocpp/1.6/smartcharging/getCompositeSchedule": {
+      "POST": [
+        "user",
+        "admin"
+      ]
+    },
+    "/ocpp/2.0.1/transactions/costUpdated": {
+      "POST": [
+        "user",
+        "admin"
+      ]
+    },
+    "/ocpp/2.0.1/transactions/getTransactionStatus": {
+      "POST": [
+        "user",
+        "admin"
+      ]
+    },
+    "/data/transactions/transaction": {
+      "GET": [
+        "user",
+        "admin"
+      ]
+    },
+    "/data/transactions/tariff": {
+      "GET": [
+        "user",
+        "admin"
+      ],
+      "PUT": [
+        "user",
+        "admin"
+      ],
+      "DELETE": [
+        "user",
+        "admin"
+      ]
+    },
+    "/data/transactions/systemConfig": {
+      "GET": [
+        "user",
+        "admin"
+      ],
+      "PUT": [
+        "user",
+        "admin"
+      ]
+    },
+    "/data/admin/settings/roles/2fa": {
+      "GET": [
+        "SUPER_ADMIN",
+        "ADMIN",
+        "STATION_OWNER",
+        "TECHNICIAN"
+      ],
+      "POST": [
+        "SUPER_ADMIN",
+        "ADMIN",
+        "STATION_OWNER",
+        "TECHNICIAN"
+      ],
+      "PUT": [
+        "SUPER_ADMIN",
+        "ADMIN",
+        "STATION_OWNER",
+        "TECHNICIAN"
+      ],
+      "DELETE": [
+        "SUPER_ADMIN",
+        "ADMIN",
+        "STATION_OWNER",
+        "TECHNICIAN"
+      ]
+    },
+    "/data/admin/blogs": {
+      "GET": [
+        "SUPER_ADMIN",
+        "ADMIN",
+        "BLOG_ADMIN"
+      ],
+      "POST": [
+        "SUPER_ADMIN",
+        "ADMIN",
+        "BLOG_ADMIN"
+      ]
+    },
+    "/data/admin/blogs/*": {
+      "GET": [
+        "SUPER_ADMIN",
+        "ADMIN",
+        "BLOG_ADMIN"
+      ],
+      "PUT": [
+        "SUPER_ADMIN",
+        "ADMIN",
+        "BLOG_ADMIN"
+      ],
+      "DELETE": [
+        "SUPER_ADMIN",
+        "ADMIN",
+        "BLOG_ADMIN"
+      ]
+    },
+    "/data/admin/upload": {
+      "POST": [
+        "SUPER_ADMIN",
+        "ADMIN",
+        "BLOG_ADMIN"
+      ]
+    },
+    "/data/admin/government-rates": {
+      "GET": [
+        "SUPER_ADMIN",
+        "ADMIN",
+        "STATION_OWNER"
+      ]
+    },
+    "/data/admin/*": {
+      "GET": [
+        "SUPER_ADMIN",
+        "ADMIN"
+      ],
+      "POST": [
+        "SUPER_ADMIN",
+        "ADMIN"
+      ],
+      "PUT": [
+        "SUPER_ADMIN",
+        "ADMIN"
+      ],
+      "DELETE": [
+        "SUPER_ADMIN",
+        "ADMIN"
+      ]
+    },
+    "/data/superadmin/*": {
+      "GET": [
+        "SUPER_ADMIN",
+        "ADMIN"
+      ],
+      "POST": [
+        "SUPER_ADMIN",
+        "ADMIN"
+      ],
+      "PUT": [
+        "SUPER_ADMIN",
+        "ADMIN"
+      ],
+      "DELETE": [
+        "SUPER_ADMIN",
+        "ADMIN"
+      ]
+    },
+    "/data/ev/support/*": {
+      "GET": [
+        "EV_USER",
+        "TECHNICIAN",
+        "SUPER_ADMIN",
+        "ADMIN",
+        "STATION_OWNER"
+      ],
+      "POST": [
+        "EV_USER",
+        "TECHNICIAN",
+        "SUPER_ADMIN",
+        "ADMIN",
+        "STATION_OWNER"
+      ],
+      "PUT": [
+        "EV_USER",
+        "TECHNICIAN",
+        "SUPER_ADMIN",
+        "ADMIN",
+        "STATION_OWNER"
+      ],
+      "DELETE": [
+        "EV_USER",
+        "TECHNICIAN",
+        "SUPER_ADMIN",
+        "ADMIN",
+        "STATION_OWNER"
+      ]
+    },
+    "/data/ev/charging/*/stop": {
+      "POST": [
+        "EV_USER",
+        "SUPER_ADMIN",
+        "ADMIN",
+        "STATION_OWNER"
+      ]
+    },
+    "/data/ev/*": {
+      "GET": [
+        "EV_USER",
+        "SUPER_ADMIN",
+        "ADMIN",
+        "STATION_OWNER",
+        "TECHNICIAN"
+      ],
+      "POST": [
+        "EV_USER",
+        "SUPER_ADMIN",
+        "ADMIN",
+        "STATION_OWNER",
+        "TECHNICIAN"
+      ],
+      "PUT": [
+        "EV_USER",
+        "SUPER_ADMIN",
+        "ADMIN",
+        "STATION_OWNER",
+        "TECHNICIAN"
+      ],
+      "DELETE": [
+        "EV_USER",
+        "SUPER_ADMIN",
+        "ADMIN",
+        "STATION_OWNER",
+        "TECHNICIAN"
+      ]
+    },
+    "/api/technician/*": {
+      "GET": [
+        "TECHNICIAN"
+      ],
+      "POST": [
+        "TECHNICIAN"
+      ],
+      "PUT": [
+        "TECHNICIAN"
+      ],
+      "DELETE": [
+        "TECHNICIAN"
+      ]
+    },
+    "/api/station-owner/*": {
+      "GET": [
+        "STATION_OWNER"
+      ],
+      "POST": [
+        "STATION_OWNER"
+      ],
+      "PUT": [
+        "STATION_OWNER"
+      ],
+      "PATCH": [
+        "STATION_OWNER"
+      ],
+      "DELETE": [
+        "STATION_OWNER"
+      ]
+    },
+    "/data/auth/*": {
+      "GET": [
+        "user",
+        "admin",
+        "SUPER_ADMIN",
+        "ADMIN",
+        "EV_USER",
+        "TECHNICIAN",
+        "STATION_OWNER"
+      ],
+      "POST": [
+        "user",
+        "admin",
+        "SUPER_ADMIN",
+        "ADMIN",
+        "EV_USER",
+        "TECHNICIAN",
+        "STATION_OWNER"
+      ],
+      "PUT": [
+        "user",
+        "admin",
+        "SUPER_ADMIN",
+        "ADMIN",
+        "EV_USER",
+        "TECHNICIAN",
+        "STATION_OWNER"
+      ],
+      "DELETE": [
+        "user",
+        "admin",
+        "SUPER_ADMIN",
+        "ADMIN",
+        "EV_USER",
+        "TECHNICIAN",
+        "STATION_OWNER"
+      ]
+    },
+    "/auth/*": {
+      "GET": [
+        "user",
+        "admin",
+        "SUPER_ADMIN",
+        "ADMIN",
+        "EV_USER",
+        "TECHNICIAN",
+        "STATION_OWNER"
+      ],
+      "POST": [
+        "user",
+        "admin",
+        "SUPER_ADMIN",
+        "ADMIN",
+        "EV_USER",
+        "TECHNICIAN",
+        "STATION_OWNER"
+      ],
+      "PUT": [
+        "user",
+        "admin",
+        "SUPER_ADMIN",
+        "ADMIN",
+        "EV_USER",
+        "TECHNICIAN",
+        "STATION_OWNER"
+      ],
+      "DELETE": [
+        "user",
+        "admin",
+        "SUPER_ADMIN",
+        "ADMIN",
+        "EV_USER",
+        "TECHNICIAN",
+        "STATION_OWNER"
+      ]
+    }
+  }
+}

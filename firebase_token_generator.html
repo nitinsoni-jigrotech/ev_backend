@@ -1,0 +1,480 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Firebase ID Token Generator</title>
+    <style>
+        :root {
+            --bg-color: #0f172a;
+            --card-bg: rgba(30, 41, 59, 0.7);
+            --text-color: #f8fafc;
+            --text-muted: #94a3b8;
+            --primary: #3b82f6;
+            --primary-hover: #2563eb;
+            --google-red: #ef4444;
+            --google-red-hover: #dc2626;
+            --success: #10b981;
+            --border: rgba(255, 255, 255, 0.1);
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            background-image: 
+                radial-gradient(at 0% 0%, rgba(59, 130, 246, 0.15) 0px, transparent 50%),
+                radial-gradient(at 100% 100%, rgba(16, 185, 129, 0.1) 0px, transparent 50%);
+            color: var(--text-color);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 650px;
+            background: var(--card-bg);
+            backdrop-filter: blur(16px);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            padding: 30px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+        }
+
+        h1 {
+            font-size: 24px;
+            font-weight: 700;
+            margin-bottom: 8px;
+            text-align: center;
+            background: linear-gradient(135deg, #3b82f6, #10b981);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .subtitle {
+            font-size: 14px;
+            color: var(--text-muted);
+            text-align: center;
+            margin-bottom: 24px;
+        }
+
+        .section {
+            border-top: 1px solid var(--border);
+            padding-top: 20px;
+            margin-top: 20px;
+        }
+
+        .section-title {
+            font-size: 16px;
+            font-weight: 600;
+            margin-bottom: 12px;
+            color: var(--text-color);
+        }
+
+        .form-group {
+            margin-bottom: 14px;
+        }
+
+        .form-row {
+            display: flex;
+            gap: 12px;
+        }
+
+        .form-row .form-group {
+            flex: 1;
+        }
+
+        label {
+            display: block;
+            font-size: 12px;
+            font-weight: 600;
+            color: var(--text-muted);
+            margin-bottom: 6px;
+        }
+
+        input {
+            width: 100%;
+            background: rgba(15, 23, 42, 0.6);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 10px 12px;
+            color: var(--text-color);
+            font-size: 14px;
+            outline: none;
+            transition: border-color 0.2s, box-shadow 0.2s;
+        }
+
+        input:focus {
+            border-color: var(--primary);
+            box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.2);
+        }
+
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 100%;
+            padding: 12px;
+            border-radius: 8px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            border: none;
+            transition: background-color 0.2s, transform 0.1s;
+            outline: none;
+        }
+
+        .btn:active {
+            transform: scale(0.98);
+        }
+
+        .btn-primary {
+            background-color: var(--primary);
+            color: white;
+        }
+
+        .btn-primary:hover {
+            background-color: var(--primary-hover);
+        }
+
+        .btn-google {
+            background-color: var(--google-red);
+            color: white;
+            margin-top: 8px;
+        }
+
+        .btn-google:hover {
+            background-color: var(--google-red-hover);
+        }
+
+        .btn-success {
+            background-color: var(--success);
+            color: white;
+        }
+
+        .btn-success:hover {
+            background-color: #059669;
+        }
+
+        textarea {
+            width: 100%;
+            height: 120px;
+            background: rgba(15, 23, 42, 0.8);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 12px;
+            color: #10b981;
+            font-family: 'Courier New', Courier, monospace;
+            font-size: 12px;
+            resize: none;
+            outline: none;
+            margin-bottom: 12px;
+        }
+
+        .status {
+            font-size: 13px;
+            padding: 12px;
+            border-radius: 8px;
+            margin-top: 15px;
+            display: none;
+        }
+
+        .status.error {
+            display: block;
+            background: rgba(239, 68, 68, 0.15);
+            border: 1px solid rgba(239, 68, 68, 0.3);
+            color: #f87171;
+        }
+
+        .status.success {
+            display: block;
+            background: rgba(16, 185, 129, 0.15);
+            border: 1px solid rgba(16, 185, 129, 0.3);
+            color: #34d399;
+        }
+
+        .warning-banner {
+            background: rgba(245, 158, 11, 0.15);
+            border: 1px solid rgba(245, 158, 11, 0.3);
+            border-radius: 8px;
+            padding: 12px;
+            margin-bottom: 20px;
+            font-size: 13px;
+            color: #fbbf24;
+            display: none;
+            line-height: 1.5;
+        }
+
+        .user-info {
+            background: rgba(15, 23, 42, 0.4);
+            border-radius: 8px;
+            padding: 12px;
+            margin-bottom: 14px;
+            font-size: 13px;
+        }
+
+        .info-row {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 6px;
+        }
+
+        .info-row:last-child {
+            margin-bottom: 0;
+        }
+
+        .info-label {
+            color: var(--text-muted);
+        }
+
+        .info-value {
+            font-weight: 600;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>Firebase ID Token Generator</h1>
+    <div class="subtitle">Enter your Web Config, authenticate, and copy your full ID Token.</div>
+
+    <!-- Origin Warning Banner -->
+    <div id="originWarning" class="warning-banner">
+        <strong>⚠️ Security Warning (Local File Mode):</strong><br>
+        Opening this file via <code>file://</code> restricts Firebase operations (like Google Login Popups).<br>
+        To fix this, serve this file via HTTP:
+        <ul style="margin-left: 20px; margin-top: 4px;">
+            <li>Run <code>npx http-server</code> inside this folder.</li>
+            <li>Or run <code>python -m http.server 3000</code>.</li>
+            <li>Then open <code>http://localhost:8080/firebase_token_generator.html</code> in your browser.</li>
+        </ul>
+    </div>
+
+    <!-- Configuration Section -->
+    <div class="section-title">1. Firebase Web Configuration</div>
+    <div class="form-group">
+        <label for="apiKey">API Key (Required)</label>
+        <input type="text" id="apiKey" placeholder="AIzaSy...">
+    </div>
+    <div class="form-row">
+        <div class="form-group">
+            <label for="authDomain">Auth Domain (Required)</label>
+            <input type="text" id="authDomain" placeholder="your-app.firebaseapp.com">
+        </div>
+        <div class="form-group">
+            <label for="projectId">Project ID (Required)</label>
+            <input type="text" id="projectId" placeholder="your-app">
+        </div>
+    </div>
+    <div class="form-group">
+        <button class="btn btn-primary" onclick="saveConfig()">Save & Initialize Configuration</button>
+    </div>
+
+    <!-- Authentication Section -->
+    <div class="section">
+        <div class="section-title">2. Choose Sign-In Method</div>
+        
+        <!-- Email Password -->
+        <div class="form-row">
+            <div class="form-group">
+                <label for="email">Email</label>
+                <input type="email" id="email" placeholder="user@example.com">
+            </div>
+            <div class="form-group">
+                <label for="password">Password</label>
+                <input type="password" id="password" placeholder="••••••••">
+            </div>
+        </div>
+        <button class="btn btn-primary" onclick="signInWithEmail()">Sign In with Email & Password</button>
+        
+        <!-- Google Sign-In -->
+        <button class="btn btn-google" onclick="signInWithGoogle()">Sign In with Google</button>
+    </div>
+
+    <!-- Output Section -->
+    <div id="outputSection" class="section" style="display: none;">
+        <div class="section-title">3. Your Firebase ID Token</div>
+        
+        <div class="user-info">
+            <div class="info-row">
+                <span class="info-label">User Email:</span>
+                <span class="info-value" id="userEmail">-</span>
+            </div>
+            <div class="info-row">
+                <span class="info-label">User UID:</span>
+                <span class="info-value" id="userUid">-</span>
+            </div>
+        </div>
+
+        <textarea id="tokenTextarea" readonly placeholder="Your ID Token will appear here..."></textarea>
+        <button class="btn btn-success" onclick="copyToken()">Copy Token to Clipboard</button>
+    </div>
+
+    <!-- Status Messages -->
+    <div id="statusMsg" class="status"></div>
+</div>
+
+<!-- Firebase SDKs (v10 Compatibility) -->
+<script type="module">
+    import { initializeApp, deleteApp, getApp, getApps } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+    import { 
+        getAuth, 
+        signInWithEmailAndPassword, 
+        signInWithPopup, 
+        GoogleAuthProvider 
+    } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
+
+    // Global variables
+    let app, auth;
+
+    // Load configuration on startup
+    window.onload = function() {
+        document.getElementById('apiKey').value = localStorage.getItem('fb_apiKey') || '';
+        document.getElementById('authDomain').value = localStorage.getItem('fb_authDomain') || '';
+        document.getElementById('projectId').value = localStorage.getItem('fb_projectId') || '';
+        
+        // Show warning if opened via file:// protocol
+        if (window.location.protocol === 'file:') {
+            document.getElementById('originWarning').style.display = 'block';
+        }
+
+        // Auto-initialize if config exists
+        if (localStorage.getItem('fb_apiKey')) {
+            initFirebase();
+        }
+    };
+
+    function showStatus(message, type = 'success') {
+        const statusBox = document.getElementById('statusMsg');
+        statusBox.className = `status ${type}`;
+        statusBox.innerText = message;
+        statusBox.style.display = 'block';
+    }
+
+    window.saveConfig = function() {
+        const apiKey = document.getElementById('apiKey').value.trim();
+        const authDomain = document.getElementById('authDomain').value.trim();
+        const projectId = document.getElementById('projectId').value.trim();
+
+        if (!apiKey || !authDomain || !projectId) {
+            showStatus("Please fill in all configuration fields.", "error");
+            return;
+        }
+
+        // Validate that user didn't accidentally paste the private key instead of API Key
+        if (apiKey.includes("PRIVATE KEY") || apiKey.length > 200) {
+            showStatus("You pasted the Private Key instead of the Web API Key. Please paste the Web API Key starting with 'AIzaSy'.", "error");
+            return;
+        }
+
+        localStorage.setItem('fb_apiKey', apiKey);
+        localStorage.setItem('fb_authDomain', authDomain);
+        localStorage.setItem('fb_projectId', projectId);
+
+        initFirebase();
+        showStatus("Configuration updated and Firebase re-initialized successfully!", "success");
+    };
+
+    function initFirebase() {
+        const firebaseConfig = {
+            apiKey: localStorage.getItem('fb_apiKey'),
+            authDomain: localStorage.getItem('fb_authDomain'),
+            projectId: localStorage.getItem('fb_projectId')
+        };
+        
+        try {
+            // Safe teardown of existing app instance to avoid duplicate [DEFAULT] app initialization errors
+            if (getApps().length > 0) {
+                const currentApp = getApp();
+                deleteApp(currentApp);
+            }
+            app = initializeApp(firebaseConfig);
+            auth = getAuth(app);
+        } catch (e) {
+            showStatus("Failed to initialize Firebase: " + e.message, "error");
+        }
+    }
+
+    window.signInWithEmail = async function() {
+        if (!auth) {
+            showStatus("Please save the configuration first.", "error");
+            return;
+        }
+
+        const email = document.getElementById('email').value.trim();
+        const password = document.getElementById('password').value;
+
+        if (!email || !password) {
+            showStatus("Please enter both email and password.", "error");
+            return;
+        }
+
+        showStatus("Signing in...", "success");
+
+        try {
+            const userCredential = await signInWithEmailAndPassword(auth, email, password);
+            const user = userCredential.user;
+            
+            // Get full Firebase ID Token
+            const idToken = await user.getIdToken(true);
+
+            displayToken(idToken, user);
+            showStatus("Sign-in successful!", "success");
+        } catch (error) {
+            showStatus("Sign-in failed: " + error.message, "error");
+        }
+    };
+
+    window.signInWithGoogle = async function() {
+        if (!auth) {
+            showStatus("Please save the configuration first.", "error");
+            return;
+        }
+
+        if (window.location.protocol === 'file:') {
+            showStatus("Google Login does not work with file://. You must serve this file via localhost (see warning banner above).", "error");
+            return;
+        }
+
+        showStatus("Opening Google sign-in popup...", "success");
+
+        try {
+            const provider = new GoogleAuthProvider();
+            const result = await signInWithPopup(auth, provider);
+            const user = result.user;
+
+            // Get full Firebase ID Token
+            const idToken = await user.getIdToken(true);
+
+            displayToken(idToken, user);
+            showStatus("Google sign-in successful!", "success");
+        } catch (error) {
+            showStatus("Google sign-in failed: " + error.message, "error");
+        }
+    };
+
+    function displayToken(idToken, user) {
+        document.getElementById('userEmail').innerText = user.email || 'No email';
+        document.getElementById('userUid').innerText = user.uid;
+        document.getElementById('tokenTextarea').value = idToken;
+        document.getElementById('outputSection').style.display = 'block';
+    }
+
+    window.copyToken = function() {
+        const textarea = document.getElementById('tokenTextarea');
+        textarea.select();
+        document.execCommand('copy');
+        showStatus("Full Token copied to clipboard successfully!", "success");
+    };
+</script>
+
+</body>
+</html>

@@ -1,0 +1,7 @@
+QuoteBookingSchema = 2
+PayBookingSchema = 2
+ReviewVoteSchema = 4
+start-charging = 0
+plugged = 0
+requestStartTransaction = 0
+remoteStart = 0

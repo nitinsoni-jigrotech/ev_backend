@@ -1,0 +1,30 @@
+                                       Table "public.Users"
+      Column      |           Type           | Collation | Nullable |           Default           
+------------------+--------------------------+-----------+----------+-----------------------------
+ id               | character varying(255)   |           | not null | 
+ name             | character varying(255)   |           | not null | 
+ email            | character varying(255)   |           | not null | 
+ mobile           | character varying(255)   |           |          | 
+ password         | character varying(255)   |           |          | 
+ role             | character varying(255)   |           | not null | 
+ avatar           | character varying(255)   |           |          | 
+ status           | character varying(255)   |           |          | 'Active'::character varying
+ walletBalance    | numeric                  |           |          | 0
+ city             | character varying(255)   |           |          | 
+ state            | character varying(255)   |           |          | 
+ businessName     | character varying(255)   |           |          | 
+ vehicles         | integer                  |           |          | 0
+ tenantId         | integer                  |           |          | 1
+ createdAt        | timestamp with time zone |           | not null | 
+ updatedAt        | timestamp with time zone |           | not null | 
+ otp              | character varying(255)   |           |          | 
+ otpExpiresAt     | timestamp with time zone |           |          | 
+ address          | character varying(255)   |           |          | 
+ mpin             | character varying(255)   |           |          | 
+ biometricEnabled | boolean                  |           |          | false
+Indexes:
+    "Users_pkey" PRIMARY KEY, btree (id)
+    "Users_email_key" UNIQUE CONSTRAINT, btree (email)
+Foreign-key constraints:
+    "Users_tenantId_fkey" FOREIGN KEY ("tenantId") REFERENCES "Tenants"(id) ON UPDATE CASCADE ON DELETE SET NULL
+

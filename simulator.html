@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CitrineOS Web Simulator</title>
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; padding: 20px; background-color: #1e1e2e; color: #cdd6f4; }
+        .container { max-width: 900px; margin: auto; background: #313244; padding: 25px; border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.3); }
+        h2 { text-align: center; color: #89b4fa; border-bottom: 2px solid #45475a; padding-bottom: 10px; }
+        .row { margin-bottom: 20px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+        input, select { padding: 10px; border-radius: 6px; border: 1px solid #585b70; background: #181825; color: #cdd6f4; outline: none; }
+        button { padding: 10px 15px; cursor: pointer; background: #89b4fa; color: #11111b; font-weight: bold; border: none; border-radius: 6px; transition: 0.2s; }
+        button:hover { background: #b4befe; }
+        button:disabled { background: #45475a; color: #7f849c; cursor: not-allowed; }
+        .btn-danger { background: #f38ba8; }
+        .btn-danger:hover { background: #eba0ac; }
+        .log-box { width: 100%; height: 400px; overflow-y: scroll; background: #11111b; padding: 15px; font-family: 'Courier New', Courier, monospace; font-size: 14px; border-radius: 8px; border: 1px solid #45475a; }
+        .sent { color: #a6e3a1; margin-bottom: 5px; }
+        .received { color: #89dceb; margin-bottom: 5px; }
+        .error { color: #f38ba8; margin-bottom: 5px; }
+        .status { padding: 8px 12px; border-radius: 6px; font-weight: bold; margin-left: auto; }
+        .connected { background: #a6e3a1; color: #11111b; }
+        .disconnected { background: #f38ba8; color: #11111b; }
+        .section-title { width: 100%; font-size: 1.1em; color: #f9e2af; margin-bottom: 5px; border-bottom: 1px solid #45475a; padding-bottom: 5px;}
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h2>🔋 OCPP 2.0.1 Web Simulator</h2>
+        
+        <div class="row">
+            <label>Server URL:</label>
+            <input type="text" id="serverUrl" value="ws://localhost:8081" style="width: 220px;">
+            <label>Station ID:</label>
+            <input type="text" id="stationId" value="ST-SIM-01" style="width: 120px;">
+            <button id="btnConnect" onclick="connect()">Connect</button>
+            <button id="btnDisconnect" onclick="disconnect()" disabled>Disconnect</button>
+            <span id="statusIndicator" class="status disconnected">Disconnected</span>
+        </div>
+
+        <div class="row">
+            <div class="section-title">Actions</div>
+            <button onclick="sendBootNotification()" id="btnBoot" disabled>BootNotification</button>
+            <button onclick="sendHeartbeat()" id="btnHeartbeat" disabled>Heartbeat</button>
+            <button onclick="sendStatusNotification('Available')" id="btnStatusAvail" disabled>Status (Available)</button>
+            <button onclick="sendStatusNotification('Charging')" id="btnStatusChg" disabled>Status (Charging)</button>
+            <div style="display: flex; gap: 5px; margin-left: 10px; border-left: 1px solid #45475a; padding-left: 10px;">
+                <input type="text" id="idTokenInput" value="DEADBEEF" style="width: 150px;" placeholder="Enter ID Token">
+                <button onclick="sendAuthorize()" id="btnAuthorize" disabled>Authorize (Pay)</button>
+            </div>
+        </div>
+        <div class="row">
+            <div class="section-title">Charging Process</div>
+            <button onclick="sendBooking()" id="btnBooking" disabled>Booking (ReserveNow)</button>
+            <button onclick="startCharging()" id="btnStart" disabled>Start Charging</button>
+            <button onclick="stopCharging()" id="btnStop" disabled>Stop Charging</button>
+        </div>
+
+        <div class="row" style="justify-content: space-between;">
+            <div class="section-title">Live Communication Logs</div>
+            <button onclick="clearLogs()" class="btn-danger">Clear Logs</button>
+        </div>
+        
+        <div id="logs" class="log-box"></div>
+    </div>
+
+    <script>
+        let ws = null;
+        let messageId = 1;
+
+        function log(message, type) {
+            const logs = document.getElementById('logs');
+            const timestamp = new Date().toISOString().split('T')[1].split('Z')[0];
+            logs.innerHTML += `<div class="${type}">[${timestamp}] ${message}</div>`;
+            logs.scrollTop = logs.scrollHeight;
+        }
+
+        function connect() {
+            const url = document.getElementById('serverUrl').value;
+            const stationId = document.getElementById('stationId').value;
+            if(!url || !stationId) {
+                alert("Please enter Server URL and Station ID");
+                return;
+            }
+            
+            const fullUrl = `${url}/${stationId}`;
+            log(`Connecting to ${fullUrl}...`, 'sent');
+            
+            try {
+                ws = new WebSocket(fullUrl, ['ocpp2.0.1']);
+                
+                ws.onopen = () => {
+                    log('✅ Connected successfully!', 'sent');
+                    document.getElementById('statusIndicator').className = 'status connected';
+                    document.getElementById('statusIndicator').innerText = 'Connected';
+                    toggleButtons(true);
+                };
+
+                ws.onmessage = (event) => {
+                    log(`⬇️ Received: ${event.data}`, 'received');
+                    try {
+                        const msg = JSON.parse(event.data);
+                        // Parse CallResult (3)
+                        if(msg[0] === 3) {
+                            // Check if it's an Authorize response
+                            if(msg[2] && msg[2].idTokenInfo && msg[2].idTokenInfo.status) {
+                                const status = msg[2].idTokenInfo.status;
+                                const colorClass = status === 'Accepted' ? 'connected' : 'error';
+                                log(`====================================`, colorClass);
+                                log(`🔐 AUTHORIZATION STATUS: ${status.toUpperCase()} `, colorClass);
+                                log(`====================================`, colorClass);
+                            }
+                        }
+                    } catch(e) {}
+                };
+
+                ws.onclose = () => {
+                    log('❌ Disconnected from server.', 'error');
+                    document.getElementById('statusIndicator').className = 'status disconnected';
+                    document.getElementById('statusIndicator').innerText = 'Disconnected';
+                    toggleButtons(false);
+                };
+
+                ws.onerror = (error) => {
+                    log(`⚠️ WebSocket Error! Is the server running on ${url}?`, 'error');
+                };
+            } catch (e) {
+                log(`Error: ${e.message}`, 'error');
+            }
+        }
+
+        function disconnect() {
+            if (ws) {
+                ws.close();
+            }
+        }
+
+        function sendMessage(action, payload) {
+            if (!ws || ws.readyState !== WebSocket.OPEN) {
+                log('Cannot send message, not connected.', 'error');
+                return;
+            }
+            // OCPP 2.0.1 JSON array format: [MessageTypeId, MessageId, Action, Payload]
+            const msg = [
+                2, 
+                (messageId++).toString(),
+                action,
+                payload
+            ];
+            const msgStr = JSON.stringify(msg);
+            log(`⬆️ Sending ${action}: ${msgStr}`, 'sent');
+            ws.send(msgStr);
+        }
+
+        function sendBootNotification() {
+            sendMessage("BootNotification", {
+                reason: "PowerUp",
+                chargingStation: {
+                    model: "Simulator",
+                    vendorName: "OcppWeb",
+                    firmwareVersion: "1.0.0"
+                }
+            });
+        }
+
+        function sendStatusNotification(status) {
+            sendMessage("StatusNotification", {
+                timestamp: new Date().toISOString(),
+                connectorStatus: status,
+                evseId: 1,
+                connectorId: 1
+            });
+        }
+
+        function sendHeartbeat() {
+            sendMessage("Heartbeat", {});
+        }
+
+        function sendAuthorize() {
+            const tokenValue = document.getElementById('idTokenInput').value || "DEADBEEF";
+            sendMessage("Authorize", {
+                idToken: {
+                    idToken: tokenValue,
+                    type: "Central"
+                }
+            });
+        }
+
+        function sendBooking() {
+            // Simulated Booking - Note: Usually ReserveNow is initiated by the server
+            // Here we just simulate an incoming Booking confirmation or a custom message
+            log('🔋 Booking Initiated...', 'sent');
+            sendMessage("StatusNotification", {
+                timestamp: new Date().toISOString(),
+                connectorStatus: "Reserved",
+                evseId: 1,
+                connectorId: 1
+            });
+        }
+
+        function startCharging() {
+            const tokenValue = document.getElementById('idTokenInput').value || "DEADBEEF";
+            const transactionId = "TXN-" + Math.floor(Math.random() * 100000);
+            window.currentTransactionId = transactionId; // Save it to end later
+            
+            sendMessage("TransactionEvent", {
+                eventType: "Started",
+                timestamp: new Date().toISOString(),
+                triggerReason: "Authorized",
+                seqNo: 0,
+                transactionInfo: {
+                    transactionId: transactionId
+                },
+                idToken: {
+                    idToken: tokenValue,
+                    type: "Central"
+                },
+                evse: {
+                    id: 1,
+                    connectorId: 1
+                }
+            });
+            sendStatusNotification('Charging');
+        }
+
+        function stopCharging() {
+            const transactionId = window.currentTransactionId || "TXN-DEFAULT";
+            sendMessage("TransactionEvent", {
+                eventType: "Ended",
+                timestamp: new Date().toISOString(),
+                triggerReason: "StopAuthorized",
+                seqNo: 1,
+                transactionInfo: {
+                    transactionId: transactionId,
+                    stoppedReason: "Local"
+                },
+                evse: {
+                    id: 1,
+                    connectorId: 1
+                }
+            });
+            sendStatusNotification('Available');
+        }
+
+        function clearLogs() {
+            document.getElementById('logs').innerHTML = '';
+        }
+
+        function toggleButtons(connected) {
+            document.getElementById('btnConnect').disabled = connected;
+            document.getElementById('btnDisconnect').disabled = !connected;
+            document.getElementById('btnBoot').disabled = !connected;
+            document.getElementById('btnHeartbeat').disabled = !connected;
+            document.getElementById('btnStatusAvail').disabled = !connected;
+            document.getElementById('btnStatusChg').disabled = !connected;
+            document.getElementById('btnAuthorize').disabled = !connected;
+            document.getElementById('btnBooking').disabled = !connected;
+            document.getElementById('btnStart').disabled = !connected;
+            document.getElementById('btnStop').disabled = !connected;
+            document.getElementById('idTokenInput').disabled = !connected;
+            document.getElementById('serverUrl').disabled = connected;
+            document.getElementById('stationId').disabled = connected;
+        }
+    </script>
+</body>
+</html>

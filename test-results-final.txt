@@ -1,0 +1,102 @@
+CitrineOS API Test - 20/6/2026, 3:12:18 pm - Server: http://localhost:8080
+NOTE: Read-only tests only. No database modifications.
+
+=== [1] HEALTH ===
+PASS [200] Health | GET /health
+PASS [200] Liveness | GET /health/live
+PASS [200] Readiness | GET /health/ready
+
+=== [2] AUTH ===
+PASS [200] Default Admin | POST /data/auth/login
+PASS [200] Super Admin | POST /data/auth/login
+PASS [200] Admin Jakhar | POST /data/auth/login
+PASS [200] Station Owner (DB) | POST /data/auth/login
+PASS [200] Technician (DB) | POST /data/auth/login
+PASS [200] EV User (DB) | POST /data/auth/login
+
+=== [3] ADMIN PANEL (/data/admin/) ===
+PASS [200] Dashboard Stats | GET /data/admin/dashboard/stats
+PASS [200] Dashboard Charts | GET /data/admin/dashboard/charts
+PASS [200] Users List | GET /data/admin/users
+PASS [200] Stations List | GET /data/admin/stations
+PASS [200] Chargers List | GET /data/admin/chargers
+PASS [200] Live Sessions | GET /data/admin/sessions/live
+PASS [200] Bookings | GET /data/admin/bookings
+PASS [200] Refunds | GET /data/admin/refunds
+PASS [200] Settlements | GET /data/admin/settlements
+PASS [200] Wallet Transactions | GET /data/admin/wallet/transactions
+PASS [200] Revenue | GET /data/admin/revenue
+PASS [200] Offers | GET /data/admin/offers
+PASS [200] Support Tickets | GET /data/admin/tickets
+PASS [200] Notifications | GET /data/admin/notifications
+PASS [200] Approvals | GET /data/admin/approvals
+PASS [200] Report Revenue | GET /data/admin/reports/revenue
+PASS [200] Report Charging | GET /data/admin/reports/charging
+PASS [200] Report Users | GET /data/admin/reports/users
+PASS [200] Report Cities | GET /data/admin/reports/cities
+
+=== [4] SUPER ADMIN (/data/superadmin/) ===
+PASS [200] Dashboard Stats | GET /data/superadmin/dashboard/stats
+PASS [200] Dashboard Charts | GET /data/superadmin/dashboard/charts
+PASS [200] Approvals | GET /data/superadmin/approvals
+PASS [200] EV Users | GET /data/superadmin/users/ev
+PASS [200] Station Owners | GET /data/superadmin/users/owners
+PASS [200] Admins | GET /data/superadmin/users/admins
+PASS [200] Technicians | GET /data/superadmin/users/technicians
+PASS [200] Stations | GET /data/superadmin/stations
+PASS [200] System Config | GET /data/superadmin/systemConfig
+PASS [200] Chargers | GET /data/superadmin/chargers
+PASS [200] Live Sessions | GET /data/superadmin/sessions/live
+PASS [200] Faulted Stations | GET /data/superadmin/stations/faulted
+PASS [200] Inactive Stations | GET /data/superadmin/stations/inactive
+PASS [200] Bookings | GET /data/superadmin/bookings
+PASS [200] Wallet Ledger | GET /data/superadmin/finance/wallet
+PASS [200] Revenue | GET /data/superadmin/finance/revenue
+PASS [200] Settlements | GET /data/superadmin/settlements
+PASS [200] Refunds | GET /data/superadmin/refunds
+PASS [200] Offers | GET /data/superadmin/offers
+PASS [200] Support Tickets | GET /data/superadmin/support-tickets
+PASS [200] Notifications | GET /data/superadmin/notifications
+PASS [200] Roles | GET /data/superadmin/roles
+PASS [200] Audit Logs | GET /data/superadmin/audit-logs
+
+=== [5] EV APP (/data/ev/) ===
+PASS [200] Stations List | GET /data/ev/stations
+PASS [200] Search Stations | GET /data/ev/search?q=sector
+PASS [200] Active Offers | GET /data/ev/offers
+
+=== [6] STATION OWNER (/api/station-owner/) ===
+PASS [200] Profile | GET /api/station-owner/auth/profile?email=stationowner@jakhar.com
+PASS [200] Dashboard Stats | GET /api/station-owner/dashboard/stats
+PASS [200] Live Sessions | GET /api/station-owner/dashboard/live-sessions
+PASS [200] Chargers | GET /api/station-owner/chargers
+PASS [200] Station Requests | GET /api/station-owner/stations/requests
+PASS [200] Bookings | GET /api/station-owner/bookings
+PASS [200] Bookings Filtered | GET /api/station-owner/bookings?status=Confirmed
+PASS [200] Settlements | GET /api/station-owner/settlements
+PASS [200] Reports | GET /api/station-owner/reports/generate?type=Revenue
+PASS [200] Support Tickets | GET /api/station-owner/support/tickets
+PASS [200] Notifications | GET /api/station-owner/notifications?ownerId=OWN_001
+PASS [200] Charger Details | GET /api/station-owner/chargers/CHG-001/details
+
+=== [7] TECHNICIAN (/api/technician/) ===
+PASS [200] Stations | GET /api/technician/stations
+PASS [200] Faults | GET /api/technician/faults
+PASS [200] Inventory | GET /api/technician/inventory
+PASS [200] History | GET /api/technician/history
+PASS [200] Notifications | GET /api/technician/notifications
+
+=== [8] OCPP CORE MODULES ===
+PASS [200] Configuration | GET /data/configuration/bootNotification
+PASS [200] EVDriver | GET /data/evdriver/authorize
+PASS [200] Monitoring | GET /data/monitoring/notifyEvent
+PASS [200] Transactions | GET /data/transactions/transactionEvent
+PASS [200] Tenant | GET /data/tenant/systemConfig
+
+=== [9] DOCUMENTATION ===
+PASS [200] Swagger UI | GET /docs
+PASS [200] Swagger JSON | GET /docs/json
+
+============================================================
+TOTAL: 78 | PASS: 78 | FAIL: 0
+============================================================

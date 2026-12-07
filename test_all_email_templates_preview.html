@@ -1,0 +1,1183 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="color-scheme" content="light">
+  <meta name="supported-color-schemes" content="light">
+  <title>All 10 Email & Invoice Templates Preview - Jakhar's Power Point</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+    :root { color-scheme: light !important; }
+    body { margin: 0; padding: 0; font-family: 'Inter', Arial, sans-serif; background-color: #0f172a; color: #f8fafc; }
+    
+    .nav-bar { background-color: #1e293b; border-bottom: 1px solid #334155; padding: 15px 25px; display: flex; align-items: center; justify-content: space-between; position: sticky; top: 0; z-index: 100; box-shadow: 0 4px 12px rgba(0,0,0,0.3); }
+    .brand { font-size: 16px; font-weight: 800; color: #659C25; display: flex; align-items: center; gap: 8px; white-space: nowrap; margin-right: 15px; }
+    .tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+    .tab-btn { background-color: #334155; color: #cbd5e1; border: 1px solid #475569; padding: 8px 12px; border-radius: 6px; font-weight: 700; font-size: 11.5px; cursor: pointer; transition: all 0.2s ease; }
+    .tab-btn:hover { background-color: #475569; color: #ffffff; }
+    .tab-btn.active { background-color: #659C25; color: #ffffff; border-color: #659C25; box-shadow: 0 2px 8px rgba(101,156,37,0.4); }
+
+    .preview-container { padding: 30px 20px; max-width: 1100px; margin: 0 auto; display: none; }
+    .preview-container.active { display: block; }
+
+    /* Base Email Layout */
+    .mail-wrapper { max-width: 600px; margin: 0 auto; background-color: #ffffff !important; border-radius: 6px; border: 1px solid #eaeaea !important; overflow: hidden; color: #1a1a1a !important; box-shadow: 0 10px 30px rgba(0,0,0,0.3); }
+    .top-bar { background-color: #559f1d !important; height: 12px; width: 100%; }
+    
+    .content { padding: 35px 50px 0 50px; color: #1a1a1a !important; }
+    .title-area { text-align: center; margin-bottom: 25px; }
+    .main-icon-container { display: block; width: 100%; text-align: center; margin: 10px 0 15px 0; }
+    .title { font-size: 26px; font-weight: 800; margin: 0; color: #111111 !important; line-height: 1.3; }
+    .title .green { color: #559f1d !important; }
+    .divider { text-align: center; margin: 18px 0 28px 0; }
+    .divider span.line { display: inline-block; width: 40px; height: 1.5px; background-color: #b5d596; vertical-align: middle; }
+    .divider span.icon { display: inline-block; margin: 0 12px; color: #559f1d !important; font-size: 20px; vertical-align: middle; font-weight: 800; }
+    .body-text { font-size: 15px; line-height: 1.7; color: #1a1a1a !important; margin-bottom: 20px; text-align: left; }
+    .greeting { font-weight: normal; margin-bottom: 20px; font-size: 15px; color: #111111 !important; }
+    .greeting strong { color: #559f1d !important; font-weight: 700; }
+    
+    .otp-box { border: 1px dashed #b5d596; border-radius: 8px; padding: 15px; text-align: center; margin: 25px 0 15px 0; background-color: #ffffff !important; cursor: pointer; transition: all 0.2s ease; }
+    .otp-box:hover { border-color: #559f1d; background-color: #f6faee !important; }
+    .otp-code { font-size: 34px; font-weight: 800; color: #559f1d !important; letter-spacing: 14px; margin: 0; padding-left: 14px; }
+
+    .validity { text-align: center; font-size: 13px; color: #555555 !important; margin-bottom: 30px; }
+    .validity strong { color: #559f1d !important; font-weight: 700; }
+    .btn-container { text-align: center; margin: 35px 0; }
+    .btn { display: inline-block; background-color: #4A9C0A !important; color: #ffffff !important; text-decoration: none; padding: 14px 35px; border-radius: 6px; font-size: 15px; font-weight: 600; }
+    .security-notice { width: 100%; margin: 35px auto 20px auto; border-collapse: collapse; }
+    .security-icon { width: 30px; vertical-align: top; padding-top: 2px; }
+    .security-text { font-size: 13px; color: #555555 !important; line-height: 1.6; text-align: left; vertical-align: top; }
+    
+    .footer { margin-top: 30px; padding: 0 0 25px 0; text-align: center; background-color: #fdfdfd !important; }
+    .footer-contacts-wrapper { border-top: 1px solid #eaeaea; border-bottom: 1px solid #eaeaea; padding: 22px 0; margin-bottom: 25px; width: 100%; }
+    .footer-contacts { width: 100%; border-collapse: collapse; table-layout: fixed; }
+    .contact-item { text-align: left; vertical-align: middle; padding: 0 6px; border-right: 1px solid #eaeaea; }
+    .contact-item:first-child { padding-left: 18px; }
+    .contact-item:last-child { border-right: none; padding-right: 18px; }
+    
+    .contact-table { border-collapse: collapse; width: 100%; margin: 0; }
+    .contact-icon-td { width: 40px; vertical-align: middle; }
+    .contact-details { vertical-align: middle; padding-left: 6px; }
+    .contact-title { font-size: 12px; font-weight: 800; color: #111111 !important; margin: 0 0 2px 0; white-space: nowrap; }
+    .contact-val { font-size: 9.5px; color: #666666 !important; margin: 0; white-space: nowrap; }
+    .copyright { font-size: 12px; color: #333333 !important; margin-bottom: 5px; padding: 0 20px; }
+    .copyright strong { color: #559f1d !important; font-weight: 700; }
+    .disclaimer { font-size: 11px; color: #777777 !important; margin: 0; padding: 0 20px; }
+
+    /* Invoice Styles */
+    .invoice-container { max-width: 950px; margin: 0 auto; background-color: #ffffff !important; box-shadow: 0 10px 30px rgba(0,0,0,0.3); border-radius: 6px; overflow: hidden; position: relative; color: #000000 !important; }
+    .inv-top-bar { background-color: #659C25; height: 24px; width: 100%; }
+    .inv-header { padding: 30px 40px 15px 40px; display: table; width: 100%; box-sizing: border-box; }
+    .inv-logo-cell { display: table-cell; vertical-align: middle; width: 50%; }
+    .inv-logo-cell img { max-height: 75px; }
+    .inv-title-cell { display: table-cell; vertical-align: middle; text-align: right; width: 50%; }
+    .inv-title-cell h1 { margin: 0; color: #659C25; font-size: 44px; font-weight: 800; letter-spacing: 1px; line-height: 1; }
+    .inv-title-cell p { margin: 8px 0 0 0; font-size: 14px; color: #000000; font-weight: 700; }
+    .header-divider { border-bottom: 2px solid #659C25; margin: 0 40px 25px 40px; }
+    .card-grid { display: table; width: 100%; box-sizing: border-box; padding: 0 40px; margin-bottom: 20px; }
+    .card-col { display: table-cell; width: 50%; vertical-align: top; }
+    .card-col:first-child { padding-right: 12px; }
+    .card-col:last-child { padding-left: 12px; }
+    .inv-card { border: 1px solid #999999; border-radius: 8px; padding: 18px 20px; box-sizing: border-box; min-height: 250px; }
+    .card-head { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+    .icon-badge { border: 1.5px solid #659C25; border-radius: 50%; width: 36px; height: 36px; display: inline-flex; justify-content: center; align-items: center; flex-shrink: 0; }
+    .icon-badge img { width: 20px; height: 20px; }
+    .card-title { font-size: 16px; font-weight: 700; color: #000000; letter-spacing: 0.5px; margin: 0; }
+    .card-divider { border-bottom: 0.5px solid rgba(0, 0, 0, 0.2); margin-bottom: 14px; }
+    .info-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    .info-table td { padding: 5px 0; vertical-align: middle; }
+    .info-table td.lbl { font-weight: 600; color: #000000; width: 135px; }
+    .info-table td.sep { width: 15px; text-align: center; font-weight: 600; color: #000000; }
+    .info-table td.val { color: #000000; font-weight: 400; text-align: left; }
+    .items-wrapper { padding: 0 40px; margin-top: 25px; margin-bottom: 25px; }
+    .items-table { width: 100%; border-collapse: collapse; font-size: 12px; border: 1px solid #999999; }
+    .items-table th { background-color: #659C25; color: #ffffff; font-weight: 700; padding: 14px 8px; text-align: center; border-right: 1px solid #ffffff; font-size: 12px; }
+    .items-table th:last-child { border-right: none; }
+    .items-table td { padding: 14px 8px; text-align: center; border-right: 1px solid #999999; border-bottom: 1px solid #999999; color: #000000; font-weight: 500; font-size: 12px; }
+    .items-table td:last-child { border-right: none; }
+    .bottom-grid { display: table; width: 100%; padding: 0 40px 25px 40px; box-sizing: border-box; }
+    .bottom-col { display: table-cell; width: 50%; vertical-align: top; }
+    .bottom-col:first-child { padding-right: 20px; }
+    .bottom-col:last-child { padding-left: 20px; }
+    .sec-h3 { font-size: 16px; font-weight: 700; color: #000000; margin: 0 0 16px 0; letter-spacing: 0.5px; }
+    .contact-item-inv { margin-bottom: 16px; font-size: 13px; color: #000000; display: flex; align-items: center; }
+    .contact-item-inv .icon-badge { margin-right: 14px; width: 34px; height: 34px; }
+    .contact-item-inv strong { font-weight: 700; font-size: 13px; color: #000000; }
+    .contact-item-inv span { font-weight: 400; color: #000000; font-size: 13px; }
+    .totals-table { width: 100%; border-collapse: collapse; font-size: 13px; font-weight: 600; }
+    .totals-table td { padding: 6px 0; text-align: right; }
+    .totals-table td:first-child { text-align: left; color: #000000; }
+    .totals-table .grand-row td { color: #659C25; font-size: 16px; font-weight: 800; padding-top: 12px; border-top: 1px dashed #999999; }
+    .footer-bar { background-color: #659C25; color: #ffffff; text-align: center; padding: 14px 20px; font-size: 13px; font-weight: 600; }
+  </style>
+</head>
+<body>
+
+  <!-- Navigation Bar -->
+  <div class="nav-bar">
+    <div class="brand">⚡ Jakhar's Power Point — All 10 Templates</div>
+    <div class="tabs">
+      <button class="tab-btn active" onclick="showTab('welcome-main')">1. Welcome Mail</button>
+      <button class="tab-btn" onclick="showTab('welcome-sales')">2. Sales Welcome</button>
+      <button class="tab-btn" onclick="showTab('otp-verif')">3. OTP Verification</button>
+      <button class="tab-btn" onclick="showTab('mpin-verif')">4. MPIN Reset Verif</button>
+      <button class="tab-btn" onclick="showTab('mpin-success')">5. MPIN Reset Success</button>
+      <button class="tab-btn" onclick="showTab('mpin-updated')">6. MPIN Updated</button>
+      <button class="tab-btn" onclick="showTab('pass-success')">7. Password Reset Success</button>
+      <button class="tab-btn" onclick="showTab('followup')">8. Follow Up Update</button>
+      <button class="tab-btn" onclick="showTab('evcrm-reset')">9. EV CRM Password Reset</button>
+      <button class="tab-btn" onclick="showTab('invoice')">10. Tax Invoice</button>
+    </div>
+  </div>
+
+  <!-- TAB 1: ORIGINAL WELCOME MAIL (Get Started) -->
+  <div id="welcome-main" class="preview-container active">
+    <div class="mail-wrapper">
+      <div class="top-bar"></div>
+      <div class="content">
+        <div class="title-area">
+          <div class="main-icon-container">
+            <svg width="180" height="180" viewBox="0 0 180 180" fill="none" xmlns="http://www.w3.org/2000/svg" style="display: block; margin: 0 auto;">
+              <path d="M140 32C140 37 144 41 149 41C144 41 140 45 140 50C140 45 136 41 131 41C136 41 140 37 140 32Z" fill="#559F1D"/>
+              <path d="M40 34C40 38 43 41 47 41C43 41 40 44 40 48C40 44 37 41 33 41C37 41 40 38 40 34Z" fill="#559F1D"/>
+              <path d="M24 82C24 87 27 90 32 90C27 90 24 93 24 98C24 93 21 90 16 90C21 90 24 87 24 82Z" fill="#559F1D"/>
+              <path d="M156 82C156 86 159 89 163 89C159 89 156 92 156 96C156 92 153 89 149 89C153 89 156 86 156 82Z" fill="#559F1D"/>
+              <path d="M142 128C142 133 145 136 150 136C145 136 142 139 142 144C142 139 139 136 134 136C139 136 142 133 142 128Z" fill="#559F1D"/>
+              <path d="M38 128C38 132 41 135 45 135C41 135 38 138 38 142C38 138 35 135 31 135C35 135 38 132 38 128Z" fill="#559F1D"/>
+              <circle cx="90" cy="90" r="56" fill="#F4FBEB"/>
+              <g stroke="#559F1D" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round" fill="none">
+                <rect x="60" y="69" width="60" height="42" rx="6" fill="#FFFFFF"/>
+                <path d="M60 71L90 91L120 71"/>
+                <circle cx="90" cy="98" r="7.5" fill="#559F1D" stroke="none"/>
+                <path d="M86.5 98L89 100.5L93.5 95.5" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+              </g>
+            </svg>
+          </div>
+          <h1 class="title">Welcome to<br/><span class="green">Jakhar's Power Point!</span></h1>
+          <div class="divider">
+            <span class="line"></span><span class="icon">&#9889;</span><span class="line"></span>
+          </div>
+        </div>
+        <div class="body-text">
+          <p class="greeting">Hi <strong>Anvesha</strong>,</p>
+          <p>Welcome to Jakhar's Power Point. Your account has been successfully created.</p>
+          <p>We're excited to have you with us on our journey towards a smarter and sustainable future.</p>
+        </div>
+        <div class="btn-container" style="margin-bottom: 20px;">
+          <a href="#" class="btn">Get Started &rarr;</a>
+        </div>
+      </div>
+      <div class="footer">
+        <div class="footer-contacts-wrapper">
+          <table class="footer-contacts" width="100%" cellpadding="0" cellspacing="0">
+            <tr>
+              <td class="contact-item" width="42%">
+                <table class="contact-table"><tr>
+                  <td class="contact-icon-td">
+                    <table cellpadding="0" cellspacing="0" border="0" style="background-color: #f6faee; border-radius: 50%; width: 36px; height: 36px; border: 1px solid #e1f2d5;">
+                      <tr><td align="center" valign="middle" style="width: 36px; height: 36px; text-align: center;"><img src="https://img.icons8.com/ios/24/559f1d/new-post.png" width="18" height="18" style="display: block; margin: 0 auto;" /></td></tr>
+                    </table>
+                  </td>
+                  <td class="contact-details">
+                    <p class="contact-title">Email Us</p>
+                    <p class="contact-val">customercare@jakharspowerpoint.com</p>
+                  </td>
+                </tr></table>
+              </td>
+              <td class="contact-item" width="24%">
+                <table class="contact-table"><tr>
+                  <td class="contact-icon-td">
+                    <table cellpadding="0" cellspacing="0" border="0" style="background-color: #f6faee; border-radius: 50%; width: 36px; height: 36px; border: 1px solid #e1f2d5;">
+                      <tr><td align="center" valign="middle" style="width: 36px; height: 36px; text-align: center;"><img src="https://img.icons8.com/ios/24/559f1d/phone.png" width="18" height="18" style="display: block; margin: 0 auto;" /></td></tr>
+                    </table>
+                  </td>
+                  <td class="contact-details">
+                    <p class="contact-title">Call Us</p>
+                    <p class="contact-val">+91 9216075705</p>
+                  </td>
+                </tr></table>
+              </td>
+              <td class="contact-item" width="34%">
+                <table class="contact-table"><tr>
+                  <td class="contact-icon-td">
+                    <table cellpadding="0" cellspacing="0" border="0" style="background-color: #f6faee; border-radius: 50%; width: 36px; height: 36px; border: 1px solid #e1f2d5;">
+                      <tr><td align="center" valign="middle" style="width: 36px; height: 36px; text-align: center;"><img src="https://img.icons8.com/ios/24/559f1d/domain.png" width="18" height="18" style="display: block; margin: 0 auto;" /></td></tr>
+                    </table>
+                  </td>
+                  <td class="contact-details">
+                    <p class="contact-title">Visit Us</p>
+                    <p class="contact-val">www.jakharspowerpoint.com</p>
+                  </td>
+                </tr></table>
+              </td>
+            </tr>
+          </table>
+        </div>
+        <p class="copyright">&copy; <strong>Jakhar's Power Point.</strong> All rights reserved.</p>
+        <p class="disclaimer">This is an automated email. Please do not reply to this email.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- TAB 2: SALES INTEREST WELCOME (We'll Connect Soon) -->
+  <div id="welcome-sales" class="preview-container">
+    <div class="mail-wrapper">
+      <div class="top-bar"></div>
+      <div class="content">
+        <div class="title-area">
+          <div class="main-icon-container">
+            <svg width="180" height="180" viewBox="0 0 180 180" fill="none" xmlns="http://www.w3.org/2000/svg" style="display: block; margin: 0 auto;">
+              <path d="M140 32C140 37 144 41 149 41C144 41 140 45 140 50C140 45 136 41 131 41C136 41 140 37 140 32Z" fill="#559F1D"/>
+              <path d="M40 34C40 38 43 41 47 41C43 41 40 44 40 48C40 44 37 41 33 41C37 41 40 38 40 34Z" fill="#559F1D"/>
+              <path d="M24 82C24 87 27 90 32 90C27 90 24 93 24 98C24 93 21 90 16 90C21 90 24 87 24 82Z" fill="#559F1D"/>
+              <path d="M156 82C156 86 159 89 163 89C159 89 156 92 156 96C156 92 153 89 149 89C153 89 156 86 156 82Z" fill="#559F1D"/>
+              <path d="M142 128C142 133 145 136 150 136C145 136 142 139 142 144C142 139 139 136 134 136C139 136 142 133 142 128Z" fill="#559F1D"/>
+              <path d="M38 128C38 132 41 135 45 135C41 135 38 138 38 142C38 138 35 135 31 135C35 135 38 132 38 128Z" fill="#559F1D"/>
+              <circle cx="90" cy="90" r="56" fill="#F4FBEB"/>
+              <g stroke="#559F1D" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round" fill="none">
+                <rect x="60" y="69" width="60" height="42" rx="6" fill="#FFFFFF"/>
+                <path d="M60 71L90 91L120 71"/>
+                <circle cx="90" cy="98" r="7.5" fill="#559F1D" stroke="none"/>
+                <path d="M86.5 98L89 100.5L93.5 95.5" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+              </g>
+            </svg>
+          </div>
+          <h1 class="title" style="font-size: 36px; color: #559f1d !important;">Welcome!</h1>
+          <div class="divider">
+            <span class="line"></span><span class="icon">&#9889;</span><span class="line"></span>
+          </div>
+        </div>
+        <div class="body-text">
+          <p class="greeting">Hello <strong>FTest</strong>,</p>
+          <p>Thank you for expressing interest in our products.<br/>We have received your details and one of our sales representatives will contact you shortly to assist you further.</p>
+          <p>If you have any immediate questions, feel free to reach out to our support team.</p>
+        </div>
+        <div class="btn-container" style="margin-bottom: 25px;">
+          <a href="#" class="btn">We'll Connect Soon &rarr;</a>
+        </div>
+        <div style="background-color: #f4fbeb; border-radius: 12px; padding: 18px 24px; margin: 25px 0; text-align: left; display: flex; align-items: center; gap: 15px;">
+          <div style="flex-shrink: 0;"><img src="https://img.icons8.com/ios/40/559f1d/headset.png" width="34" height="34" /></div>
+          <div>
+            <p style="margin: 0 0 4px 0; font-weight: 800; font-size: 14px; color: #559f1d;">We're Here to Help!</p>
+            <p style="margin: 0; font-size: 13px; color: #444;">Our team is committed to providing you with the best support.</p>
+          </div>
+        </div>
+      </div>
+      <div class="footer">
+        <div class="footer-contacts-wrapper">
+          <table class="footer-contacts" width="100%" cellpadding="0" cellspacing="0">
+            <tr>
+              <td class="contact-item" width="42%">
+                <table class="contact-table"><tr>
+                  <td class="contact-icon-td">
+                    <table cellpadding="0" cellspacing="0" border="0" style="background-color: #f6faee; border-radius: 50%; width: 36px; height: 36px; border: 1px solid #e1f2d5;">
+                      <tr><td align="center" valign="middle" style="width: 36px; height: 36px; text-align: center;"><img src="https://img.icons8.com/ios/24/559f1d/new-post.png" width="18" height="18" style="display: block; margin: 0 auto;" /></td></tr>
+                    </table>
+                  </td>
+                  <td class="contact-details">
+                    <p class="contact-title">Email Us</p>
+                    <p class="contact-val">customercare@jakharspowerpoint.com</p>
+                  </td>
+                </tr></table>
+              </td>
+              <td class="contact-item" width="24%">
+                <table class="contact-table"><tr>
+                  <td class="contact-icon-td">
+                    <table cellpadding="0" cellspacing="0" border="0" style="background-color: #f6faee; border-radius: 50%; width: 36px; height: 36px; border: 1px solid #e1f2d5;">
+                      <tr><td align="center" valign="middle" style="width: 36px; height: 36px; text-align: center;"><img src="https://img.icons8.com/ios/24/559f1d/phone.png" width="18" height="18" style="display: block; margin: 0 auto;" /></td></tr>
+                    </table>
+                  </td>
+                  <td class="contact-details">
+                    <p class="contact-title">Call Us</p>
+                    <p class="contact-val">+91 9216075705</p>
+                  </td>
+                </tr></table>
+              </td>
+              <td class="contact-item" width="34%">
+                <table class="contact-table"><tr>
+                  <td class="contact-icon-td">
+                    <table cellpadding="0" cellspacing="0" border="0" style="background-color: #f6faee; border-radius: 50%; width: 36px; height: 36px; border: 1px solid #e1f2d5;">
+                      <tr><td align="center" valign="middle" style="width: 36px; height: 36px; text-align: center;"><img src="https://img.icons8.com/ios/24/559f1d/domain.png" width="18" height="18" style="display: block; margin: 0 auto;" /></td></tr>
+                    </table>
+                  </td>
+                  <td class="contact-details">
+                    <p class="contact-title">Visit Us</p>
+                    <p class="contact-val">www.jakharspowerpoint.com</p>
+                  </td>
+                </tr></table>
+              </td>
+            </tr>
+          </table>
+        </div>
+        <p class="copyright">&copy; <strong>Jakhar's Power Point.</strong> All rights reserved.</p>
+        <p class="disclaimer">This is an automated email. Please do not reply to this email.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- TAB 3: OTP VERIFICATION -->
+  <div id="otp-verif" class="preview-container">
+    <div class="mail-wrapper">
+      <div class="top-bar"></div>
+      <div class="content">
+        <div class="title-area">
+          <div class="main-icon-container">
+            <svg width="180" height="180" viewBox="0 0 180 180" fill="none" xmlns="http://www.w3.org/2000/svg" style="display: block; margin: 0 auto;">
+              <path d="M140 32C140 37 144 41 149 41C144 41 140 45 140 50C140 45 136 41 131 41C136 41 140 37 140 32Z" fill="#559F1D"/>
+              <path d="M40 34C40 38 43 41 47 41C43 41 40 44 40 48C40 44 37 41 33 41C37 41 40 38 40 34Z" fill="#559F1D"/>
+              <path d="M24 82C24 87 27 90 32 90C27 90 24 93 24 98C24 93 21 90 16 90C21 90 24 87 24 82Z" fill="#559F1D"/>
+              <path d="M156 82C156 86 159 89 163 89C159 89 156 92 156 96C156 92 153 89 149 89C153 89 156 86 156 82Z" fill="#559F1D"/>
+              <path d="M142 128C142 133 145 136 150 136C145 136 142 139 142 144C142 139 139 136 134 136C139 136 142 133 142 128Z" fill="#559F1D"/>
+              <path d="M38 128C38 132 41 135 45 135C41 135 38 138 38 142C38 138 35 135 31 135C35 135 38 132 38 128Z" fill="#559F1D"/>
+              <circle cx="90" cy="90" r="56" fill="#F4FBEB"/>
+              <g stroke="#559F1D" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round" fill="none">
+                <rect x="60" y="75" width="60" height="40" rx="6" fill="#FFFFFF"/>
+                <path d="M60 77L90 97L120 77"/>
+              </g>
+              <g transform="translate(0, 0)">
+                <rect x="83" y="67" width="14" height="12" rx="2.5" fill="#559F1D"/>
+                <path d="M86 67V64C86 61.8 87.8 60 90 60C92.2 60 94 61.8 94 64V67" stroke="#559F1D" stroke-width="2.5" fill="none"/>
+                <circle cx="90" cy="73" r="1.5" fill="#FFFFFF"/>
+              </g>
+            </svg>
+          </div>
+          <h1 class="title"><span class="green">OTP</span> Verification</h1>
+          <div class="divider">
+            <span class="line"></span><span class="icon">&#9889;</span><span class="line"></span>
+          </div>
+        </div>
+        <div class="body-text">
+          <p class="greeting">Hi <strong>Anvesha</strong>,</p>
+          <p>Use the OTP below to verify your email address.</p>
+        </div>
+        <div class="otp-box" onclick="if(navigator.clipboard){navigator.clipboard.writeText('738216')}">
+          <p class="otp-code">7 3 8 2 1 6</p>
+        </div>
+        <p class="validity">This OTP is valid for <strong>10 minutes</strong>.</p>
+        <div class="btn-container">
+          <a href="#" class="btn">Verify Now &rarr;</a>
+        </div>
+        <table class="security-notice" width="100%" cellpadding="0" cellspacing="0" border="0">
+          <tr>
+            <td class="security-icon" width="24" valign="top"><img src="https://img.icons8.com/ios/24/559f1d/security-checked.png" style="vertical-align: middle; width:22px; height:22px;" /></td>
+            <td class="security-text" valign="top">For your security, do not share this OTP with anyone.<br/>If you didn't request this, please ignore this email.</td>
+          </tr>
+        </table>
+      </div>
+      <div class="footer">
+        <div class="footer-contacts-wrapper">
+          <table class="footer-contacts" width="100%" cellpadding="0" cellspacing="0">
+            <tr>
+              <td class="contact-item" width="42%">
+                <table class="contact-table"><tr>
+                  <td class="contact-icon-td">
+                    <table cellpadding="0" cellspacing="0" border="0" style="background-color: #f6faee; border-radius: 50%; width: 36px; height: 36px; border: 1px solid #e1f2d5;">
+                      <tr><td align="center" valign="middle" style="width: 36px; height: 36px; text-align: center;"><img src="https://img.icons8.com/ios/24/559f1d/new-post.png" width="18" height="18" style="display: block; margin: 0 auto;" /></td></tr>
+                    </table>
+                  </td>
+                  <td class="contact-details">
+                    <p class="contact-title">Email Us</p>
+                    <p class="contact-val">customercare@jakharspowerpoint.com</p>
+                  </td>
+                </tr></table>
+              </td>
+              <td class="contact-item" width="24%">
+                <table class="contact-table"><tr>
+                  <td class="contact-icon-td">
+                    <table cellpadding="0" cellspacing="0" border="0" style="background-color: #f6faee; border-radius: 50%; width: 36px; height: 36px; border: 1px solid #e1f2d5;">
+                      <tr><td align="center" valign="middle" style="width: 36px; height: 36px; text-align: center;"><img src="https://img.icons8.com/ios/24/559f1d/phone.png" width="18" height="18" style="display: block; margin: 0 auto;" /></td></tr>
+                    </table>
+                  </td>
+                  <td class="contact-details">
+                    <p class="contact-title">Call Us</p>
+                    <p class="contact-val">+91 9216075705</p>
+                  </td>
+                </tr></table>
+              </td>
+              <td class="contact-item" width="34%">
+                <table class="contact-table"><tr>
+                  <td class="contact-icon-td">
+                    <table cellpadding="0" cellspacing="0" border="0" style="background-color: #f6faee; border-radius: 50%; width: 36px; height: 36px; border: 1px solid #e1f2d5;">
+                      <tr><td align="center" valign="middle" style="width: 36px; height: 36px; text-align: center;"><img src="https://img.icons8.com/ios/24/559f1d/domain.png" width="18" height="18" style="display: block; margin: 0 auto;" /></td></tr>
+                    </table>
+                  </td>
+                  <td class="contact-details">
+                    <p class="contact-title">Visit Us</p>
+                    <p class="contact-val">www.jakharspowerpoint.com</p>
+                  </td>
+                </tr></table>
+              </td>
+            </tr>
+          </table>
+        </div>
+        <p class="copyright">&copy; <strong>Jakhar's Power Point.</strong> All rights reserved.</p>
+        <p class="disclaimer">This is an automated email. Please do not reply to this email.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- TAB 4: MPIN RESET VERIFICATION -->
+  <div id="mpin-verif" class="preview-container">
+    <div class="mail-wrapper">
+      <div class="top-bar"></div>
+      <div class="content">
+        <div class="title-area">
+          <div class="main-icon-container">
+            <svg width="180" height="180" viewBox="0 0 180 180" fill="none" xmlns="http://www.w3.org/2000/svg" style="display: block; margin: 0 auto;">
+              <path d="M140 32C140 37 144 41 149 41C144 41 140 45 140 50C140 45 136 41 131 41C136 41 140 37 140 32Z" fill="#559F1D"/>
+              <path d="M40 34C40 38 43 41 47 41C43 41 40 44 40 48C40 44 37 41 33 41C37 41 40 38 40 34Z" fill="#559F1D"/>
+              <path d="M24 82C24 87 27 90 32 90C27 90 24 93 24 98C24 93 21 90 16 90C21 90 24 87 24 82Z" fill="#559F1D"/>
+              <path d="M156 82C156 86 159 89 163 89C159 89 156 92 156 96C156 92 153 89 149 89C153 89 156 86 156 82Z" fill="#559F1D"/>
+              <path d="M142 128C142 133 145 136 150 136C145 136 142 139 142 144C142 139 139 136 134 136C139 136 142 133 142 128Z" fill="#559F1D"/>
+              <path d="M38 128C38 132 41 135 45 135C41 135 38 138 38 142C38 138 35 135 31 135C35 135 38 132 38 128Z" fill="#559F1D"/>
+              <circle cx="90" cy="90" r="56" fill="#F4FBEB"/>
+              <g stroke="#559F1D" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round" fill="none">
+                <path d="M90 58C90 58 115 64 115 78C115 100 90 114 90 114C90 114 65 100 65 78C65 64 90 58 90 58Z" fill="#FFFFFF"/>
+                <circle cx="90" cy="78" r="6" stroke-width="4"/>
+                <path d="M90 84V98M90 92H96M90 96H94" stroke-width="4"/>
+              </g>
+            </svg>
+          </div>
+          <h1 class="title"><span class="green">MPIN</span> Reset Verification</h1>
+          <div class="divider">
+            <span class="line"></span><span class="icon">&#9889;</span><span class="line"></span>
+          </div>
+        </div>
+        <div class="body-text">
+          <p class="greeting">Hi <strong>Anvesha</strong>,</p>
+          <p>Use the verification code below to continue resetting your MPIN.</p>
+        </div>
+        <div class="otp-box" onclick="if(navigator.clipboard){navigator.clipboard.writeText('677146')}">
+          <p class="otp-code">6 7 7 1 4 6</p>
+        </div>
+        <p class="validity">This verification code is valid for <strong>5 minutes</strong>.</p>
+        <div class="btn-container">
+          <a href="#" class="btn">Verify Code &rarr;</a>
+        </div>
+        <table class="security-notice" width="100%" cellpadding="0" cellspacing="0" border="0">
+          <tr>
+            <td class="security-icon" width="24" valign="top"><img src="https://img.icons8.com/ios/24/559f1d/lock.png" style="vertical-align: middle; width:22px; height:22px;" /></td>
+            <td class="security-text" valign="top">Never share this verification code with anyone.<br/>If you didn't request this, please ignore this email.</td>
+          </tr>
+        </table>
+      </div>
+      <div class="footer">
+        <div class="footer-contacts-wrapper">
+          <table class="footer-contacts" width="100%" cellpadding="0" cellspacing="0">
+            <tr>
+              <td class="contact-item" width="42%">
+                <table class="contact-table"><tr>
+                  <td class="contact-icon-td">
+                    <table cellpadding="0" cellspacing="0" border="0" style="background-color: #f6faee; border-radius: 50%; width: 36px; height: 36px; border: 1px solid #e1f2d5;">
+                      <tr><td align="center" valign="middle" style="width: 36px; height: 36px; text-align: center;"><img src="https://img.icons8.com/ios/24/559f1d/new-post.png" width="18" height="18" style="display: block; margin: 0 auto;" /></td></tr>
+                    </table>
+                  </td>
+                  <td class="contact-details">
+                    <p class="contact-title">Email Us</p>
+                    <p class="contact-val">customercare@jakharspowerpoint.com</p>
+                  </td>
+                </tr></table>
+              </td>
+              <td class="contact-item" width="24%">
+                <table class="contact-table"><tr>
+                  <td class="contact-icon-td">
+                    <table cellpadding="0" cellspacing="0" border="0" style="background-color: #f6faee; border-radius: 50%; width: 36px; height: 36px; border: 1px solid #e1f2d5;">
+                      <tr><td align="center" valign="middle" style="width: 36px; height: 36px; text-align: center;"><img src="https://img.icons8.com/ios/24/559f1d/phone.png" width="18" height="18" style="display: block; margin: 0 auto;" /></td></tr>
+                    </table>
+                  </td>
+                  <td class="contact-details">
+                    <p class="contact-title">Call Us</p>
+                    <p class="contact-val">+91 9216075705</p>
+                  </td>
+                </tr></table>
+              </td>
+              <td class="contact-item" width="34%">
+                <table class="contact-table"><tr>
+                  <td class="contact-icon-td">
+                    <table cellpadding="0" cellspacing="0" border="0" style="background-color: #f6faee; border-radius: 50%; width: 36px; height: 36px; border: 1px solid #e1f2d5;">
+                      <tr><td align="center" valign="middle" style="width: 36px; height: 36px; text-align: center;"><img src="https://img.icons8.com/ios/24/559f1d/domain.png" width="18" height="18" style="display: block; margin: 0 auto;" /></td></tr>
+                    </table>
+                  </td>
+                  <td class="contact-details">
+                    <p class="contact-title">Visit Us</p>
+                    <p class="contact-val">www.jakharspowerpoint.com</p>
+                  </td>
+                </tr></table>
+              </td>
+            </tr>
+          </table>
+        </div>
+        <p class="copyright">&copy; <strong>Jakhar's Power Point.</strong> All rights reserved.</p>
+        <p class="disclaimer">This is an automated email. Please do not reply to this email.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- TAB 5: MPIN RESET SUCCESSFUL -->
+  <div id="mpin-success" class="preview-container">
+    <div class="mail-wrapper">
+      <div class="top-bar"></div>
+      <div class="content">
+        <div class="title-area">
+          <div class="main-icon-container">
+            <svg width="180" height="180" viewBox="0 0 180 180" fill="none" xmlns="http://www.w3.org/2000/svg" style="display: block; margin: 0 auto;">
+              <path d="M140 32C140 37 144 41 149 41C144 41 140 45 140 50C140 45 136 41 131 41C136 41 140 37 140 32Z" fill="#559F1D"/>
+              <path d="M40 34C40 38 43 41 47 41C43 41 40 44 40 48C40 44 37 41 33 41C37 41 40 38 40 34Z" fill="#559F1D"/>
+              <path d="M24 82C24 87 27 90 32 90C27 90 24 93 24 98C24 93 21 90 16 90C21 90 24 87 24 82Z" fill="#559F1D"/>
+              <path d="M156 82C156 86 159 89 163 89C159 89 156 92 156 96C156 92 153 89 149 89C153 89 156 86 156 82Z" fill="#559F1D"/>
+              <path d="M142 128C142 133 145 136 150 136C145 136 142 139 142 144C142 139 139 136 134 136C139 136 142 133 142 128Z" fill="#559F1D"/>
+              <path d="M38 128C38 132 41 135 45 135C41 135 38 138 38 142C38 138 35 135 31 135C35 135 38 132 38 128Z" fill="#559F1D"/>
+              <circle cx="90" cy="90" r="56" fill="#F4FBEB"/>
+              <g stroke="#559F1D" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round" fill="none">
+                <path d="M90 61C90 61 115 67 115 82C115 105 90 119 90 119C90 119 65 105 65 82C65 67 90 61 90 61Z" fill="#FFFFFF"/>
+                <rect x="82" y="84" width="16" height="13" rx="2.5" fill="#559F1D" stroke="none"/>
+                <path d="M85.5 84V79.5C85.5 77 87.5 75 90 75C92.5 75 94.5 77 94.5 79.5V84" stroke-width="3"/>
+              </g>
+            </svg>
+          </div>
+          <h1 class="title"><span class="green">MPIN</span> Reset Successful</h1>
+          <div class="divider">
+            <span class="line"></span><span class="icon">&#9889;</span><span class="line"></span>
+          </div>
+        </div>
+        <div class="body-text">
+          <p class="greeting">Hi <strong>Anvesha</strong>,</p>
+          <p>Your MPIN has been reset successfully.</p>
+          <p>You can now use your new MPIN to access your account securely.</p>
+          <p>If you didn't perform this action, please contact our support team immediately.</p>
+        </div>
+        <div class="btn-container">
+          <a href="#" class="btn">Contact Support &rarr;</a>
+        </div>
+        <table class="security-notice" width="100%" cellpadding="0" cellspacing="0" border="0">
+          <tr>
+            <td class="security-icon" width="24" valign="top"><img src="https://img.icons8.com/ios/24/559f1d/lock.png" style="vertical-align: middle; width:22px; height:22px;" /></td>
+            <td class="security-text" valign="top">For your security, do not share your MPIN with anyone.<br/>If you didn't reset your MPIN, contact us immediately.</td>
+          </tr>
+        </table>
+      </div>
+      <div class="footer">
+        <div class="footer-contacts-wrapper">
+          <table class="footer-contacts" width="100%" cellpadding="0" cellspacing="0">
+            <tr>
+              <td class="contact-item" width="42%">
+                <table class="contact-table"><tr>
+                  <td class="contact-icon-td">
+                    <table cellpadding="0" cellspacing="0" border="0" style="background-color: #f6faee; border-radius: 50%; width: 36px; height: 36px; border: 1px solid #e1f2d5;">
+                      <tr><td align="center" valign="middle" style="width: 36px; height: 36px; text-align: center;"><img src="https://img.icons8.com/ios/24/559f1d/new-post.png" width="18" height="18" style="display: block; margin: 0 auto;" /></td></tr>
+                    </table>
+                  </td>
+                  <td class="contact-details">
+                    <p class="contact-title">Email Us</p>
+                    <p class="contact-val">customercare@jakharspowerpoint.com</p>
+                  </td>
+                </tr></table>
+              </td>
+              <td class="contact-item" width="24%">
+                <table class="contact-table"><tr>
+                  <td class="contact-icon-td">
+                    <table cellpadding="0" cellspacing="0" border="0" style="background-color: #f6faee; border-radius: 50%; width: 36px; height: 36px; border: 1px solid #e1f2d5;">
+                      <tr><td align="center" valign="middle" style="width: 36px; height: 36px; text-align: center;"><img src="https://img.icons8.com/ios/24/559f1d/phone.png" width="18" height="18" style="display: block; margin: 0 auto;" /></td></tr>
+                    </table>
+                  </td>
+                  <td class="contact-details">
+                    <p class="contact-title">Call Us</p>
+                    <p class="contact-val">+91 9216075705</p>
+                  </td>
+                </tr></table>
+              </td>
+              <td class="contact-item" width="34%">
+                <table class="contact-table"><tr>
+                  <td class="contact-icon-td">
+                    <table cellpadding="0" cellspacing="0" border="0" style="background-color: #f6faee; border-radius: 50%; width: 36px; height: 36px; border: 1px solid #e1f2d5;">
+                      <tr><td align="center" valign="middle" style="width: 36px; height: 36px; text-align: center;"><img src="https://img.icons8.com/ios/24/559f1d/domain.png" width="18" height="18" style="display: block; margin: 0 auto;" /></td></tr>
+                    </table>
+                  </td>
+                  <td class="contact-details">
+                    <p class="contact-title">Visit Us</p>
+                    <p class="contact-val">www.jakharspowerpoint.com</p>
+                  </td>
+                </tr></table>
+              </td>
+            </tr>
+          </table>
+        </div>
+        <p class="copyright">&copy; <strong>Jakhar's Power Point.</strong> All rights reserved.</p>
+        <p class="disclaimer">This is an automated email. Please do not reply to this email.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- TAB 6: MPIN UPDATED -->
+  <div id="mpin-updated" class="preview-container">
+    <div class="mail-wrapper">
+      <div class="top-bar"></div>
+      <div class="content">
+        <div class="title-area">
+          <div class="main-icon-container">
+            <svg width="180" height="180" viewBox="0 0 180 180" fill="none" xmlns="http://www.w3.org/2000/svg" style="display: block; margin: 0 auto;">
+              <path d="M140 32C140 37 144 41 149 41C144 41 140 45 140 50C140 45 136 41 131 41C136 41 140 37 140 32Z" fill="#559F1D"/>
+              <path d="M40 34C40 38 43 41 47 41C43 41 40 44 40 48C40 44 37 41 33 41C37 41 40 38 40 34Z" fill="#559F1D"/>
+              <path d="M24 82C24 87 27 90 32 90C27 90 24 93 24 98C24 93 21 90 16 90C21 90 24 87 24 82Z" fill="#559F1D"/>
+              <path d="M156 82C156 86 159 89 163 89C159 89 156 92 156 96C156 92 153 89 149 89C153 89 156 86 156 82Z" fill="#559F1D"/>
+              <path d="M142 128C142 133 145 136 150 136C145 136 142 139 142 144C142 139 139 136 134 136C139 136 142 133 142 128Z" fill="#559F1D"/>
+              <path d="M38 128C38 132 41 135 45 135C41 135 38 138 38 142C38 138 35 135 31 135C35 135 38 132 38 128Z" fill="#559F1D"/>
+              <circle cx="90" cy="90" r="56" fill="#F4FBEB"/>
+              <g stroke="#559F1D" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round" fill="none">
+                <path d="M90 61C90 61 115 67 115 82C115 105 90 119 90 119C90 119 65 105 65 82C65 67 90 61 90 61Z" fill="#FFFFFF"/>
+                <rect x="82" y="84" width="16" height="13" rx="2.5" fill="#559F1D" stroke="none"/>
+                <path d="M85.5 84V79.5C85.5 77 87.5 75 90 75C92.5 75 94.5 77 94.5 79.5V84" stroke-width="3"/>
+              </g>
+            </svg>
+          </div>
+          <h1 class="title"><span class="green">MPIN</span> Updated</h1>
+          <div class="divider">
+            <span class="line"></span><span class="icon">&#9889;</span><span class="line"></span>
+          </div>
+        </div>
+        <div class="body-text">
+          <p class="greeting">Hi <strong>Anvesha</strong>,</p>
+          <p>Your MPIN has been updated successfully.</p>
+          <p>If you made this change, no further action is required.</p>
+          <p>If you did not update your MPIN, please contact our support team immediately to secure your account.</p>
+        </div>
+        <div class="btn-container">
+          <a href="#" class="btn">Contact Support &rarr;</a>
+        </div>
+        <table class="security-notice" width="100%" cellpadding="0" cellspacing="0" border="0">
+          <tr>
+            <td class="security-icon" width="24" valign="top"><img src="https://img.icons8.com/ios/24/559f1d/lock.png" style="vertical-align: middle; width:22px; height:22px;" /></td>
+            <td class="security-text" valign="top">For your security, do not share your MPIN with anyone.<br/>If you didn't make this change, contact us immediately.</td>
+          </tr>
+        </table>
+      </div>
+      <div class="footer">
+        <div class="footer-contacts-wrapper">
+          <table class="footer-contacts" width="100%" cellpadding="0" cellspacing="0">
+            <tr>
+              <td class="contact-item" width="42%">
+                <table class="contact-table"><tr>
+                  <td class="contact-icon-td">
+                    <table cellpadding="0" cellspacing="0" border="0" style="background-color: #f6faee; border-radius: 50%; width: 36px; height: 36px; border: 1px solid #e1f2d5;">
+                      <tr><td align="center" valign="middle" style="width: 36px; height: 36px; text-align: center;"><img src="https://img.icons8.com/ios/24/559f1d/new-post.png" width="18" height="18" style="display: block; margin: 0 auto;" /></td></tr>
+                    </table>
+                  </td>
+                  <td class="contact-details">
+                    <p class="contact-title">Email Us</p>
+                    <p class="contact-val">customercare@jakharspowerpoint.com</p>
+                  </td>
+                </tr></table>
+              </td>
+              <td class="contact-item" width="24%">
+                <table class="contact-table"><tr>
+                  <td class="contact-icon-td">
+                    <table cellpadding="0" cellspacing="0" border="0" style="background-color: #f6faee; border-radius: 50%; width: 36px; height: 36px; border: 1px solid #e1f2d5;">
+                      <tr><td align="center" valign="middle" style="width: 36px; height: 36px; text-align: center;"><img src="https://img.icons8.com/ios/24/559f1d/phone.png" width="18" height="18" style="display: block; margin: 0 auto;" /></td></tr>
+                    </table>
+                  </td>
+                  <td class="contact-details">
+                    <p class="contact-title">Call Us</p>
+                    <p class="contact-val">+91 9216075705</p>
+                  </td>
+                </tr></table>
+              </td>
+              <td class="contact-item" width="34%">
+                <table class="contact-table"><tr>
+                  <td class="contact-icon-td">
+                    <table cellpadding="0" cellspacing="0" border="0" style="background-color: #f6faee; border-radius: 50%; width: 36px; height: 36px; border: 1px solid #e1f2d5;">
+                      <tr><td align="center" valign="middle" style="width: 36px; height: 36px; text-align: center;"><img src="https://img.icons8.com/ios/24/559f1d/domain.png" width="18" height="18" style="display: block; margin: 0 auto;" /></td></tr>
+                    </table>
+                  </td>
+                  <td class="contact-details">
+                    <p class="contact-title">Visit Us</p>
+                    <p class="contact-val">www.jakharspowerpoint.com</p>
+                  </td>
+                </tr></table>
+              </td>
+            </tr>
+          </table>
+        </div>
+        <p class="copyright">&copy; <strong>Jakhar's Power Point.</strong> All rights reserved.</p>
+        <p class="disclaimer">This is an automated email. Please do not reply to this email.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- TAB 7: PASSWORD RESET SUCCESSFUL -->
+  <div id="pass-success" class="preview-container">
+    <div class="mail-wrapper">
+      <div class="top-bar"></div>
+      <div class="content">
+        <div class="title-area">
+          <div class="main-icon-container">
+            <svg width="180" height="180" viewBox="0 0 180 180" fill="none" xmlns="http://www.w3.org/2000/svg" style="display: block; margin: 0 auto;">
+              <path d="M140 32C140 37 144 41 149 41C144 41 140 45 140 50C140 45 136 41 131 41C136 41 140 37 140 32Z" fill="#559F1D"/>
+              <path d="M40 34C40 38 43 41 47 41C43 41 40 44 40 48C40 44 37 41 33 41C37 41 40 38 40 34Z" fill="#559F1D"/>
+              <path d="M24 82C24 87 27 90 32 90C27 90 24 93 24 98C24 93 21 90 16 90C21 90 24 87 24 82Z" fill="#559F1D"/>
+              <path d="M156 82C156 86 159 89 163 89C159 89 156 92 156 96C156 92 153 89 149 89C153 89 156 86 156 82Z" fill="#559F1D"/>
+              <path d="M142 128C142 133 145 136 150 136C145 136 142 139 142 144C142 139 139 136 134 136C139 136 142 133 142 128Z" fill="#559F1D"/>
+              <path d="M38 128C38 132 41 135 45 135C41 135 38 138 38 142C38 138 35 135 31 135C35 135 38 132 38 128Z" fill="#559F1D"/>
+              <circle cx="90" cy="90" r="56" fill="#F4FBEB"/>
+              <g stroke="#559F1D" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round" fill="none">
+                <path d="M90 61C90 61 115 67 115 82C115 105 90 119 90 119C90 119 65 105 65 82C65 67 90 61 90 61Z" fill="#FFFFFF"/>
+                <path d="M78 88L86 96L102 78" stroke-width="5"/>
+              </g>
+            </svg>
+          </div>
+          <h1 class="title"><span class="green">Password</span> Reset Successful</h1>
+          <div class="divider">
+            <span class="line"></span><span class="icon">&#9889;</span><span class="line"></span>
+          </div>
+        </div>
+        <div class="body-text">
+          <p class="greeting">Hi <strong>Anvesha</strong>,</p>
+          <p>Your password has been reset successfully.</p>
+          <p>You can now use your new password to sign in and access your account.</p>
+          <p>If you didn't perform this action, please contact our support team immediately.</p>
+        </div>
+        <div class="btn-container">
+          <a href="#" class="btn">Login Now &rarr;</a>
+        </div>
+        <table class="security-notice" width="100%" cellpadding="0" cellspacing="0" border="0">
+          <tr>
+            <td class="security-icon" width="24" valign="top"><img src="https://img.icons8.com/ios/24/559f1d/security-checked.png" style="vertical-align: middle; width:22px; height:22px;" /></td>
+            <td class="security-text" valign="top">For your security, do not share your password with anyone.<br/>If you didn't reset your password, contact us immediately.</td>
+          </tr>
+        </table>
+      </div>
+      <div class="footer">
+        <div class="footer-contacts-wrapper">
+          <table class="footer-contacts" width="100%" cellpadding="0" cellspacing="0">
+            <tr>
+              <td class="contact-item" width="42%">
+                <table class="contact-table"><tr>
+                  <td class="contact-icon-td">
+                    <table cellpadding="0" cellspacing="0" border="0" style="background-color: #f6faee; border-radius: 50%; width: 36px; height: 36px; border: 1px solid #e1f2d5;">
+                      <tr><td align="center" valign="middle" style="width: 36px; height: 36px; text-align: center;"><img src="https://img.icons8.com/ios/24/559f1d/new-post.png" width="18" height="18" style="display: block; margin: 0 auto;" /></td></tr>
+                    </table>
+                  </td>
+                  <td class="contact-details">
+                    <p class="contact-title">Email Us</p>
+                    <p class="contact-val">customercare@jakharspowerpoint.com</p>
+                  </td>
+                </tr></table>
+              </td>
+              <td class="contact-item" width="24%">
+                <table class="contact-table"><tr>
+                  <td class="contact-icon-td">
+                    <table cellpadding="0" cellspacing="0" border="0" style="background-color: #f6faee; border-radius: 50%; width: 36px; height: 36px; border: 1px solid #e1f2d5;">
+                      <tr><td align="center" valign="middle" style="width: 36px; height: 36px; text-align: center;"><img src="https://img.icons8.com/ios/24/559f1d/phone.png" width="18" height="18" style="display: block; margin: 0 auto;" /></td></tr>
+                    </table>
+                  </td>
+                  <td class="contact-details">
+                    <p class="contact-title">Call Us</p>
+                    <p class="contact-val">+91 9216075705</p>
+                  </td>
+                </tr></table>
+              </td>
+              <td class="contact-item" width="34%">
+                <table class="contact-table"><tr>
+                  <td class="contact-icon-td">
+                    <table cellpadding="0" cellspacing="0" border="0" style="background-color: #f6faee; border-radius: 50%; width: 36px; height: 36px; border: 1px solid #e1f2d5;">
+                      <tr><td align="center" valign="middle" style="width: 36px; height: 36px; text-align: center;"><img src="https://img.icons8.com/ios/24/559f1d/domain.png" width="18" height="18" style="display: block; margin: 0 auto;" /></td></tr>
+                    </table>
+                  </td>
+                  <td class="contact-details">
+                    <p class="contact-title">Visit Us</p>
+                    <p class="contact-val">www.jakharspowerpoint.com</p>
+                  </td>
+                </tr></table>
+              </td>
+            </tr>
+          </table>
+        </div>
+        <p class="copyright">&copy; <strong>Jakhar's Power Point.</strong> All rights reserved.</p>
+        <p class="disclaimer">This is an automated email. Please do not reply to this email.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- TAB 8: FOLLOW UP UPDATE -->
+  <div id="followup" class="preview-container">
+    <div class="mail-wrapper">
+      <div class="top-bar"></div>
+      <div class="content">
+        <div class="title-area">
+          <div class="main-icon-container">
+            <svg width="180" height="180" viewBox="0 0 180 180" fill="none" xmlns="http://www.w3.org/2000/svg" style="display: block; margin: 0 auto;">
+              <path d="M140 32C140 37 144 41 149 41C144 41 140 45 140 50C140 45 136 41 131 41C136 41 140 37 140 32Z" fill="#559F1D"/>
+              <path d="M40 34C40 38 43 41 47 41C43 41 40 44 40 48C40 44 37 41 33 41C37 41 40 38 40 34Z" fill="#559F1D"/>
+              <path d="M24 82C24 87 27 90 32 90C27 90 24 93 24 98C24 93 21 90 16 90C21 90 24 87 24 82Z" fill="#559F1D"/>
+              <path d="M156 82C156 86 159 89 163 89C159 89 156 92 156 96C156 92 153 89 149 89C153 89 156 86 156 82Z" fill="#559F1D"/>
+              <path d="M142 128C142 133 145 136 150 136C145 136 142 139 142 144C142 139 139 136 134 136C139 136 142 133 142 128Z" fill="#559F1D"/>
+              <path d="M38 128C38 132 41 135 45 135C41 135 38 138 38 142C38 138 35 135 31 135C35 135 38 132 38 128Z" fill="#559F1D"/>
+              <circle cx="90" cy="90" r="56" fill="#F4FBEB"/>
+              <g stroke="#559F1D" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" fill="none">
+                <rect x="62" y="68" width="56" height="46" rx="6" fill="#FFFFFF"/>
+                <path d="M62 80H118"/>
+                <path d="M76 62V72"/>
+                <path d="M104 62V72"/>
+                <circle cx="98" cy="102" r="14" fill="#FFFFFF"/>
+                <path d="M98 94V102L103 105"/>
+              </g>
+            </svg>
+          </div>
+          <h1 class="title"><span class="green">Follow Up</span> Update</h1>
+          <div class="divider">
+            <span class="line"></span><span class="icon">&#9889;</span><span class="line"></span>
+          </div>
+        </div>
+        <div class="body-text">
+          <p class="greeting">Hello <strong>FTest</strong>,</p>
+          <p>This is a brief follow-up regarding our recent interaction.</p>
+          <p>We have a <strong>CALL</strong> scheduled for <strong>25 Jul 2026</strong> at <strong>04:00 pm</strong>.</p>
+        </div>
+        <div style="background-color: #f8faf6; border: 1px solid #e1f2d5; border-radius: 12px; padding: 20px; margin: 25px 0; text-align: left;">
+          <div style="display: flex; align-items: center; margin-bottom: 12px;">
+            <img src="https://img.icons8.com/ios/24/559f1d/calendar--v1.png" width="22" height="22" style="margin-right: 12px;" />
+            <div>
+              <span style="font-weight: 800; color: #559f1d; font-size: 13px; display: block;">Action:</span>
+              <span style="font-size: 13px; color: #333;">Schedule Demo</span>
+            </div>
+          </div>
+          <div style="border-top: 1px solid #e9f4e2; margin: 10px 0;"></div>
+          <div style="display: flex; align-items: center; margin-bottom: 12px;">
+            <img src="https://img.icons8.com/ios/24/559f1d/speech-bubble.png" width="22" height="22" style="margin-right: 12px;" />
+            <div>
+              <span style="font-weight: 800; color: #559f1d; font-size: 13px; display: block;">Notes:</span>
+              <span style="font-size: 13px; color: #333;">sss</span>
+            </div>
+          </div>
+          <div style="border-top: 1px solid #e9f4e2; margin: 10px 0;"></div>
+          <div style="display: flex; align-items: center;">
+            <img src="https://img.icons8.com/ios/24/559f1d/bell.png" width="22" height="22" style="margin-right: 12px;" />
+            <div>
+              <span style="font-weight: 800; color: #559f1d; font-size: 13px; display: block;">Reminder:</span>
+              <span style="font-size: 13px; color: #333;">Please join the call on time.</span>
+            </div>
+          </div>
+        </div>
+        <div class="body-text">
+          <p>Please let us know if you have any questions or need further clarification.</p>
+        </div>
+        <div class="btn-container">
+          <a href="#" class="btn">View Follow-Up &rarr;</a>
+        </div>
+      </div>
+      <div class="footer">
+        <div class="footer-contacts-wrapper">
+          <table class="footer-contacts" width="100%" cellpadding="0" cellspacing="0">
+            <tr>
+              <td class="contact-item" width="42%">
+                <table class="contact-table"><tr>
+                  <td class="contact-icon-td">
+                    <table cellpadding="0" cellspacing="0" border="0" style="background-color: #f6faee; border-radius: 50%; width: 36px; height: 36px; border: 1px solid #e1f2d5;">
+                      <tr><td align="center" valign="middle" style="width: 36px; height: 36px; text-align: center;"><img src="https://img.icons8.com/ios/24/559f1d/new-post.png" width="18" height="18" style="display: block; margin: 0 auto;" /></td></tr>
+                    </table>
+                  </td>
+                  <td class="contact-details">
+                    <p class="contact-title">Email Us</p>
+                    <p class="contact-val">customercare@jakharspowerpoint.com</p>
+                  </td>
+                </tr></table>
+              </td>
+              <td class="contact-item" width="24%">
+                <table class="contact-table"><tr>
+                  <td class="contact-icon-td">
+                    <table cellpadding="0" cellspacing="0" border="0" style="background-color: #f6faee; border-radius: 50%; width: 36px; height: 36px; border: 1px solid #e1f2d5;">
+                      <tr><td align="center" valign="middle" style="width: 36px; height: 36px; text-align: center;"><img src="https://img.icons8.com/ios/24/559f1d/phone.png" width="18" height="18" style="display: block; margin: 0 auto;" /></td></tr>
+                    </table>
+                  </td>
+                  <td class="contact-details">
+                    <p class="contact-title">Call Us</p>
+                    <p class="contact-val">+91 9216075705</p>
+                  </td>
+                </tr></table>
+              </td>
+              <td class="contact-item" width="34%">
+                <table class="contact-table"><tr>
+                  <td class="contact-icon-td">
+                    <table cellpadding="0" cellspacing="0" border="0" style="background-color: #f6faee; border-radius: 50%; width: 36px; height: 36px; border: 1px solid #e1f2d5;">
+                      <tr><td align="center" valign="middle" style="width: 36px; height: 36px; text-align: center;"><img src="https://img.icons8.com/ios/24/559f1d/domain.png" width="18" height="18" style="display: block; margin: 0 auto;" /></td></tr>
+                    </table>
+                  </td>
+                  <td class="contact-details">
+                    <p class="contact-title">Visit Us</p>
+                    <p class="contact-val">www.jakharspowerpoint.com</p>
+                  </td>
+                </tr></table>
+              </td>
+            </tr>
+          </table>
+        </div>
+        <p class="copyright">&copy; <strong>Jakhar's Power Point.</strong> All rights reserved.</p>
+        <p class="disclaimer">This is an automated email. Please do not reply to this email.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- TAB 9: EV CRM PASSWORD RESET -->
+  <div id="evcrm-reset" class="preview-container">
+    <div class="mail-wrapper">
+      <div class="top-bar"></div>
+      <div class="content">
+        <div class="title-area">
+          <div class="main-icon-container">
+            <svg width="180" height="180" viewBox="0 0 180 180" fill="none" xmlns="http://www.w3.org/2000/svg" style="display: block; margin: 0 auto;">
+              <path d="M140 32C140 37 144 41 149 41C144 41 140 45 140 50C140 45 136 41 131 41C136 41 140 37 140 32Z" fill="#559F1D"/>
+              <path d="M40 34C40 38 43 41 47 41C43 41 40 44 40 48C40 44 37 41 33 41C37 41 40 38 40 34Z" fill="#559F1D"/>
+              <path d="M24 82C24 87 27 90 32 90C27 90 24 93 24 98C24 93 21 90 16 90C21 90 24 87 24 82Z" fill="#559F1D"/>
+              <path d="M156 82C156 86 159 89 163 89C159 89 156 92 156 96C156 92 153 89 149 89C153 89 156 86 156 82Z" fill="#559F1D"/>
+              <path d="M142 128C142 133 145 136 150 136C145 136 142 139 142 144C142 139 139 136 134 136C139 136 142 133 142 128Z" fill="#559F1D"/>
+              <path d="M38 128C38 132 41 135 45 135C41 135 38 138 38 142C38 138 35 135 31 135C35 135 38 132 38 128Z" fill="#559F1D"/>
+              <circle cx="90" cy="90" r="56" fill="#F4FBEB"/>
+              <g stroke="#559F1D" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round" fill="none">
+                <rect x="80" y="68" width="20" height="15" rx="3" fill="#559F1D" stroke="none"/>
+                <path d="M84 68V64C84 60.7 86.7 58 90 58C93.3 58 96 60.7 96 64V68" stroke-width="3"/>
+                <rect x="64" y="90" width="52" height="14" rx="4" fill="#559F1D" stroke="none"/>
+                <path d="M72 97H76M74 95V99M74 97L72 95M74 97L76 99M74 97L76 95M74 97L72 99" stroke="#FFFFFF" stroke-width="1.2"/>
+                <path d="M80 97H84M82 95V99M82 97L80 95M82 97L84 99M82 97L84 95M82 97L80 99" stroke="#FFFFFF" stroke-width="1.2"/>
+                <path d="M88 97H92M90 95V99M90 97L88 95M90 97L92 99M90 97L92 95M90 97L88 99" stroke="#FFFFFF" stroke-width="1.2"/>
+                <path d="M96 97H100M98 95V99M98 97L96 95M98 97L100 99M98 97L100 95M98 97L96 99" stroke="#FFFFFF" stroke-width="1.2"/>
+                <path d="M104 97H108M106 95V99M106 97L104 95M106 97L108 99M106 97L104 95M106 97L104 99" stroke="#FFFFFF" stroke-width="1.2"/>
+              </g>
+            </svg>
+          </div>
+          <h1 class="title"><span class="green">EV CRM</span> Password Reset</h1>
+          <div class="divider">
+            <span class="line"></span><span class="icon">&#9889;</span><span class="line"></span>
+          </div>
+        </div>
+        <div class="body-text">
+          <p class="greeting">Hello <strong>Admin User</strong>,</p>
+          <p>We received a request to reset the password for your account associated with this email address.</p>
+          <p>Please use the following 6-digit One-Time Password (OTP) to complete the verification process.</p>
+          <p>This OTP is valid for <strong>10 minutes</strong>:</p>
+        </div>
+        <div class="otp-box" onclick="if(navigator.clipboard){navigator.clipboard.writeText('589956')}">
+          <p class="otp-code">5 8 9 9 5 6</p>
+          <p style="margin: 8px 0 0 0; font-size: 12px; color: #666; font-weight: 600;">Expires in 10 minutes</p>
+        </div>
+        <div style="background-color: #f4fbeb; border-radius: 10px; padding: 16px 20px; margin: 25px 0; text-align: left; display: flex; align-items: center; gap: 14px;">
+          <img src="https://img.icons8.com/ios/30/559f1d/error.png" width="26" height="26" style="flex-shrink: 0;" />
+          <span style="font-size: 13px; color: #333; line-height: 1.5;">If you did not initiate this request, please ignore this email or contact support if you have security concerns.</span>
+        </div>
+      </div>
+      <div class="footer">
+        <div class="footer-contacts-wrapper">
+          <table class="footer-contacts" width="100%" cellpadding="0" cellspacing="0">
+            <tr>
+              <td class="contact-item" width="42%">
+                <table class="contact-table"><tr>
+                  <td class="contact-icon-td">
+                    <table cellpadding="0" cellspacing="0" border="0" style="background-color: #f6faee; border-radius: 50%; width: 36px; height: 36px; border: 1px solid #e1f2d5;">
+                      <tr><td align="center" valign="middle" style="width: 36px; height: 36px; text-align: center;"><img src="https://img.icons8.com/ios/24/559f1d/new-post.png" width="18" height="18" style="display: block; margin: 0 auto;" /></td></tr>
+                    </table>
+                  </td>
+                  <td class="contact-details">
+                    <p class="contact-title">Email Us</p>
+                    <p class="contact-val">support@jakharspowerpoint.com</p>
+                  </td>
+                </tr></table>
+              </td>
+              <td class="contact-item" width="24%">
+                <table class="contact-table"><tr>
+                  <td class="contact-icon-td">
+                    <table cellpadding="0" cellspacing="0" border="0" style="background-color: #f6faee; border-radius: 50%; width: 36px; height: 36px; border: 1px solid #e1f2d5;">
+                      <tr><td align="center" valign="middle" style="width: 36px; height: 36px; text-align: center;"><img src="https://img.icons8.com/ios/24/559f1d/phone.png" width="18" height="18" style="display: block; margin: 0 auto;" /></td></tr>
+                    </table>
+                  </td>
+                  <td class="contact-details">
+                    <p class="contact-title">Call Us</p>
+                    <p class="contact-val">+91 98765-43210</p>
+                  </td>
+                </tr></table>
+              </td>
+              <td class="contact-item" width="34%">
+                <table class="contact-table"><tr>
+                  <td class="contact-icon-td">
+                    <table cellpadding="0" cellspacing="0" border="0" style="background-color: #f6faee; border-radius: 50%; width: 36px; height: 36px; border: 1px solid #e1f2d5;">
+                      <tr><td align="center" valign="middle" style="width: 36px; height: 36px; text-align: center;"><img src="https://img.icons8.com/ios/24/559f1d/domain.png" width="18" height="18" style="display: block; margin: 0 auto;" /></td></tr>
+                    </table>
+                  </td>
+                  <td class="contact-details">
+                    <p class="contact-title">Visit Us</p>
+                    <p class="contact-val">www.jakharspowerpoint.com</p>
+                  </td>
+                </tr></table>
+              </td>
+            </tr>
+          </table>
+        </div>
+        <p class="copyright">&copy; <strong>Jakhar's Power Point.</strong> All rights reserved.</p>
+        <p class="disclaimer">This is an automated email. Please do not reply to this email.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- TAB 10: TAX INVOICE -->
+  <div id="invoice" class="preview-container">
+    <div class="invoice-container">
+      <div class="inv-top-bar"></div>
+      
+      <!-- HEADER -->
+      <div class="inv-header">
+        <div class="inv-logo-cell">
+          <img src="https://jakharspowerpoint.com/images/logo.png" alt="Jakhar's Power Point" />
+        </div>
+        <div class="inv-title-cell">
+          <h1>INVOICE</h1>
+          <p>GSTIN - 08AAHCJ4532A1ZX</p>
+        </div>
+      </div>
+      
+      <div class="header-divider"></div>
+      
+      <!-- ROW 1: INVOICE DETAILS & BILLED TO -->
+      <div class="card-grid">
+        <div class="card-col">
+          <div class="inv-card">
+            <div class="card-head">
+              <div class="icon-badge"><img src="https://img.icons8.com/ios/24/559f1d/document.png" /></div>
+              <h3 class="card-title">INVOICE DETAILS</h3>
+            </div>
+            <div class="card-divider"></div>
+            <table class="info-table">
+              <tr><td class="lbl">Invoice No.</td><td class="sep">:</td><td class="val">JP/INV/2025/00085</td></tr>
+              <tr><td class="lbl">Invoice Date</td><td class="sep">:</td><td class="val">14/05/2025</td></tr>
+              <tr><td class="lbl">Invoice Time</td><td class="sep">:</td><td class="val">20:23:06</td></tr>
+              <tr><td class="lbl">Invoice Type</td><td class="sep">:</td><td class="val">Tax Invoice</td></tr>
+              <tr><td class="lbl">Transaction ID</td><td class="sep">:</td><td class="val">TXN250514001258</td></tr>
+              <tr><td class="lbl">Payment Method</td><td class="sep">:</td><td class="val">SES250514001258</td></tr>
+            </table>
+          </div>
+        </div>
+        <div class="card-col">
+          <div class="inv-card">
+            <div class="card-head">
+              <div class="icon-badge"><img src="https://img.icons8.com/ios/24/559f1d/user.png" /></div>
+              <h3 class="card-title">BILLED TO</h3>
+            </div>
+            <div class="card-divider"></div>
+            <table class="info-table">
+              <tr><td class="lbl">Customer Name</td><td class="sep">:</td><td class="val">Mohit Bairwa</td></tr>
+              <tr><td class="lbl">Customer ID</td><td class="sep">:</td><td class="val">CUS102548</td></tr>
+              <tr><td class="lbl">Mobile Number</td><td class="sep">:</td><td class="val">+91 87660 50469</td></tr>
+              <tr><td class="lbl">Email Address</td><td class="sep">:</td><td class="val">mohitbairwa@gmail.com</td></tr>
+              <tr><td class="lbl">GSTIN</td><td class="sep">:</td><td class="val">08AAHCJ4532A1ZX</td></tr>
+              <tr><td class="lbl">Billing Address</td><td class="sep">:</td><td class="val">Jaipur, Rajasthan - 302001</td></tr>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- ROW 2: BILLED BY & STATION INFO -->
+      <div class="card-grid">
+        <div class="card-col">
+          <div class="inv-card">
+            <div class="card-head">
+              <div class="icon-badge"><img src="https://img.icons8.com/ios/24/559f1d/company.png" /></div>
+              <h3 class="card-title">BILLED BY</h3>
+            </div>
+            <div class="card-divider"></div>
+            <table class="info-table">
+              <tr><td class="lbl">Company Name</td><td class="sep">:</td><td class="val">JAKHAR'S POWER POINT</td></tr>
+              <tr><td class="lbl">GSTIN</td><td class="sep">:</td><td class="val">08AAHCJ4532A1ZX</td></tr>
+              <tr><td class="lbl">Email Address</td><td class="sep">:</td><td class="val">support@jakharspowerpoint.com</td></tr>
+              <tr><td class="lbl">Mobile Number</td><td class="sep">:</td><td class="val">+91 9216075705</td></tr>
+            </table>
+          </div>
+        </div>
+        <div class="card-col">
+          <div class="inv-card">
+            <div class="card-head">
+              <div class="icon-badge"><img src="https://img.icons8.com/ios/24/559f1d/marker.png" /></div>
+              <h3 class="card-title">STATION INFO</h3>
+            </div>
+            <div class="card-divider"></div>
+            <table class="info-table">
+              <tr><td class="lbl">Station Name</td><td class="sep">:</td><td class="val">RJ (Delhi) Hotel Quality India</td></tr>
+              <tr><td class="lbl">Station ID</td><td class="sep">:</td><td class="val">STN-3298</td></tr>
+              <tr><td class="lbl">Connector Type</td><td class="sep">:</td><td class="val">CCS2</td></tr>
+              <tr><td class="lbl">Power Rating</td><td class="sep">:</td><td class="val">60 kW DC</td></tr>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- CHARGES TABLE -->
+      <div class="items-wrapper">
+        <table class="items-table">
+          <thead>
+            <tr>
+              <th>Description</th>
+              <th>HSN Code</th>
+              <th>Price Per Unit (₹)</th>
+              <th>Unit Consumed (KWH)</th>
+              <th>Charged On (Date & Time)</th>
+              <th>Duration (HH:MM:SS)</th>
+              <th>Amount (₹)</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Service Charge</td>
+              <td>998729</td>
+              <td>₹ 21.00</td>
+              <td>41.060</td>
+              <td>14/05/2025<br/>20:00:05</td>
+              <td>00:36:37</td>
+              <td>₹ 862.06</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- BOTTOM ROW: CONTACT DETAILS & PAYMENT SUMMARY -->
+      <div class="bottom-grid">
+        <div class="bottom-col">
+          <h3 class="sec-h3">CONTACT DETAILS</h3>
+          <div class="contact-item-inv">
+            <div class="icon-badge"><img src="https://img.icons8.com/ios/24/559f1d/domain.png" /></div>
+            <div><strong>Website</strong><br/><span>www.jakharspowerpoint.com</span></div>
+          </div>
+          <div class="contact-item-inv">
+            <div class="icon-badge"><img src="https://img.icons8.com/ios/24/559f1d/new-post.png" /></div>
+            <div><strong>Email</strong><br/><span>support@jakharspowerpoint.com</span></div>
+          </div>
+          <div class="contact-item-inv">
+            <div class="icon-badge"><img src="https://img.icons8.com/ios/24/559f1d/phone.png" /></div>
+            <div><strong>Support Number</strong><br/><span>+91 9216075705</span></div>
+          </div>
+        </div>
+        
+        <div class="bottom-col">
+          <h3 class="sec-h3">PAYMENT SUMMARY</h3>
+          <table class="totals-table">
+            <tr><td>Total</td><td>₹ 862.06</td></tr>
+            <tr><td>Charge Spot</td><td>₹ 0.00</td></tr>
+            <tr><td>CGST (9%)</td><td>₹ 77.59</td></tr>
+            <tr><td>SGST (9%)</td><td>₹ 77.59</td></tr>
+            <tr class="grand-row"><td>Grand Total</td><td>₹ 1,017.22</td></tr>
+          </table>
+        </div>
+      </div>
+
+      <!-- FOOTER -->
+      <div class="footer-bar">
+        &copy; 2026 Jakhar's Power Point. All Rights Reserved.
+      </div>
+    </div>
+  </div>
+
+  <script>
+    function showTab(tabId) {
+      document.querySelectorAll('.preview-container').forEach(el => el.classList.remove('active'));
+      document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
+      
+      document.getElementById(tabId).classList.add('active');
+      event.target.classList.add('active');
+    }
+  </script>
+</body>
+</html>

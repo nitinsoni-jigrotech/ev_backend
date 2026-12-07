@@ -1,0 +1,75 @@
+{
+  "name": "@citrineos/server",
+  "version": "2.0.0-alpha2",
+  "description": "The OCPP server implementation which acts right on top of an asynchronous WebSocket.",
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1",
+    "clean": "rm -rf dist/* tsconfig.tsbuildinfo",
+    "fresh": "rm -rf node_modules pnpm-lock.yaml && pnpm run clean",
+    "compile": "pnpm run clean && tsc -p tsconfig.json && tsc -p tsconfig.migrations.json",
+    "build": "tsc -b tsconfig.json && tsc -p tsconfig.migrations.json && pnpm run copy-assets",
+    "copy-assets": "node ./copy-assets.mjs ./src/assets ./dist/assets",
+    "start": "cross-env APP_NAME=all APP_ENV=local BOOTSTRAP_CITRINEOS_CONFIG_FILENAME=config.json BOOTSTRAP_CITRINEOS_FILE_ACCESS_TYPE=local BOOTSTRAP_CITRINEOS_FILE_ACCESS_LOCAL_DEFAULT_FILE_PATH=. nodemon",
+    "start:local": "cross-env BOOTSTRAP_CITRINEOS_UTIL_MESSAGEBROKER_AMQP_URL=amqp://guest:guest@localhost:5672 BOOTSTRAP_CITRINEOS_DATABASE_HOST=localhost BOOTSTRAP_CITRINEOS_DATABASE_PORT=5432 BOOTSTRAP_CITRINEOS_DATABASE_USERNAME=citrine BOOTSTRAP_CITRINEOS_DATABASE_PASSWORD=citrine BOOTSTRAP_CITRINEOS_DATABASE_DATABASE=citrine BOOTSTRAP_CITRINEOS_DATABASE_DIALECT=postgres APP_NAME=all APP_ENV=local BOOTSTRAP_CITRINEOS_CONFIG_FILENAME=config.json BOOTSTRAP_CITRINEOS_FILE_ACCESS_TYPE=local BOOTSTRAP_CITRINEOS_FILE_ACCESS_LOCAL_DEFAULT_FILE_PATH=. nodemon",
+    "start:instance1": "cross-env APP_NAME=all APP_ENV=local BOOTSTRAP_INSTANCE1_CONFIG_FILENAME=config.json BOOTSTRAP_INSTANCE1_FILE_ACCESS_TYPE=local BOOTSTRAP_INSTANCE1_FILE_ACCESS_LOCAL_DEFAULT_FILE_PATH=. nodemon --require dist/index.js --env-prefix=instance1_",
+    "start:instance2": "cross-env APP_NAME=all APP_ENV=local BOOTSTRAP_INSTANCE2_CONFIG_FILENAME=config.json BOOTSTRAP_INSTANCE2_FILE_ACCESS_TYPE=local BOOTSTRAP_INSTANCE2_FILE_ACCESS_LOCAL_DEFAULT_FILE_PATH=. nodemon --require dist/index.js --env-prefix=instance2_",
+    "start-docker": "nodemon",
+    "start-docker-cloud": "node --inspect=0.0.0.0:9229 ./dist/index.js",
+    "start-everest": "cd ./everest && cross-env OCPP_VERSION=2.1 EVEREST_IMAGE_TAG=2025.6.1-dt-esdp docker compose up -d",
+    "start-everest-16": "cd ./everest && cross-env OCPP_VERSION=1.6 EVEREST_IMAGE_TAG=2025.6.1-dt-esdp docker compose up -d",
+    "migrate": "pnpm exec sequelize-cli db:migrate --options-path .sequelizerc.cjs --debug && echo migration completed successfully",
+    "migrate:local": "cross-env BOOTSTRAP_CITRINEOS_DATABASE_HOST=localhost BOOTSTRAP_CITRINEOS_DATABASE_PORT=5432 BOOTSTRAP_CITRINEOS_DATABASE_USERNAME=citrine BOOTSTRAP_CITRINEOS_DATABASE_PASSWORD=citrine BOOTSTRAP_CITRINEOS_DATABASE_DATABASE=citrine BOOTSTRAP_CITRINEOS_DATABASE_DIALECT=postgres pnpm exec sequelize-cli db:migrate --options-path .sequelizerc.cjs --debug && echo migration completed successfully",
+    "lint": "eslint .",
+    "lint-fix": "eslint . --fix"
+  },
+  "keywords": [
+    "ocpp",
+    "ocpp_v201"
+  ],
+  "author": "S44",
+  "license": "Apache-2.0",
+  "devDependencies": {
+    "@eslint/js": "catalog:",
+    "@fastify/type-provider-json-schema-to-ts": "4.0.1",
+    "@types/amqplib": "0.10.1",
+    "@types/jsonwebtoken": "9.0.10",
+    "@types/qrcode": "^1.5.6",
+    "@types/ws": "8.5.4",
+    "eslint": "catalog:",
+    "eslint-config-prettier": "catalog:",
+    "eslint-plugin-prettier": "catalog:",
+    "nodemon": "3.1.14",
+    "sequelize": "^6.37.0",
+    "sequelize-typescript": "2.1.6",
+    "ts-node": "10.9.2",
+    "typescript-eslint": "catalog:"
+  },
+  "dependencies": {
+    "@citrineos/base": "workspace:*",
+    "@citrineos/core": "workspace:*",
+    "@fastify/cors": "10.1.0",
+    "@fastify/formbody": "^8.0.2",
+    "@fastify/multipart": "^10.0.0",
+    "@fastify/static": "^9.1.3",
+    "@fastify/websocket": "^11.2.0",
+    "cross-env": "7.0.3",
+    "fastify": "^5.8.5",
+    "jsonwebtoken": "^9.0.2",
+    "qrcode": "^1.5.4",
+    "socket.io": "^4.8.3",
+    "sqlite3": "5.1.7",
+    "ssh2": "^1.17.0",
+    "tslog": "^4.9.2",
+    "ws": "8.20.1"
+  },
+  "optionalDependencies": {
+    "bufferutil": "4.0.8",
+    "utf-8-validate": "6.0.6"
+  }
+}

@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="color-scheme" content="light">
+  <meta name="supported-color-schemes" content="light">
+  <title>Tax Invoice - Jakhar's Power Point</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+    :root { color-scheme: light !important; }
+    body { margin: 0; padding: 20px; font-family: 'Inter', Arial, sans-serif; background-color: #e2e8f0 !important; color: #000000 !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    .invoice-container { max-width: 950px; margin: 0 auto; background-color: #ffffff !important; color: #000000 !important; box-shadow: 0 10px 30px rgba(0,0,0,0.15); border-radius: 6px; overflow: hidden; position: relative; }
+    
+    @media (prefers-color-scheme: dark) {
+      body { background-color: #e2e8f0 !important; color: #000000 !important; }
+      .invoice-container { background-color: #ffffff !important; color: #000000 !important; }
+      .inv-card { background-color: #ffffff !important; border-color: #999999 !important; }
+      .info-table td, .sec-h3, .card-title, .contact-item, .contact-item strong, .contact-item span, .totals-table td { color: #000000 !important; }
+      .items-table th { background-color: #659C25 !important; color: #ffffff !important; }
+      .items-table td { background-color: #ffffff !important; color: #000000 !important; border-color: #999999 !important; }
+      .footer-bar, .inv-top-bar { background-color: #659C25 !important; color: #ffffff !important; }
+    }
+    
+    .inv-top-bar { background-color: #659C25; height: 24px; width: 100%; }
+    
+    .inv-header { padding: 30px 40px 15px 40px; display: table; width: 100%; box-sizing: border-box; }
+    .inv-logo-cell { display: table-cell; vertical-align: middle; width: 50%; }
+    .inv-logo-cell img { max-height: 75px; }
+    .inv-title-cell { display: table-cell; vertical-align: middle; text-align: right; width: 50%; }
+    .inv-title-cell h1 { margin: 0; color: #659C25; font-size: 44px; font-weight: 800; letter-spacing: 1px; line-height: 1; }
+    .inv-title-cell p { margin: 8px 0 0 0; font-size: 14px; color: #000000; font-weight: 700; }
+
+    .header-divider { border-bottom: 2px solid #659C25; margin: 0 40px 25px 40px; }
+
+    .card-grid { display: table; width: 100%; box-sizing: border-box; padding: 0 40px; margin-bottom: 20px; }
+    .card-col { display: table-cell; width: 50%; vertical-align: top; }
+    .card-col:first-child { padding-right: 12px; }
+    .card-col:last-child { padding-left: 12px; }
+
+    .inv-card { border: 1px solid #999999; border-radius: 8px; padding: 18px 20px; box-sizing: border-box; min-height: 250px; }
+    
+    .card-head { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+    .icon-badge { border: 1.5px solid #659C25; border-radius: 50%; width: 36px; height: 36px; display: inline-flex; justify-content: center; align-items: center; flex-shrink: 0; }
+    .icon-badge img { width: 20px; height: 20px; }
+    .card-title { font-size: 16px; font-weight: 700; color: #000000; letter-spacing: 0.5px; margin: 0; }
+    .card-divider { border-bottom: 0.5px solid rgba(0, 0, 0, 0.2); margin-bottom: 14px; }
+
+    .info-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    .info-table td { padding: 5px 0; vertical-align: middle; }
+    .info-table td.lbl { font-weight: 600; color: #000000; width: 135px; }
+    .info-table td.sep { width: 15px; text-align: center; font-weight: 600; color: #000000; }
+    .info-table td.val { color: #000000; font-weight: 400; text-align: left; }
+
+    .items-wrapper { padding: 0 40px; margin-top: 25px; margin-bottom: 25px; }
+    .items-table { width: 100%; border-collapse: collapse; font-size: 12px; border: 1px solid #999999; }
+    .items-table th { background-color: #659C25; color: #ffffff; font-weight: 700; padding: 14px 8px; text-align: center; border-right: 1px solid #ffffff; font-size: 12px; }
+    .items-table th:last-child { border-right: none; }
+    .items-table td { padding: 14px 8px; text-align: center; border-right: 1px solid #999999; border-bottom: 1px solid #999999; color: #000000; font-weight: 500; font-size: 12px; }
+    .items-table td:last-child { border-right: none; }
+    
+    .bottom-grid { display: table; width: 100%; padding: 0 40px 25px 40px; box-sizing: border-box; }
+    .bottom-col { display: table-cell; width: 50%; vertical-align: top; }
+    .bottom-col:first-child { padding-right: 20px; }
+    .bottom-col:last-child { padding-left: 20px; }
+
+    .sec-h3 { font-size: 16px; font-weight: 700; color: #000000; margin: 0 0 16px 0; letter-spacing: 0.5px; }
+
+    .contact-item { margin-bottom: 16px; font-size: 13px; color: #000000; display: flex; align-items: center; }
+    .contact-item .icon-badge { margin-right: 14px; width: 34px; height: 34px; }
+    .contact-item strong { font-weight: 700; font-size: 13px; color: #000000; }
+    .contact-item span { font-weight: 400; color: #000000; font-size: 13px; }
+    
+    .totals-table { width: 100%; border-collapse: collapse; font-size: 13px; font-weight: 600; }
+    .totals-table td { padding: 6px 0; text-align: right; }
+    .totals-table td:first-child { text-align: left; color: #000000; }
+    .totals-table .grand-row td { color: #659C25; font-size: 16px; font-weight: 800; padding-top: 12px; border-top: 1px dashed #999999; }
+
+    .footer-bar { background-color: #659C25; color: #ffffff; text-align: center; padding: 14px 20px; font-size: 13px; font-weight: 600; }
+  </style>
+</head>
+<body>
+  <div class="invoice-container">
+    <div class="inv-top-bar"></div>
+    
+    <!-- HEADER -->
+    <div class="inv-header">
+      <div class="inv-logo-cell">
+        <img src="https://jakharspowerpoint.com/images/logo.png" alt="Jakhar's Power Point" />
+      </div>
+      <div class="inv-title-cell">
+        <h1>INVOICE</h1>
+        <p>GSTIN - 08AAHCJ4532A1ZX</p>
+      </div>
+    </div>
+    
+    <div class="header-divider"></div>
+    
+    <!-- ROW 1: INVOICE DETAILS & BILLED TO -->
+    <div class="card-grid">
+      <div class="card-col">
+        <div class="inv-card">
+          <div class="card-head">
+            <div class="icon-badge"><img src="https://img.icons8.com/ios/24/559f1d/document.png" /></div>
+            <h3 class="card-title">INVOICE DETAILS</h3>
+          </div>
+          <div class="card-divider"></div>
+          <table class="info-table">
+            <tr><td class="lbl">Invoice No.</td><td class="sep">:</td><td class="val">JP/INV/2025/00085</td></tr>
+            <tr><td class="lbl">Invoice Date</td><td class="sep">:</td><td class="val">14/05/2025</td></tr>
+            <tr><td class="lbl">Invoice Time</td><td class="sep">:</td><td class="val">20:23:06</td></tr>
+            <tr><td class="lbl">Invoice Type</td><td class="sep">:</td><td class="val">Tax Invoice</td></tr>
+            <tr><td class="lbl">Transaction ID</td><td class="sep">:</td><td class="val">TXN250514001258</td></tr>
+            <tr><td class="lbl">Payment Method</td><td class="sep">:</td><td class="val">SES250514001258</td></tr>
+          </table>
+        </div>
+      </div>
+      <div class="card-col">
+        <div class="inv-card">
+          <div class="card-head">
+            <div class="icon-badge"><img src="https://img.icons8.com/ios/24/559f1d/user.png" /></div>
+            <h3 class="card-title">BILLED TO</h3>
+          </div>
+          <div class="card-divider"></div>
+          <table class="info-table">
+            <tr><td class="lbl">Customer Name</td><td class="sep">:</td><td class="val">Mohit Bairwa</td></tr>
+            <tr><td class="lbl">Customer ID</td><td class="sep">:</td><td class="val">CUS102548</td></tr>
+            <tr><td class="lbl">Mobile Number</td><td class="sep">:</td><td class="val">+91 87660 50469</td></tr>
+            <tr><td class="lbl">Email Address</td><td class="sep">:</td><td class="val">mohitbairwa@gmail.com</td></tr>
+            <tr><td class="lbl">GSTIN</td><td class="sep">:</td><td class="val">08AAHCJ4532A1ZX</td></tr>
+            <tr><td class="lbl">Billing Address</td><td class="sep">:</td><td class="val">Jaipur, Rajasthan - 302001</td></tr>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ROW 2: BILLED BY & STATION INFO -->
+    <div class="card-grid">
+      <div class="card-col">
+        <div class="inv-card">
+          <div class="card-head">
+            <div class="icon-badge"><img src="https://img.icons8.com/ios/24/559f1d/company.png" /></div>
+            <h3 class="card-title">BILLED BY</h3>
+          </div>
+          <div class="card-divider"></div>
+          <table class="info-table">
+            <tr><td class="lbl">Company Name</td><td class="sep">:</td><td class="val">JAKHAR'S POWER POINT</td></tr>
+            <tr><td class="lbl">GSTIN</td><td class="sep">:</td><td class="val">08AAHCJ4532A1ZX</td></tr>
+            <tr><td class="lbl">Email Address</td><td class="sep">:</td><td class="val">support@jakharspowerpoint.com</td></tr>
+            <tr><td class="lbl">Mobile Number</td><td class="sep">:</td><td class="val">+91 9216075705</td></tr>
+          </table>
+        </div>
+      </div>
+      <div class="card-col">
+        <div class="inv-card">
+          <div class="card-head">
+            <div class="icon-badge"><img src="https://img.icons8.com/ios/24/559f1d/marker.png" /></div>
+            <h3 class="card-title">STATION INFO</h3>
+          </div>
+          <div class="card-divider"></div>
+          <table class="info-table">
+            <tr><td class="lbl">Station Name</td><td class="sep">:</td><td class="val">RJ (Delhi) Hotel Quality India</td></tr>
+            <tr><td class="lbl">Station ID</td><td class="sep">:</td><td class="val">STN-3298</td></tr>
+            <tr><td class="lbl">Connector Type</td><td class="sep">:</td><td class="val">CCS2</td></tr>
+            <tr><td class="lbl">Power Rating</td><td class="sep">:</td><td class="val">60 kW DC</td></tr>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- CHARGES TABLE -->
+    <div class="items-wrapper">
+      <table class="items-table">
+        <thead>
+          <tr>
+            <th>Description</th>
+            <th>HSN Code</th>
+            <th>Price Per Unit (₹)</th>
+            <th>Unit Consumed (KWH)</th>
+            <th>Charged On (Date & Time)</th>
+            <th>Duration (HH:MM:SS)</th>
+            <th>Amount (₹)</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Service Charge</td>
+            <td>998729</td>
+            <td>₹ 21.00</td>
+            <td>41.060</td>
+            <td>14/05/2025<br/>20:00:05</td>
+            <td>00:36:37</td>
+            <td>₹ 862.06</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- BOTTOM ROW: CONTACT DETAILS & PAYMENT SUMMARY -->
+    <div class="bottom-grid">
+      <div class="bottom-col">
+        <h3 class="sec-h3">CONTACT DETAILS</h3>
+        <div class="contact-item">
+          <div class="icon-badge"><img src="https://img.icons8.com/ios/24/559f1d/domain.png" /></div>
+          <div><strong>Website</strong><br/><span>www.jakharspowerpoint.com</span></div>
+        </div>
+        <div class="contact-item">
+          <div class="icon-badge"><img src="https://img.icons8.com/ios/24/559f1d/new-post.png" /></div>
+          <div><strong>Email</strong><br/><span>support@jakharspowerpoint.com</span></div>
+        </div>
+        <div class="contact-item">
+          <div class="icon-badge"><img src="https://img.icons8.com/ios/24/559f1d/phone.png" /></div>
+          <div><strong>Support Number</strong><br/><span>+91 9216075705</span></div>
+        </div>
+      </div>
+      
+      <div class="bottom-col">
+        <h3 class="sec-h3">PAYMENT SUMMARY</h3>
+        <table class="totals-table">
+          <tr><td>Total</td><td>₹ 862.06</td></tr>
+          <tr><td>Charge Spot</td><td>₹ 0.00</td></tr>
+          <tr><td>CGST (9%)</td><td>₹ 77.59</td></tr>
+          <tr><td>SGST (9%)</td><td>₹ 77.59</td></tr>
+          <tr class="grand-row"><td>Grand Total</td><td>₹ 1,017.22</td></tr>
+        </table>
+      </div>
+    </div>
+
+    <!-- FOOTER -->
+    <div class="footer-bar">
+      &copy; 2026 Jakhar's Power Point. All Rights Reserved.
+    </div>
+  </div>
+</body>
+</html>

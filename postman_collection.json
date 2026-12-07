@@ -1,0 +1,153 @@
+{
+	"info": {
+		"name": "EV Charging APIs",
+		"schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+	},
+	"item": [
+		{
+			"name": "Create Booking",
+			"request": {
+				"method": "POST",
+				"header": [
+					{
+						"key": "Content-Type",
+						"value": "application/json"
+					}
+				],
+				"body": {
+					"mode": "raw",
+					"raw": "{\n    \"stationId\": 1,\n    \"chargerId\": 1,\n    \"userId\": \"DRV_001\",\n    \"startTime\": \"2024-06-25T10:00:00Z\"\n}"
+				},
+				"url": {
+					"raw": "http://localhost:8080/data/ev/bookings",
+					"protocol": "http",
+					"host": [
+						"localhost"
+					],
+					"port": "8080",
+					"path": [
+						"data",
+						"ev",
+						"bookings"
+					]
+				}
+			}
+		},
+		{
+			"name": "Start Charging",
+			"request": {
+				"method": "POST",
+				"header": [],
+				"url": {
+					"raw": "http://localhost:8080/data/ev/charging/{{bookingId}}/start",
+					"protocol": "http",
+					"host": [
+						"localhost"
+					],
+					"port": "8080",
+					"path": [
+						"data",
+						"ev",
+						"charging",
+						"{{bookingId}}",
+						"start"
+					]
+				}
+			}
+		},
+		{
+			"name": "Stop Charging",
+			"request": {
+				"method": "POST",
+				"header": [],
+				"url": {
+					"raw": "http://localhost:8080/data/ev/charging/{{bookingId}}/stop",
+					"protocol": "http",
+					"host": [
+						"localhost"
+					],
+					"port": "8080",
+					"path": [
+						"data",
+						"ev",
+						"charging",
+						"{{bookingId}}",
+						"stop"
+					]
+				}
+			}
+		},
+		{
+			"name": "Resume Charging",
+			"request": {
+				"method": "POST",
+				"header": [],
+				"url": {
+					"raw": "http://localhost:8080/data/ev/charging/{{bookingId}}/resume",
+					"protocol": "http",
+					"host": [
+						"localhost"
+					],
+					"port": "8080",
+					"path": [
+						"data",
+						"ev",
+						"charging",
+						"{{bookingId}}",
+						"resume"
+					]
+				}
+			}
+		},
+		{
+			"name": "Live Charging Status",
+			"request": {
+				"method": "GET",
+				"header": [],
+				"url": {
+					"raw": "http://localhost:8080/data/ev/charging/{{bookingId}}/live",
+					"protocol": "http",
+					"host": [
+						"localhost"
+					],
+					"port": "8080",
+					"path": [
+						"data",
+						"ev",
+						"charging",
+						"{{bookingId}}",
+						"live"
+					]
+				}
+			}
+		},
+		{
+			"name": "Past Charging Sessions",
+			"request": {
+				"method": "GET",
+				"header": [],
+				"url": {
+					"raw": "http://localhost:8080/data/ev/charging/{{bookingId}}/past",
+					"protocol": "http",
+					"host": [
+						"localhost"
+					],
+					"port": "8080",
+					"path": [
+						"data",
+						"ev",
+						"charging",
+						"{{bookingId}}",
+						"past"
+					]
+				}
+			}
+		}
+	],
+	"variable": [
+		{
+			"key": "bookingId",
+			"value": "12345"
+		}
+	]
+}

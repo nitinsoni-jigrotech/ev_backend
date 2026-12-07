@@ -1,0 +1,697 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>OCPP 1.6J Advanced Simulator</title>
+    <style>
+        :root {
+            --bg-color: #0f172a;
+            --panel-bg: #1e293b;
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+            --primary: #3b82f6;
+            --primary-hover: #2563eb;
+            --success: #22c55e;
+            --danger: #ef4444;
+            --danger-hover: #dc2626;
+            --warning: #f59e0b;
+            --border: #334155;
+            --log-sent: #60a5fa;
+            --log-recv: #34d399;
+            --log-sys: #fbbf24;
+            --log-err: #f87171;
+        }
+
+        body { 
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; 
+            padding: 20px; 
+            background-color: var(--bg-color); 
+            color: var(--text-main); 
+            margin: 0;
+            display: flex;
+            justify-content: center;
+        }
+
+        .container { 
+            width: 100%;
+            max-width: 1200px; 
+            display: grid;
+            grid-template-columns: 350px 1fr;
+            gap: 20px;
+        }
+
+        .panel {
+            background: var(--panel-bg); 
+            padding: 20px; 
+            border-radius: 12px; 
+            border: 1px solid var(--border);
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.5);
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+
+        h2, h3 { margin: 0 0 10px 0; color: var(--text-main); font-weight: 600; }
+        h2 { font-size: 1.5rem; border-bottom: 2px solid var(--border); padding-bottom: 15px; display: flex; align-items: center; justify-content: space-between;}
+        h3 { font-size: 1.1rem; color: var(--text-muted); }
+
+        .form-group { display: flex; flex-direction: column; gap: 5px; }
+        label { font-size: 0.85rem; font-weight: 500; color: var(--text-muted); }
+        input, select { 
+            padding: 10px; 
+            border-radius: 6px; 
+            border: 1px solid var(--border); 
+            background: #0f172a; 
+            color: var(--text-main); 
+            outline: none;
+            font-size: 0.9rem;
+            transition: border-color 0.2s;
+        }
+        input:focus, select:focus { border-color: var(--primary); }
+        
+        .row { display: flex; gap: 10px; }
+        .row > * { flex: 1; }
+
+        button { 
+            padding: 10px 15px; 
+            cursor: pointer; 
+            background: var(--primary); 
+            color: white; 
+            font-weight: 600; 
+            border: none; 
+            border-radius: 6px; 
+            transition: all 0.2s; 
+            font-size: 0.9rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 5px;
+        }
+        button:hover:not(:disabled) { background: var(--primary-hover); transform: translateY(-1px); }
+        button:disabled { background: var(--border); color: var(--text-muted); cursor: not-allowed; transform: none; }
+        .btn-danger { background: var(--danger); }
+        .btn-danger:hover:not(:disabled) { background: var(--danger-hover); }
+        .btn-success { background: var(--success); }
+        
+        .status-badge {
+            padding: 5px 10px;
+            border-radius: 20px;
+            font-size: 0.8rem;
+            font-weight: 600;
+            background: var(--border);
+            color: var(--text-muted);
+        }
+        .status-badge.connected { background: rgba(34, 197, 94, 0.2); color: var(--success); border: 1px solid var(--success); }
+        .status-badge.disconnected { background: rgba(239, 68, 68, 0.2); color: var(--danger); border: 1px solid var(--danger); }
+
+        .toggle-group {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 10px;
+            background: rgba(0,0,0,0.2);
+            border-radius: 6px;
+            border: 1px solid var(--border);
+        }
+        .toggle-group label { color: var(--text-main); font-size: 0.9rem; margin: 0; cursor: pointer; display: flex; align-items: center; gap: 8px;}
+        input[type="checkbox"] { width: 16px; height: 16px; cursor: pointer; accent-color: var(--primary); }
+
+        /* Logs Section */
+        .logs-wrapper {
+            display: flex;
+            flex-direction: column;
+            height: calc(100vh - 40px);
+        }
+        .logs-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+        .log-box { 
+            flex: 1;
+            overflow-y: auto; 
+            background: #020617; 
+            padding: 15px; 
+            font-family: 'Fira Code', 'Courier New', Courier, monospace; 
+            font-size: 13px; 
+            border-radius: 8px; 
+            border: 1px solid var(--border); 
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+        
+        .log-entry {
+            padding: 8px 12px;
+            border-radius: 6px;
+            background: rgba(255,255,255,0.03);
+            border-left: 3px solid var(--border);
+            word-wrap: break-word;
+        }
+        .log-time { color: var(--text-muted); font-size: 0.8em; margin-right: 10px; }
+        .log-sent { border-left-color: var(--log-sent); }
+        .log-sent .log-dir { color: var(--log-sent); font-weight: bold; }
+        .log-recv { border-left-color: var(--log-recv); }
+        .log-recv .log-dir { color: var(--log-recv); font-weight: bold; }
+        .log-sys { border-left-color: var(--log-sys); color: var(--log-sys); }
+        .log-err { border-left-color: var(--log-err); color: var(--log-err); background: rgba(239, 68, 68, 0.1); }
+        
+        .log-payload {
+            margin-top: 5px;
+            color: #cbd5e1;
+            white-space: pre-wrap;
+        }
+
+        .meter-stats {
+            background: rgba(59, 130, 246, 0.1);
+            border: 1px solid var(--primary);
+            padding: 10px;
+            border-radius: 6px;
+            display: none;
+            text-align: center;
+        }
+        .meter-stats.active { display: block; }
+        .meter-value { font-size: 1.5rem; font-weight: bold; color: var(--primary); }
+
+        ::-webkit-scrollbar { width: 8px; height: 8px; }
+        ::-webkit-scrollbar-track { background: var(--bg-color); }
+        ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: var(--text-muted); }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- Left Sidebar: Controls -->
+        <div class="panel" style="overflow-y: auto; height: calc(100vh - 40px);">
+            <h2>
+                Simulator 
+                <span id="statusIndicator" class="status-badge disconnected">Disconnected</span>
+            </h2>
+            
+            <div class="form-group">
+                <label>WebSocket URL</label>
+                <input type="text" id="serverUrl" value="wss://dev-socket.jakharspowerpoint.com/1" placeholder="ws://localhost:8081">
+            </div>
+            
+            <div class="row">
+                <div class="form-group">
+                    <label>Station ID</label>
+                    <input type="text" id="stationId" value="ST-SIM-01">
+                </div>
+                <div class="form-group">
+                    <label>Password (Basic Auth)</label>
+                    <input type="password" id="password" placeholder="Optional">
+                </div>
+            </div>
+
+            <div class="row" style="margin-top: 5px;">
+                <button id="btnConnect" onclick="connect()">Connect</button>
+                <button id="btnDisconnect" onclick="disconnect()" class="btn-danger" disabled>Disconnect</button>
+            </div>
+
+            <hr style="border: 0; border-top: 1px solid var(--border); margin: 10px 0;">
+
+            <h3>Automation Settings</h3>
+            <div class="toggle-group">
+                <label><input type="checkbox" id="autoBoot" checked> Auto BootNotification</label>
+            </div>
+            <div class="toggle-group">
+                <label><input type="checkbox" id="autoHeartbeat" checked> Auto Heartbeat</label>
+                <input type="number" id="hbInterval" value="60" style="width:50px; padding: 2px;" title="Seconds" min="1"> s
+            </div>
+            <div class="toggle-group" style="border-color: var(--primary);">
+                <label title="Automatically sends StartTransaction and MeterValues when Server requests RemoteStartTransaction">
+                    <input type="checkbox" id="autoTransaction" checked> Auto Remote Start/Stop ⚡
+                </label>
+            </div>
+            <div class="toggle-group" style="border-color: var(--primary);">
+                <label>Meter Interval</label>
+                <input type="number" id="meterIntervalSecs" value="5" style="width:50px; padding: 2px;" title="Seconds" min="1"> s
+            </div>
+
+            <div id="activeTransactionPanel" class="meter-stats">
+                <div style="font-size: 0.85rem; color: var(--text-muted);">Active Transaction</div>
+                <div id="activeTxId" style="font-weight: bold; margin-bottom: 5px;">-</div>
+                <div class="meter-value" id="currentMeter">0 Wh</div>
+            </div>
+
+            <hr style="border: 0; border-top: 1px solid var(--border); margin: 10px 0;">
+
+            <h3>Manual Actions</h3>
+            <button onclick="sendBootNotification()" id="btnBoot" disabled>Send BootNotification</button>
+            <button onclick="sendHeartbeat()" id="btnHeartbeat" disabled>Send Heartbeat</button>
+            
+            <div class="row">
+                <button onclick="sendStatusNotification('Available')" id="btnStatusAvail" disabled>Status: Available</button>
+                <button onclick="sendStatusNotification('Preparing')" id="btnStatusPrep" disabled>Status: Preparing</button>
+            </div>
+            <div class="row">
+                <button onclick="sendStatusNotification('Charging')" id="btnStatusChg" disabled>Status: Charging</button>
+                <button onclick="sendStatusNotification('Finishing')" id="btnStatusFin" disabled>Status: Finishing</button>
+            </div>
+
+            <div class="form-group" style="margin-top: 10px;">
+                <label>ID Tag for Authorization</label>
+                <div class="row">
+                    <input type="text" id="idTag" value="AABBCCDD">
+                    <button onclick="sendAuthorize()" id="btnAuthorize" disabled>Authorize</button>
+                </div>
+            </div>
+            
+            <div class="form-group" style="margin-top: 10px; margin-bottom: 10px;">
+                <label>Manual Meter Value (Wh)</label>
+                <div class="row">
+                    <input type="number" id="manualMeterValue" value="100">
+                    <button onclick="sendManualMeterValue()" id="btnManualMeter" disabled>Send Meter</button>
+                </div>
+            </div>
+            
+            <div class="row">
+                <button onclick="startTransaction()" id="btnStart" class="btn-success" disabled>Start Tx</button>
+                <button onclick="stopTransaction()" id="btnStop" class="btn-danger" disabled>Stop Tx</button>
+            </div>
+        </div>
+
+        <!-- Right Side: Logs -->
+        <div class="panel logs-wrapper">
+            <div class="logs-header">
+                <h2>Message Logs</h2>
+                <div class="row" style="width: auto;">
+                    <button onclick="sendRawMessage()" id="btnRaw" disabled style="background: var(--border);">Send Raw JSON</button>
+                    <button onclick="clearLogs()" class="btn-danger">Clear Logs</button>
+                </div>
+            </div>
+            <div id="logs" class="log-box">
+                <div class="log-entry log-sys">Welcome to OCPP 1.6J Simulator. Configure settings on the left and click Connect.</div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let ws = null;
+        let messageId = 1;
+        let pendingCalls = {};
+        
+        let heartbeatInterval = null;
+        let meterInterval = null;
+        
+        let currentTransactionId = null;
+        let meterValue = 0;
+        let connectorId = 1;
+
+        function log(message, type, payload = null) {
+            const logs = document.getElementById('logs');
+            const time = new Date().toLocaleTimeString('en-US', { hour12: false, hour: "numeric", minute: "numeric", second: "numeric", fractionalSecondDigits: 3 });
+            
+            let html = `<div class="log-entry log-${type}">`;
+            html += `<span class="log-time">[${time}]</span>`;
+            
+            if (type === 'sent') html += `<span class="log-dir">UP ⬆️</span> ${message}`;
+            else if (type === 'recv') html += `<span class="log-dir">DOWN ⬇️</span> ${message}`;
+            else html += message;
+
+            if (payload) {
+                html += `<div class="log-payload">${JSON.stringify(payload, null, 2)}</div>`;
+            }
+            html += `</div>`;
+            
+            const isScrolledToBottom = logs.scrollHeight - logs.clientHeight <= logs.scrollTop + 50;
+            logs.innerHTML += html;
+            if (isScrolledToBottom) {
+                logs.scrollTop = logs.scrollHeight;
+            }
+        }
+
+        function clearLogs() {
+            document.getElementById('logs').innerHTML = '';
+        }
+
+        function updateUI(connected) {
+            document.getElementById('btnConnect').disabled = connected;
+            document.getElementById('btnDisconnect').disabled = !connected;
+            
+            const statusInd = document.getElementById('statusIndicator');
+            statusInd.className = `status-badge ${connected ? 'connected' : 'disconnected'}`;
+            statusInd.innerText = connected ? 'Connected' : 'Disconnected';
+            
+            const actionBtns = ['btnBoot', 'btnHeartbeat', 'btnStatusAvail', 'btnStatusPrep', 'btnStatusChg', 'btnStatusFin', 'btnAuthorize', 'btnStart', 'btnStop', 'btnRaw', 'btnManualMeter'];
+            actionBtns.forEach(id => document.getElementById(id).disabled = !connected);
+        }
+
+        function connect() {
+            let url = document.getElementById('serverUrl').value.trim();
+            const stationId = document.getElementById('stationId').value.trim();
+            const password = document.getElementById('password').value.trim();
+            
+            if(!url || !stationId) {
+                alert("Please enter Server URL and Station ID");
+                return;
+            }
+            
+            // Handle Basic Auth if password provided
+            if (password) {
+                try {
+                    const urlObj = new URL(url);
+                    urlObj.username = stationId;
+                    urlObj.password = password;
+                    url = urlObj.toString();
+                } catch(e) {
+                    log(`Invalid URL format: ${e.message}`, 'err');
+                    return;
+                }
+            }
+            
+            const fullUrl = url.endsWith('/') ? `${url}${stationId}` : `${url}/${stationId}`;
+            log(`Connecting to ${fullUrl}...`, 'sys');
+            
+            try {
+                ws = new WebSocket(fullUrl, ['ocpp1.6']);
+                
+                ws.onopen = () => {
+                    log('WebSocket Connection Opened Successfully!', 'sys');
+                    updateUI(true);
+                    if (document.getElementById('autoBoot').checked) {
+                        sendBootNotification();
+                    }
+                };
+
+                ws.onmessage = (event) => {
+                    handleIncomingMessage(event.data);
+                };
+
+                ws.onclose = (event) => {
+                    log(`Disconnected from server. Code: ${event.code}, Reason: ${event.reason || 'None'}`, 'err');
+                    cleanup();
+                };
+
+                ws.onerror = (error) => {
+                    log(`WebSocket Error! Check if server is running and reachable.`, 'err');
+                };
+            } catch (e) {
+                log(`Error: ${e.message}`, 'err');
+            }
+        }
+
+        function disconnect() {
+            if (ws) ws.close();
+        }
+
+        function cleanup() {
+            ws = null;
+            pendingCalls = {};
+            updateUI(false);
+            if (heartbeatInterval) clearInterval(heartbeatInterval);
+            if (meterInterval) clearInterval(meterInterval);
+            document.getElementById('activeTransactionPanel').classList.remove('active');
+            currentTransactionId = null;
+        }
+
+        function sendMessage(action, payload) {
+            if (!ws || ws.readyState !== WebSocket.OPEN) {
+                log('Cannot send message, not connected.', 'err');
+                return null;
+            }
+            const msgId = (messageId++).toString();
+            const msg = [2, msgId, action, payload];
+            
+            pendingCalls[msgId] = action; // Remember what this call was for
+            
+            log(`CALL [${action}]`, 'sent', payload);
+            ws.send(JSON.stringify(msg));
+            return msgId;
+        }
+
+        function sendCallResult(msgId, payload) {
+            const msg = [3, msgId, payload];
+            log(`CALLRESULT for [${msgId}]`, 'sent', payload);
+            ws.send(JSON.stringify(msg));
+        }
+
+        function sendCallError(msgId, errorCode, errorDescription, errorDetails = {}) {
+            const msg = [4, msgId, errorCode, errorDescription, errorDetails];
+            log(`CALLERROR for [${msgId}]`, 'err', {errorCode, errorDescription});
+            ws.send(JSON.stringify(msg));
+        }
+
+        // ---------- Message Handlers ---------- //
+
+        function handleIncomingMessage(dataStr) {
+            let msg;
+            try {
+                msg = JSON.parse(dataStr);
+            } catch (e) {
+                log('Received invalid JSON', 'err', dataStr);
+                return;
+            }
+            
+            const msgTypeId = msg[0];
+            
+            if (msgTypeId === 2) {
+                // CALL from Server
+                const msgId = msg[1];
+                const action = msg[2];
+                const payload = msg[3];
+                
+                log(`CALL [${action}]`, 'recv', payload);
+                
+                handleServerCall(msgId, action, payload);
+                
+            } else if (msgTypeId === 3) {
+                // CALLRESULT from Server
+                const msgId = msg[1];
+                const payload = msg[2];
+                const action = pendingCalls[msgId] || 'Unknown';
+                delete pendingCalls[msgId];
+                
+                log(`CALLRESULT [${action}]`, 'recv', payload);
+                
+                handleServerResponse(action, payload);
+                
+            } else if (msgTypeId === 4) {
+                // CALLERROR from Server
+                const msgId = msg[1];
+                const errorCode = msg[2];
+                const action = pendingCalls[msgId] || 'Unknown';
+                delete pendingCalls[msgId];
+                
+                log(`CALLERROR [${action}] - ${errorCode}`, 'err', { description: msg[3], details: msg[4] });
+            }
+        }
+
+        function handleServerCall(msgId, action, payload) {
+            const autoTx = document.getElementById('autoTransaction').checked;
+
+            if (action === 'RemoteStartTransaction') {
+                sendCallResult(msgId, { status: "Accepted" });
+                
+                if (autoTx) {
+                    if (currentTransactionId) {
+                        log('Ignoring auto-start because a transaction is already active.', 'sys');
+                        return;
+                    }
+                    log('Auto-starting transaction due to RemoteStartTransaction...', 'sys');
+                    setTimeout(() => {
+                        const idTag = payload.idTag;
+                        startTransaction(idTag);
+                    }, 500);
+                }
+            } 
+            else if (action === 'RemoteStopTransaction') {
+                sendCallResult(msgId, { status: "Accepted" });
+                
+                if (autoTx) {
+                    log('Auto-stopping transaction due to RemoteStopTransaction...', 'sys');
+                    setTimeout(() => {
+                        stopTransaction(payload.transactionId);
+                    }, 500);
+                }
+            }
+            else if (action === 'SetChargingProfile') {
+                sendCallResult(msgId, { status: "Accepted" });
+                log('Accepted SetChargingProfile from server.', 'sys');
+            }
+            else if (action === 'Reset') {
+                sendCallResult(msgId, { status: "Accepted" });
+                log('Server requested Reset. Disconnecting...', 'sys');
+                setTimeout(() => disconnect(), 1000);
+            }
+            else {
+                // Default unsupported
+                sendCallError(msgId, "NotImplemented", `Action ${action} is not supported by this simulator.`);
+            }
+        }
+
+        function handleServerResponse(action, payload) {
+            if (action === 'BootNotification' && payload.status === 'Accepted') {
+                let interval = document.getElementById('hbInterval').value;
+                if (!interval) interval = payload.interval || 60;
+                log(`Boot accepted. Setting heartbeat interval to ${interval}s`, 'sys');
+                
+                if (document.getElementById('autoHeartbeat').checked) {
+                    if (heartbeatInterval) clearInterval(heartbeatInterval);
+                    heartbeatInterval = setInterval(sendHeartbeat, interval * 1000);
+                }
+                sendStatusNotification('Available');
+            }
+            else if (action === 'StartTransaction' && payload.idTagInfo && payload.idTagInfo.status === 'Accepted') {
+                currentTransactionId = payload.transactionId;
+                document.getElementById('activeTransactionPanel').classList.add('active');
+                document.getElementById('activeTxId').innerText = `Tx ID: ${currentTransactionId}`;
+                document.getElementById('currentMeter').innerText = `${meterValue} Wh`;
+                
+                sendStatusNotification('Charging');
+                
+                if (document.getElementById('autoTransaction').checked) {
+                    const mInt = document.getElementById('meterIntervalSecs').value || 5;
+                    startMeterValues(parseInt(mInt)); // Send meter values every N seconds
+                }
+            }
+            else if (action === 'StartTransaction' && payload.idTagInfo && payload.idTagInfo.status !== 'Accepted') {
+                log(`Transaction rejected by server: ${payload.idTagInfo.status}`, 'err');
+                sendStatusNotification('Finishing');
+                setTimeout(() => sendStatusNotification('Available'), 1000);
+            }
+            else if (action === 'StopTransaction') {
+                currentTransactionId = null;
+                document.getElementById('activeTransactionPanel').classList.remove('active');
+                if (meterInterval) {
+                    clearInterval(meterInterval);
+                    meterInterval = null;
+                }
+                sendStatusNotification('Available');
+            }
+        }
+
+        // ---------- Action Senders ---------- //
+
+        function sendBootNotification() {
+            sendMessage("BootNotification", {
+                chargePointVendor: "OcppWeb",
+                chargePointModel: "Simulator",
+                firmwareVersion: "1.0.0"
+            });
+        }
+
+        function sendHeartbeat() {
+            sendMessage("Heartbeat", {});
+        }
+
+        function sendStatusNotification(status) {
+            sendMessage("StatusNotification", {
+                connectorId: connectorId,
+                errorCode: "NoError",
+                status: status,
+                timestamp: new Date().toISOString()
+            });
+        }
+
+        function sendManualMeterValue() {
+            if (!currentTransactionId) {
+                log('No active transaction to send meter value for.', 'err');
+                return;
+            }
+            const manualValue = document.getElementById('manualMeterValue').value;
+            meterValue = parseInt(manualValue) || 0;
+            document.getElementById('currentMeter').innerText = `${meterValue} Wh`;
+            
+            sendMessage("MeterValues", {
+                connectorId: connectorId,
+                transactionId: currentTransactionId,
+                meterValue: [{
+                    timestamp: new Date().toISOString(),
+                    sampledValue: [{
+                        value: meterValue.toString(),
+                        context: "Sample.Periodic",
+                        format: "Raw",
+                        measurand: "Energy.Active.Import.Register",
+                        unit: "Wh"
+                    }]
+                }]
+            });
+        }
+
+        function sendAuthorize() {
+            const idTag = document.getElementById('idTag').value || "DEADBEEF";
+            sendMessage("Authorize", { idTag: idTag });
+        }
+
+        function startTransaction(overrideIdTag) {
+            if (currentTransactionId) {
+                log('A transaction is already active!', 'err');
+                return;
+            }
+            const idTag = overrideIdTag || document.getElementById('idTag').value || "DEADBEEF";
+            
+            sendStatusNotification('Preparing');
+            
+            setTimeout(() => {
+                sendMessage("StartTransaction", {
+                    connectorId: connectorId,
+                    idTag: idTag,
+                    meterStart: meterValue,
+                    timestamp: new Date().toISOString()
+                });
+            }, 500);
+        }
+
+        function stopTransaction(overrideTxId) {
+            if (!currentTransactionId && !overrideTxId) {
+                log('No active transaction to stop.', 'err');
+                return;
+            }
+            
+            sendStatusNotification('Finishing');
+            
+            setTimeout(() => {
+                sendMessage("StopTransaction", {
+                    meterStop: meterValue,
+                    timestamp: new Date().toISOString(),
+                    transactionId: overrideTxId || currentTransactionId,
+                    reason: "Local"
+                });
+            }, 500);
+        }
+
+        function startMeterValues(intervalSecs) {
+            if (meterInterval) clearInterval(meterInterval);
+            
+            meterInterval = setInterval(() => {
+                if (!currentTransactionId) return;
+                
+                meterValue += Math.floor(Math.random() * 50) + 100; // Increment 100-150 Wh
+                document.getElementById('currentMeter').innerText = `${meterValue} Wh`;
+                
+                sendMessage("MeterValues", {
+                    connectorId: connectorId,
+                    transactionId: currentTransactionId,
+                    meterValue: [{
+                        timestamp: new Date().toISOString(),
+                        sampledValue: [{
+                            value: meterValue.toString(),
+                            context: "Sample.Periodic",
+                            format: "Raw",
+                            measurand: "Energy.Active.Import.Register",
+                            unit: "Wh"
+                        }]
+                    }]
+                });
+            }, intervalSecs * 1000);
+        }
+
+        function sendRawMessage() {
+            const raw = prompt("Enter full JSON array (e.g. [2, 'id', 'Heartbeat', {}]):");
+            if (raw) {
+                try {
+                    const parsed = JSON.parse(raw);
+                    log(`Raw Send`, 'sent', parsed);
+                    ws.send(raw);
+                } catch(e) {
+                    alert("Invalid JSON!");
+                }
+            }
+        }
+    </script>
+</body>
+</html>

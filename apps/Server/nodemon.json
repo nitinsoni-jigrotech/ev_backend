@@ -1,0 +1,6 @@
+{
+  "watch": ["src", "../../packages/base/src", "../../packages/core/src"],
+  "ext": "ts,js",
+  "ignore": ["**/dist/**", "**/node_modules/**"],
+  "exec": "pnpm --dir ../../ --filter @citrineos/base --filter @citrineos/core --filter @citrineos/server build && npx cross-env CONFIG_CITRINEOS_WIPE_FILE_ON_START=false node --inspect=0.0.0.0:9229 ./dist/index.js"
+}

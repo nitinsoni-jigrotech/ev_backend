@@ -1,0 +1,282 @@
+@AsDataEndpoint('bookings/:bookingId/invoice/download' as unknown as Namespace, HttpMethod.Get)
+  async downloadAdminBookingInvoice(request: FastifyRequest<{ Params: { bookingId: string } }>, reply: FastifyReply): Promise<void> {
+    const booking = await Booking.findByPk((request.params as any).bookingId);
+    if (!booking) {
+      return reply.code(404).send(GlobalResponse.error('Booking not found', 404));
+    }
+
+    const invoice = await EvAppDataApi.ensureBookingInvoice(booking.toJSON() as any);
+    const station = booking.stationId ? await Station.findByPk(booking.stationId) : null;
+    const user = (booking.userId ? await User.findByPk(booking.userId) : null) as any;
+
+    const formatDate = (date: Date | string | undefined) => {
+      if (!date) return 'N/A';
+      return new Date(date).toLocaleDateString('en-IN', {
+        timeZone: 'Asia/Kolkata',
+        day: '2-digit',
+        month: 'short',
+        year: 'numeric',
+      });
+    };
+
+    const issueDate = formatDate(invoice.issuedAt || booking.createdAt || new Date());
+    const formattedInvoiceNumber = (invoice.invoiceNumber || '').replace(/^INV-/, 'INV-2026-');
+
+    const clientName = user?.name || user?.businessName || invoice.clientName || 'Customer';
+    const clientEmail = user?.email || 'N/A';
+    const clientMobile = user?.mobile || user?.phone || 'N/A';
+
+    const stationName = station?.name || invoice.businessName || 'Jakhar charger';
+    const connectorName = booking.connectorId ? `Connector ${booking.connectorId}` : 'Connector 1';
+
+    const b = booking.toJSON() as any;
+    const durationHours = Math.floor((b.durationMinutes || 0) / 60);
+    const durationMins = (b.durationMinutes || 0) % 60;
+    const durationSecs = (b.durationSeconds || 0) % 60;
+    const durationStr = `${durationHours.toString().padStart(2, '0')}:${durationMins.toString().padStart(2, '0')}:${durationSecs.toString().padStart(2, '0')}`;
+
+    let fontPaths: { regular: string; bold: string; italic: string } | null = null;
+    try {
+      fontPaths = await EvAppDataApi.ensureFonts();
+    } catch (err) {
+      console.error('Failed to ensure fonts:', err);
+    }
+
+    return new Promise<void>((resolve, reject) => {
+      const doc = new PDFDocument({ margin: 40, size: 'A4' });
+
+      if (fontPaths) {
+        try {
+          doc.registerFont('Roboto', fontPaths.regular);
+          doc.registerFont('Roboto-Bold', fontPaths.bold);
+          doc.registerFont('Roboto-Italic', fontPaths.italic);
+        } catch (err) {
+          console.error('Error registering fonts:', err);
+        }
+      }
+
+      const getFont = (f: string) => {
+        if (!fontPaths) return f;
+        if (f === 'Helvetica') return 'Roboto';
+        if (f === 'Helvetica-Bold') return 'Roboto-Bold';
+        if (f === 'Helvetica-Oblique') return 'Roboto-Italic';
+        return f;
+      };
+
+      const buffers: Buffer[] = [];
+      doc.on('data', (chunk: any) => buffers.push(chunk));
+      doc.on('end', () => {
+        const pdfBuffer = Buffer.concat(buffers);
+        reply.header('Content-Type', 'application/pdf');
+        reply.header('Content-Disposition', `attachment; filename="invoice-${formattedInvoiceNumber}.pdf"`);
+        reply.send(pdfBuffer);
+        resolve();
+      });
+      doc.on('error', (err: any) => {
+        reject(err);
+      });
+
+      // Top Green Border Accent
+      doc.rect(40, 40, 515, 4).fill('#5da70d');
+
+      // Draw Brand Logo (Top Left)
+      const candidateLogoPaths = [
+        path.join(process.cwd(), 'apps', 'Server', 'logo_invoice.png'),
+        path.join(process.cwd(), 'logo_invoice.png'),
+        path.resolve(fileURLToPath(import.meta.url), '../../../../../../../apps/Server/logo_invoice.png')
+      ];
+      const logoPath = candidateLogoPaths.find(p => fs.existsSync(p));
+      if (logoPath) {
+        try {
+          doc.image(logoPath, 45, 55, { height: 45 });
+        } catch (imgErr) {
+          drawFallbackLogo();
+        }
+      } else {
+        drawFallbackLogo();
+      }
+
+      function drawFallbackLogo() {
+        doc.circle(68, 75, 20).lineWidth(3).stroke('#5da70d');
+        doc.fillColor('#1c3d13').fontSize(16).font(getFont('Helvetica-Bold')).text('J', 63, 69);
+        doc.fillColor('#1c3d13').fontSize(18).font(getFont('Helvetica-Bold')).text("JAKHAR'S", 100, 60);
+        doc.strokeColor('#5da70d').lineWidth(1).moveTo(100, 80).lineTo(220, 80).stroke();
+        doc.fillColor('#5da70d').fontSize(8).font(getFont('Helvetica-Bold')).text("POWER POINT", 130, 84);
+      }
+
+      // Top Right Header Title
+      doc.fillColor('#5da70d').fontSize(22).font(getFont('Helvetica-Bold')).text('INVOICE', 380, 55, { align: 'right', width: 175 });
+      doc.fillColor('#718096').fontSize(9).font(getFont('Helvetica')).text('Invoice Type: Service Invoice', 380, 82, { align: 'right', width: 175 });
+
+      // Divider line
+      doc.strokeColor('#e2e8f0').lineWidth(1).moveTo(40, 105).lineTo(555, 105).stroke();
+
+      // ---- 4 META INFO CARDS (2x2 Grid) ----
+      const cardW = 250;
+      const cardH = 75;
+      const col1X = 40;
+      const col2X = 305;
+      const row1Y = 115;
+      const row2Y = 200;
+
+      // Card 1: INVOICE DETAILS
+      doc.roundedRect(col1X, row1Y, cardW, cardH, 6).strokeColor('#e2e8f0').lineWidth(0.8).stroke();
+      doc.circle(col1X + 18, row1Y + 18, 9).fill('#5da70d');
+      doc.fillColor('#ffffff').fontSize(8).font(getFont('Helvetica-Bold')).text('i', col1X + 16, row1Y + 13);
+      doc.fillColor('#5da70d').fontSize(10).font(getFont('Helvetica-Bold')).text('INVOICE DETAILS:', col1X + 32, row1Y + 13);
+
+      doc.fillColor('#718096').fontSize(9).font(getFont('Helvetica-Bold')).text('Invoice No.', col1X + 12, row1Y + 34);
+      doc.fillColor('#1a202c').text(`: ${formattedInvoiceNumber}`, col1X + 80, row1Y + 34);
+      doc.fillColor('#718096').text('Invoice Date', col1X + 12, row1Y + 50);
+      doc.fillColor('#1a202c').text(`: ${issueDate}`, col1X + 80, row1Y + 50);
+
+      // Card 2: BILLED TO
+      doc.roundedRect(col2X, row1Y, cardW, cardH, 6).strokeColor('#e2e8f0').lineWidth(0.8).stroke();
+      doc.circle(col2X + 18, row1Y + 18, 9).fill('#5da70d');
+      doc.fillColor('#ffffff').fontSize(8).font(getFont('Helvetica-Bold')).text('u', col2X + 16, row1Y + 13);
+      doc.fillColor('#5da70d').fontSize(10).font(getFont('Helvetica-Bold')).text('BILLED TO:', col2X + 32, row1Y + 13);
+
+      doc.fillColor('#718096').fontSize(9).font(getFont('Helvetica-Bold')).text('Name', col2X + 12, row1Y + 32);
+      doc.fillColor('#1a202c').text(`: ${clientName}`, col2X + 70, row1Y + 32, { width: 170, height: 12 });
+      doc.fillColor('#718096').text('Email ID', col2X + 12, row1Y + 45);
+      doc.fillColor('#1a202c').text(`: ${clientEmail}`, col2X + 70, row1Y + 45, { width: 170, height: 12 });
+      doc.fillColor('#718096').text('Contact No', col2X + 12, row1Y + 58);
+      doc.fillColor('#1a202c').text(`: ${clientMobile}`, col2X + 70, row1Y + 58);
+
+      // Card 3: BILLED BY
+      doc.roundedRect(col1X, row2Y, cardW, cardH, 6).strokeColor('#e2e8f0').lineWidth(0.8).stroke();
+      doc.circle(col1X + 18, row2Y + 18, 9).fill('#5da70d');
+      doc.fillColor('#ffffff').fontSize(8).font(getFont('Helvetica-Bold')).text('b', col1X + 16, row2Y + 13);
+      doc.fillColor('#5da70d').fontSize(10).font(getFont('Helvetica-Bold')).text('BILLED BY:', col1X + 32, row2Y + 13);
+
+      doc.fillColor('#718096').fontSize(8.5).font(getFont('Helvetica-Bold')).text('Name', col1X + 12, row2Y + 32);
+      doc.fillColor('#1a202c').text(`: JAKHAR'S POWER POINT`, col1X + 60, row2Y + 32);
+      doc.fillColor('#718096').text('GSTIN', col1X + 12, row2Y + 44);
+      doc.fillColor('#1a202c').text(`: 08AAHCJ4532A1ZX`, col1X + 60, row2Y + 44);
+      doc.fillColor('#718096').text('Address', col1X + 12, row2Y + 56);
+      doc.fillColor('#1a202c').fontSize(7.5).text(`: 3/5 A, Indra Nagar Yojna, Kudi, Jodhpur`, col1X + 60, row2Y + 56, { width: 180 });
+
+      // Card 4: STATION INFO
+      doc.roundedRect(col2X, row2Y, cardW, cardH, 6).strokeColor('#e2e8f0').lineWidth(0.8).stroke();
+      doc.circle(col2X + 18, row2Y + 18, 9).fill('#5da70d');
+      doc.fillColor('#ffffff').fontSize(8).font(getFont('Helvetica-Bold')).text('s', col2X + 16, row2Y + 13);
+      doc.fillColor('#5da70d').fontSize(10).font(getFont('Helvetica-Bold')).text('STATION INFO:', col2X + 32, row2Y + 13);
+
+      doc.fillColor('#718096').fontSize(9).font(getFont('Helvetica-Bold')).text('Name', col2X + 12, row2Y + 34);
+      doc.fillColor('#1a202c').text(`: ${stationName}`, col2X + 80, row2Y + 34, { width: 160 });
+      doc.fillColor('#718096').text('Charge Spot', col2X + 12, row2Y + 50);
+      doc.fillColor('#1a202c').text(`: ${connectorName}`, col2X + 80, row2Y + 50);
+
+      // ---- 7-COLUMN GREEN HEADER TABLE ----
+      const tableTop = 290;
+      doc.rect(40, tableTop, 515, 24).fill('#5da70d');
+
+      doc.fillColor('#ffffff').fontSize(7.5).font(getFont('Helvetica-Bold'));
+      doc.text('DESCRIPTION', 45, tableTop + 8, { width: 100 });
+      doc.text('HSN CODE', 145, tableTop + 8, { width: 45, align: 'center' });
+      doc.text('PRICE PER UNIT (\u20B9)', 190, tableTop + 8, { width: 65, align: 'center' });
+      doc.text('UNIT CONSUMED (KWH)', 255, tableTop + 8, { width: 70, align: 'center' });
+      doc.text('CHARGED ON (DATE & TIME)', 325, tableTop + 8, { width: 85, align: 'center' });
+      doc.text('DURATION (HH:MM:SS)', 410, tableTop + 8, { width: 75, align: 'center' });
+      doc.text('AMOUNT (\u20B9)', 485, tableTop + 8, { width: 65, align: 'right' });
+
+      // Table Rows
+      let rowY = tableTop + 24;
+      doc.fontSize(8).font(getFont('Helvetica')).fillColor('#2d3748');
+
+      const itemsList = invoice.items || [];
+      for (const item of itemsList) {
+        doc.strokeColor('#edf2f7').lineWidth(0.5).moveTo(40, rowY + 22).lineTo(555, rowY + 22).stroke();
+
+        const qtyVal = item.qty !== undefined ? item.qty : (item.chargingQuantity ?? 1);
+        const unitPriceStr = item.unitPrice ? `\u20B9 ${Number(item.unitPrice).toFixed(2)}` : '\u20B9 0.00';
+        const amountStr = `\u20B9 ${Number(item.amount || 0).toFixed(2)}`;
+
+        doc.text(item.description || 'Charging Service', 45, rowY + 6, { width: 100 });
+        doc.text('998729', 145, rowY + 6, { width: 45, align: 'center' });
+        doc.text(unitPriceStr, 190, rowY + 6, { width: 65, align: 'center' });
+        doc.text(String(qtyVal), 255, rowY + 6, { width: 70, align: 'center' });
+        doc.text(issueDate, 325, rowY + 6, { width: 85, align: 'center' });
+        doc.text(durationStr, 410, rowY + 6, { width: 75, align: 'center' });
+        doc.text(amountStr, 485, rowY + 6, { width: 65, align: 'right' });
+
+        rowY += 22;
+      }
+
+      // ---- FINANCIAL TOTALS & CONTACT INFO (2 Columns) ----
+      const totalsY = rowY + 15;
+
+      // Left Column: Contact Links with Icons
+      doc.circle(48, totalsY + 6, 7).fill('#5da70d');
+      doc.fillColor('#ffffff').fontSize(7).font(getFont('Helvetica-Bold')).text('w', 45, totalsY + 3);
+      doc.fillColor('#2d3748').fontSize(8.5).font(getFont('Helvetica-Bold')).text('Website', 60, totalsY + 2);
+      doc.fillColor('#3182ce').fontSize(8).font(getFont('Helvetica')).text('www.jakharspowerpoint.com', 60, totalsY + 12);
+
+      doc.circle(48, totalsY + 32, 7).fill('#5da70d');
+      doc.fillColor('#ffffff').fontSize(7).font(getFont('Helvetica-Bold')).text('@', 44, totalsY + 29);
+      doc.fillColor('#2d3748').fontSize(8.5).font(getFont('Helvetica-Bold')).text('Email', 60, totalsY + 28);
+      doc.fillColor('#3182ce').fontSize(8).font(getFont('Helvetica')).text('support@jakharspowerpoint.com', 60, totalsY + 38);
+
+      doc.circle(48, totalsY + 58, 7).fill('#5da70d');
+      doc.fillColor('#ffffff').fontSize(7).font(getFont('Helvetica-Bold')).text('p', 45, totalsY + 55);
+      doc.fillColor('#2d3748').fontSize(8.5).font(getFont('Helvetica-Bold')).text('Contact Number', 60, totalsY + 54);
+      doc.fillColor('#2d3748').fontSize(8).font(getFont('Helvetica')).text('+91 9216075705', 60, totalsY + 64);
+
+      // Right Column: Totals
+      const subTotal = Number(invoice.subTotal || 0);
+      const gstPercent = Number(invoice.gstPercent || 18);
+      const cgstVal = Math.round((invoice.gstAmount ? invoice.gstAmount / 2 : (subTotal * (gstPercent / 2) / 100)) * 100) / 100;
+      const sgstVal = cgstVal;
+      const grandTotal = Number(invoice.totalAmount || 0);
+
+      const rightLabelX = 350;
+      const rightValX = 460;
+      let totRowY = totalsY;
+
+      doc.fillColor('#2d3748').fontSize(9).font(getFont('Helvetica-Bold')).text('TOTAL', rightLabelX, totRowY);
+      doc.text(`\u20B9 ${subTotal.toFixed(2)}`, rightValX, totRowY, { align: 'right', width: 90 });
+      totRowY += 15;
+
+      doc.fillColor('#e53e3e').fontSize(9).font(getFont('Helvetica-Bold')).text('DISCOUNT', rightLabelX, totRowY);
+      doc.text('\u20B9 0.00', rightValX, totRowY, { align: 'right', width: 90 });
+      totRowY += 15;
+
+      doc.fillColor('#2d3748').fontSize(9).font(getFont('Helvetica-Bold')).text(`CGST (${(gstPercent / 2).toFixed(1)}%)`, rightLabelX, totRowY);
+      doc.text(`\u20B9 ${cgstVal.toFixed(2)}`, rightValX, totRowY, { align: 'right', width: 90 });
+      totRowY += 15;
+
+      doc.fillColor('#2d3748').fontSize(9).font(getFont('Helvetica-Bold')).text(`SGST (${(gstPercent / 2).toFixed(1)}%)`, rightLabelX, totRowY);
+      doc.text(`\u20B9 ${sgstVal.toFixed(2)}`, rightValX, totRowY, { align: 'right', width: 90 });
+      totRowY += 15;
+
+      doc.strokeColor('#e2e8f0').lineWidth(1).moveTo(rightLabelX, totRowY).lineTo(550, totRowY).stroke();
+      totRowY += 8;
+
+      doc.fillColor('#5da70d').fontSize(11).font(getFont('Helvetica-Bold')).text('GRAND TOTAL', rightLabelX, totRowY);
+      doc.text(`\u20B9 ${grandTotal.toFixed(2)}`, rightValX, totRowY, { align: 'right', width: 90 });
+
+      // ---- GREEN THANK YOU BOX (Bottom) ----
+      const thankYouY = Math.max(totRowY + 30, 480);
+      doc.roundedRect(40, thankYouY, 515, 45, 6).fillAndStroke('#f0fdf4', '#bbf7d0');
+
+      doc.circle(58, thankYouY + 22, 10).fill('#5da70d');
+      doc.fillColor('#ffffff').fontSize(10).font(getFont('Helvetica-Bold')).text('\u2713', 55, thankYouY + 17);
+
+      doc.fillColor('#15803d').fontSize(10).font(getFont('Helvetica-Bold')).text(`Thank you for choosing ${stationName}.`, 75, thankYouY + 12);
+      doc.fillColor('#166534').fontSize(8.5).font(getFont('Helvetica')).text('We appreciate your business and look forward to serving you again.', 75, thankYouY + 26);
+
+      // Bottom Green Border Accent
+      doc.rect(40, thankYouY + 60, 515, 4).fill('#5da70d');
+
+      doc.end();
+    });
+  }
+
+
+  /**
+   * POST /data/ev/invoices/booking/:bookingId/download — Download Invoice PDF/HTML print view.
+   * Redirects or runs the same logic as the GET method to display/download the invoice.
+   */
+  @AsDataEndpoint('invoices/booking/:bookingId/download' as unknown as Namespace, HttpMethod.Post)
+
+

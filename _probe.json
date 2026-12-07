@@ -1,0 +1,37 @@
+[
+  {
+    "method": "GET",
+    "path": "/health",
+    "status": 0,
+    "ms": 86,
+    "error": "fetch failed"
+  },
+  {
+    "method": "GET",
+    "path": "/docs/json",
+    "status": 0,
+    "ms": 6,
+    "error": "fetch failed"
+  },
+  {
+    "method": "GET",
+    "path": "/data/ev/stations",
+    "status": 0,
+    "ms": 7,
+    "error": "fetch failed"
+  },
+  {
+    "method": "GET",
+    "path": "/data/admin/dashboard/stats",
+    "status": 0,
+    "ms": 7,
+    "error": "fetch failed"
+  },
+  {
+    "method": "GET",
+    "path": "/data/admin/dashboard/recent-activity",
+    "status": 0,
+    "ms": 9,
+    "error": "fetch failed"
+  }
+]

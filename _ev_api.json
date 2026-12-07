@@ -1,0 +1,1408 @@
+{
+  "total": 101,
+  "endpoints": [
+    {
+      "method": "POST",
+      "path": "/data/auth/login",
+      "tag": "Auth",
+      "summary": "Central Login API for all panels",
+      "bodyProps": [
+        "username",
+        "password"
+      ],
+      "required": [
+        "username",
+        "password"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/data/auth/login-otp",
+      "tag": "Auth",
+      "summary": "Login using mobile and OTP code",
+      "bodyProps": [
+        "mobile",
+        "otp"
+      ],
+      "required": [
+        "mobile",
+        "otp"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/data/auth/send-otp",
+      "tag": "Auth",
+      "summary": "Send 6-digit OTP to mobile number",
+      "bodyProps": [
+        "mobile"
+      ],
+      "required": [
+        "mobile"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/data/ev/auth/login",
+      "tag": "Auth",
+      "summary": "",
+      "bodyProps": [
+        "email",
+        "password"
+      ],
+      "required": [
+        "email",
+        "password"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/data/ev/auth/register",
+      "tag": "Auth",
+      "summary": "",
+      "bodyProps": [
+        "accountType",
+        "fullName",
+        "countryCode",
+        "phone",
+        "state",
+        "city",
+        "latitude",
+        "longitude",
+        "enterpriseName",
+        "referralCode",
+        "email",
+        "password"
+      ],
+      "required": [
+        "accountType"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/data/ev/auth/send-otp",
+      "tag": "Auth",
+      "summary": "",
+      "bodyProps": [
+        "mobile"
+      ],
+      "required": [
+        "mobile"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/data/ev/auth/signup",
+      "tag": "Auth",
+      "summary": "",
+      "bodyProps": [
+        "name",
+        "email",
+        "mobile",
+        "password",
+        "city",
+        "state",
+        "vehicles"
+      ],
+      "required": [
+        "name",
+        "email",
+        "mobile",
+        "password"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/data/ev/auth/verify-otp",
+      "tag": "Auth",
+      "summary": "",
+      "bodyProps": [
+        "mobile",
+        "otp"
+      ],
+      "required": [
+        "mobile",
+        "otp"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/data/ev/bookings",
+      "tag": "Bookings",
+      "summary": "",
+      "bodyProps": [
+        "userId",
+        "stationId",
+        "chargerId",
+        "vehicleId",
+        "startTime",
+        "endTime",
+        "connectorType",
+        "power",
+        "estimatedStayMinutes",
+        "offerCode",
+        "amount"
+      ],
+      "required": [
+        "userId",
+        "stationId",
+        "chargerId",
+        "startTime"
+      ]
+    },
+    {
+      "method": "PUT",
+      "path": "/data/ev/bookings/{id}/cancel",
+      "tag": "Bookings",
+      "summary": "",
+      "params": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true
+        }
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/data/ev/bookings/{id}/pay",
+      "tag": "Bookings",
+      "summary": "",
+      "params": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true
+        }
+      ],
+      "bodyProps": [
+        "method",
+        "paymentMethodId",
+        "upiId"
+      ],
+      "required": [
+        "method"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/data/ev/bookings/{id}/rebook",
+      "tag": "Bookings",
+      "summary": "",
+      "params": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true
+        }
+      ],
+      "bodyProps": [
+        "userId",
+        "date",
+        "slot",
+        "startTime",
+        "vehicleId",
+        "estimatedStayMinutes"
+      ],
+      "required": [
+        "userId"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/data/ev/bookings/{id}/refund",
+      "tag": "Bookings",
+      "summary": "",
+      "params": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true
+        }
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/data/ev/bookings/{id}/summary",
+      "tag": "Bookings",
+      "summary": "",
+      "params": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true
+        }
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/data/ev/bookings/{userId}",
+      "tag": "Bookings",
+      "summary": "",
+      "params": [
+        {
+          "name": "userId",
+          "in": "path",
+          "required": true
+        }
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/data/ev/bookings/{userId}/cancelled",
+      "tag": "Bookings",
+      "summary": "",
+      "params": [
+        {
+          "name": "userId",
+          "in": "path",
+          "required": true
+        }
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/data/ev/bookings/{userId}/current",
+      "tag": "Bookings",
+      "summary": "",
+      "params": [
+        {
+          "name": "userId",
+          "in": "path",
+          "required": true
+        }
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/data/ev/bookings/{userId}/history",
+      "tag": "Bookings",
+      "summary": "",
+      "params": [
+        {
+          "name": "userId",
+          "in": "path",
+          "required": true
+        }
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/data/ev/bookings/{userId}/upcoming",
+      "tag": "Bookings",
+      "summary": "",
+      "params": [
+        {
+          "name": "userId",
+          "in": "path",
+          "required": true
+        }
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/data/ev/bookings/item/{id}",
+      "tag": "Bookings",
+      "summary": "",
+      "params": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true
+        }
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/data/ev/bookings/quote",
+      "tag": "Bookings",
+      "summary": "",
+      "bodyProps": [
+        "stationId",
+        "chargerId",
+        "connectorType",
+        "ratePerKwh",
+        "units",
+        "power",
+        "estimatedStayMinutes",
+        "offerCode"
+      ],
+      "required": [
+        "stationId"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/data/ev/charging/{bookingId}/live",
+      "tag": "Charging",
+      "summary": "",
+      "params": [
+        {
+          "name": "bookingId",
+          "in": "path",
+          "required": true
+        }
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/data/ev/charging/{bookingId}/pause",
+      "tag": "Charging",
+      "summary": "",
+      "params": [
+        {
+          "name": "bookingId",
+          "in": "path",
+          "required": true
+        }
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/data/ev/charging/{bookingId}/resume",
+      "tag": "Charging",
+      "summary": "",
+      "params": [
+        {
+          "name": "bookingId",
+          "in": "path",
+          "required": true
+        }
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/data/ev/charging/{bookingId}/start",
+      "tag": "Charging",
+      "summary": "",
+      "params": [
+        {
+          "name": "bookingId",
+          "in": "path",
+          "required": true
+        }
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/data/ev/charging/{bookingId}/stop",
+      "tag": "Charging",
+      "summary": "",
+      "params": [
+        {
+          "name": "bookingId",
+          "in": "path",
+          "required": true
+        }
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/data/ev/favourites",
+      "tag": "Favourites",
+      "summary": "",
+      "bodyProps": [
+        "userId",
+        "stationId"
+      ],
+      "required": [
+        "userId",
+        "stationId"
+      ]
+    },
+    {
+      "method": "DELETE",
+      "path": "/data/ev/favourites/{id}",
+      "tag": "Favourites",
+      "summary": "",
+      "params": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true
+        }
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/data/ev/favourites/{userId}",
+      "tag": "Favourites",
+      "summary": "",
+      "params": [
+        {
+          "name": "userId",
+          "in": "path",
+          "required": true
+        }
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/data/ev/favourites/{userId}/check/{stationId}",
+      "tag": "Favourites",
+      "summary": "",
+      "params": [
+        {
+          "name": "userId",
+          "in": "path",
+          "required": true
+        },
+        {
+          "name": "stationId",
+          "in": "path",
+          "required": true
+        }
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/data/ev/home/{userId}",
+      "tag": "Home",
+      "summary": "",
+      "params": [
+        {
+          "name": "userId",
+          "in": "path",
+          "required": true
+        }
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/data/ev/info/privacy",
+      "tag": "Info",
+      "summary": ""
+    },
+    {
+      "method": "GET",
+      "path": "/data/ev/info/support",
+      "tag": "Info",
+      "summary": ""
+    },
+    {
+      "method": "GET",
+      "path": "/data/ev/info/terms",
+      "tag": "Info",
+      "summary": ""
+    },
+    {
+      "method": "GET",
+      "path": "/data/ev/invoices/{userId}",
+      "tag": "Invoices",
+      "summary": "",
+      "params": [
+        {
+          "name": "userId",
+          "in": "path",
+          "required": true
+        }
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/data/ev/invoices/booking/{bookingId}",
+      "tag": "Invoices",
+      "summary": "",
+      "params": [
+        {
+          "name": "bookingId",
+          "in": "path",
+          "required": true
+        }
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/data/ev/notifications",
+      "tag": "Notifications",
+      "summary": "",
+      "bodyProps": [
+        "userId",
+        "type",
+        "title",
+        "message",
+        "actionLabel",
+        "actionRef"
+      ],
+      "required": [
+        "userId",
+        "type"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/data/ev/notifications/{userId}",
+      "tag": "Notifications",
+      "summary": "",
+      "params": [
+        {
+          "name": "userId",
+          "in": "path",
+          "required": true
+        }
+      ]
+    },
+    {
+      "method": "PUT",
+      "path": "/data/ev/notifications/{userId}/read-all",
+      "tag": "Notifications",
+      "summary": "",
+      "params": [
+        {
+          "name": "userId",
+          "in": "path",
+          "required": true
+        }
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/data/ev/notifications/{userId}/unread-count",
+      "tag": "Notifications",
+      "summary": "",
+      "params": [
+        {
+          "name": "userId",
+          "in": "path",
+          "required": true
+        }
+      ]
+    },
+    {
+      "method": "DELETE",
+      "path": "/data/ev/notifications/item/{id}",
+      "tag": "Notifications",
+      "summary": "",
+      "params": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true
+        }
+      ]
+    },
+    {
+      "method": "PUT",
+      "path": "/data/ev/notifications/item/{id}/read",
+      "tag": "Notifications",
+      "summary": "",
+      "params": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true
+        }
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/data/ev/offers",
+      "tag": "Offers",
+      "summary": ""
+    },
+    {
+      "method": "POST",
+      "path": "/data/ev/offers/apply",
+      "tag": "Offers",
+      "summary": "",
+      "bodyProps": [
+        "code"
+      ],
+      "required": [
+        "code"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/data/ev/places/search",
+      "tag": "Places",
+      "summary": ""
+    },
+    {
+      "method": "GET",
+      "path": "/data/ev/profile/{id}",
+      "tag": "Profile",
+      "summary": "",
+      "params": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true
+        }
+      ]
+    },
+    {
+      "method": "PUT",
+      "path": "/data/ev/profile/{id}",
+      "tag": "Profile",
+      "summary": "",
+      "params": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true
+        }
+      ],
+      "bodyProps": [
+        "name",
+        "fullName",
+        "email",
+        "mobile",
+        "phone",
+        "countryCode",
+        "avatar",
+        "address",
+        "city",
+        "state",
+        "latitude",
+        "longitude",
+        "accountType",
+        "enterpriseName",
+        "referralCode",
+        "vehicles"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/data/ev/profile/change-password",
+      "tag": "Profile",
+      "summary": "",
+      "bodyProps": [
+        "userId",
+        "oldPassword",
+        "newPassword"
+      ],
+      "required": [
+        "userId",
+        "oldPassword",
+        "newPassword"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/data/ev/profile/password/reset",
+      "tag": "Profile",
+      "summary": "",
+      "bodyProps": [
+        "userId",
+        "otp",
+        "newPassword",
+        "confirmPassword"
+      ],
+      "required": [
+        "userId",
+        "otp",
+        "newPassword"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/data/ev/profile/password/send-otp",
+      "tag": "Profile",
+      "summary": "",
+      "bodyProps": [
+        "userId"
+      ],
+      "required": [
+        "userId"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/data/ev/ratings",
+      "tag": "Ratings",
+      "summary": "",
+      "bodyProps": [
+        "userId",
+        "stationId",
+        "bookingId",
+        "rating"
+      ],
+      "required": [
+        "userId",
+        "stationId",
+        "rating"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/data/ev/ratings/{id}/dislike",
+      "tag": "Ratings",
+      "summary": "",
+      "params": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true
+        }
+      ],
+      "bodyProps": [
+        "userId"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/data/ev/ratings/{id}/like",
+      "tag": "Ratings",
+      "summary": "",
+      "params": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true
+        }
+      ],
+      "bodyProps": [
+        "userId"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/data/ev/ratings/station/{stationId}",
+      "tag": "Ratings",
+      "summary": "",
+      "params": [
+        {
+          "name": "stationId",
+          "in": "path",
+          "required": true
+        }
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/data/ev/reference/battery-capacities",
+      "tag": "Reference",
+      "summary": ""
+    },
+    {
+      "method": "GET",
+      "path": "/data/ev/reference/charging-types",
+      "tag": "Reference",
+      "summary": ""
+    },
+    {
+      "method": "GET",
+      "path": "/data/ev/reference/cities",
+      "tag": "Reference",
+      "summary": ""
+    },
+    {
+      "method": "GET",
+      "path": "/data/ev/reference/states",
+      "tag": "Reference",
+      "summary": ""
+    },
+    {
+      "method": "GET",
+      "path": "/data/ev/reference/ticket-categories",
+      "tag": "Reference",
+      "summary": ""
+    },
+    {
+      "method": "GET",
+      "path": "/data/ev/reference/ticket-subcategories",
+      "tag": "Reference",
+      "summary": ""
+    },
+    {
+      "method": "GET",
+      "path": "/data/ev/reference/vehicle-brands",
+      "tag": "Reference",
+      "summary": ""
+    },
+    {
+      "method": "GET",
+      "path": "/data/ev/reference/vehicle-models",
+      "tag": "Reference",
+      "summary": ""
+    },
+    {
+      "method": "GET",
+      "path": "/data/ev/reference/vehicle-types",
+      "tag": "Reference",
+      "summary": ""
+    },
+    {
+      "method": "GET",
+      "path": "/data/ev/refunds/{userId}",
+      "tag": "Refunds",
+      "summary": "",
+      "params": [
+        {
+          "name": "userId",
+          "in": "path",
+          "required": true
+        }
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/data/ev/refunds/item/{id}",
+      "tag": "Refunds",
+      "summary": "",
+      "params": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true
+        }
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/data/ev/route/plan",
+      "tag": "Route",
+      "summary": "",
+      "bodyProps": [
+        "originLat",
+        "originLng",
+        "origin",
+        "destinationLat",
+        "destinationLng",
+        "destination",
+        "fastCharging",
+        "availableOnly",
+        "connectorType",
+        "corridorKm",
+        "rangeKm",
+        "consumptionKwhPerKm",
+        "avgSpeedKmph",
+        "reservePercent",
+        "maxStops",
+        "vehicleId"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/data/ev/search",
+      "tag": "Search",
+      "summary": ""
+    },
+    {
+      "method": "POST",
+      "path": "/data/ev/security/biometric",
+      "tag": "Security",
+      "summary": "",
+      "bodyProps": [
+        "userId",
+        "enabled"
+      ],
+      "required": [
+        "userId",
+        "enabled"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/data/ev/security/biometric/login",
+      "tag": "Security",
+      "summary": "",
+      "bodyProps": [
+        "userId"
+      ],
+      "required": [
+        "userId"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/data/ev/security/mpin/set",
+      "tag": "Security",
+      "summary": "",
+      "bodyProps": [
+        "userId",
+        "mpin",
+        "confirmMpin"
+      ],
+      "required": [
+        "userId",
+        "mpin"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/data/ev/security/mpin/verify",
+      "tag": "Security",
+      "summary": "",
+      "bodyProps": [
+        "userId",
+        "mpin"
+      ],
+      "required": [
+        "userId",
+        "mpin"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/data/ev/security/status/{userId}",
+      "tag": "Security",
+      "summary": "",
+      "params": [
+        {
+          "name": "userId",
+          "in": "path",
+          "required": true
+        }
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/data/ev/settings/{userId}",
+      "tag": "Settings",
+      "summary": "",
+      "params": [
+        {
+          "name": "userId",
+          "in": "path",
+          "required": true
+        }
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/data/ev/stations",
+      "tag": "Stations",
+      "summary": ""
+    },
+    {
+      "method": "GET",
+      "path": "/data/ev/stations/{id}",
+      "tag": "Stations",
+      "summary": "",
+      "params": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true
+        }
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/data/ev/stations/{id}/chargers",
+      "tag": "Stations",
+      "summary": "",
+      "params": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true
+        }
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/data/ev/stations/{id}/slots",
+      "tag": "Stations",
+      "summary": "",
+      "params": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true
+        }
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/data/ev/stations/nearby",
+      "tag": "Stations",
+      "summary": ""
+    },
+    {
+      "method": "POST",
+      "path": "/data/ev/support",
+      "tag": "Support",
+      "summary": "",
+      "bodyProps": [
+        "userId",
+        "category",
+        "subCategory",
+        "stationId",
+        "chargerId",
+        "transactionId",
+        "description",
+        "attachment",
+        "contactEmail",
+        "contactPhone",
+        "subject"
+      ],
+      "required": [
+        "userId",
+        "category",
+        "subCategory",
+        "stationId",
+        "description"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/data/ev/support/{id}/reply",
+      "tag": "Support",
+      "summary": "",
+      "params": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true
+        }
+      ],
+      "bodyProps": [
+        "message",
+        "sender"
+      ],
+      "required": [
+        "message"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/data/ev/support/{userId}",
+      "tag": "Support",
+      "summary": "",
+      "params": [
+        {
+          "name": "userId",
+          "in": "path",
+          "required": true
+        }
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/data/ev/support/item/{id}",
+      "tag": "Support",
+      "summary": "",
+      "params": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true
+        }
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/data/ev/vehicles",
+      "tag": "Vehicles",
+      "summary": "",
+      "bodyProps": [
+        "userId",
+        "ownerName",
+        "vehicleNumber",
+        "brand",
+        "vehicleType",
+        "model",
+        "chargingType",
+        "batteryCapacity",
+        "range",
+        "image",
+        "description"
+      ],
+      "required": [
+        "userId",
+        "ownerName",
+        "vehicleNumber"
+      ]
+    },
+    {
+      "method": "DELETE",
+      "path": "/data/ev/vehicles/{id}",
+      "tag": "Vehicles",
+      "summary": "",
+      "params": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true
+        }
+      ]
+    },
+    {
+      "method": "PUT",
+      "path": "/data/ev/vehicles/{id}",
+      "tag": "Vehicles",
+      "summary": "",
+      "params": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true
+        }
+      ],
+      "bodyProps": [
+        "ownerName",
+        "vehicleNumber",
+        "brand",
+        "vehicleType",
+        "model",
+        "chargingType",
+        "batteryCapacity",
+        "range",
+        "image",
+        "description",
+        "status"
+      ]
+    },
+    {
+      "method": "PUT",
+      "path": "/data/ev/vehicles/{id}/active",
+      "tag": "Vehicles",
+      "summary": "",
+      "params": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true
+        }
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/data/ev/vehicles/{userId}",
+      "tag": "Vehicles",
+      "summary": "",
+      "params": [
+        {
+          "name": "userId",
+          "in": "path",
+          "required": true
+        }
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/data/ev/vehicles/item/{id}",
+      "tag": "Vehicles",
+      "summary": "",
+      "params": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true
+        }
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/data/ev/wallet/{userId}",
+      "tag": "Wallet",
+      "summary": "",
+      "params": [
+        {
+          "name": "userId",
+          "in": "path",
+          "required": true
+        }
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/data/ev/wallet/{userId}/cards",
+      "tag": "Wallet",
+      "summary": "",
+      "params": [
+        {
+          "name": "userId",
+          "in": "path",
+          "required": true
+        }
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/data/ev/wallet/{userId}/payment-methods",
+      "tag": "Wallet",
+      "summary": "",
+      "params": [
+        {
+          "name": "userId",
+          "in": "path",
+          "required": true
+        }
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/data/ev/wallet/{userId}/topups",
+      "tag": "Wallet",
+      "summary": "",
+      "params": [
+        {
+          "name": "userId",
+          "in": "path",
+          "required": true
+        }
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/data/ev/wallet/add",
+      "tag": "Wallet",
+      "summary": "",
+      "bodyProps": [
+        "userId",
+        "amount",
+        "description"
+      ],
+      "required": [
+        "userId",
+        "amount"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/data/ev/wallet/cards",
+      "tag": "Wallet",
+      "summary": "",
+      "bodyProps": [
+        "userId",
+        "type",
+        "brand",
+        "last4",
+        "bankName",
+        "cardType",
+        "holderName",
+        "expiryMonth",
+        "expiryYear",
+        "token",
+        "upiId",
+        "isDefault"
+      ],
+      "required": [
+        "userId",
+        "type"
+      ]
+    },
+    {
+      "method": "DELETE",
+      "path": "/data/ev/wallet/cards/{id}",
+      "tag": "Wallet",
+      "summary": "",
+      "params": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true
+        }
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/data/ev/wallet/topup/{id}",
+      "tag": "Wallet",
+      "summary": "",
+      "params": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true
+        }
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/data/ev/wallet/topup/{id}/confirm",
+      "tag": "Wallet",
+      "summary": "",
+      "params": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true
+        }
+      ],
+      "bodyProps": [
+        "result",
+        "gatewayRef",
+        "failureReason"
+      ],
+      "required": [
+        "result"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/data/ev/wallet/topup/initiate",
+      "tag": "Wallet",
+      "summary": "",
+      "bodyProps": [
+        "userId",
+        "amount",
+        "paymentMethod",
+        "paymentMethodId",
+        "upiId"
+      ],
+      "required": [
+        "userId",
+        "amount",
+        "paymentMethod"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/data/evdriver/localListVersion",
+      "tag": "LocalListVersion",
+      "summary": "",
+      "params": [
+        {
+          "name": "ocppConnectionName",
+          "in": "query",
+          "required": true
+        },
+        {
+          "name": "tenantId",
+          "in": "query",
+          "required": true
+        }
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/data/evdriver/systemConfig",
+      "tag": "SystemConfig",
+      "summary": ""
+    },
+    {
+      "method": "PUT",
+      "path": "/data/evdriver/systemConfig",
+      "tag": "SystemConfig",
+      "summary": "",
+      "bodyProps": [
+        "env",
+        "centralSystem",
+        "modules",
+        "util",
+        "logLevel",
+        "maxCallLengthSeconds",
+        "maxCachingSeconds",
+        "maxReconnectDelay",
+        "shutdownGracePeriodSeconds",
+        "ocpiServer",
+        "userPreferences",
+        "rbacRulesFileName",
+        "rbacRulesDir",
+        "oidcClient",
+        "realTimeAuthDefaultTimeoutSeconds",
+        "notReadyThresholdSeconds"
+      ],
+      "required": [
+        "env",
+        "centralSystem",
+        "modules",
+        "util",
+        "logLevel",
+        "maxCallLengthSeconds",
+        "maxCachingSeconds",
+        "maxReconnectDelay",
+        "shutdownGracePeriodSeconds",
+        "ocpiServer",
+        "userPreferences",
+        "realTimeAuthDefaultTimeoutSeconds",
+        "notReadyThresholdSeconds"
+      ]
+    }
+  ]
+}

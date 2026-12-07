@@ -1,0 +1,1 @@
+DELETE FROM "Authorizations" WHERE id NOT IN (SELECT MAX(id) FROM "Authorizations" GROUP BY "idToken"); UPDATE "Authorizations" SET "idTokenType" = 'Central' WHERE "idTokenType" IS NULL; ALTER TABLE "Authorizations" DROP CONSTRAINT IF EXISTS unique_idtoken; ALTER TABLE "Authorizations" ADD CONSTRAINT unique_idtoken UNIQUE ("idToken");

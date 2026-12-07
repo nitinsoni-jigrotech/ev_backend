@@ -1,0 +1,2466 @@
+{
+  "probe": {
+    "health": {
+      "status": 200,
+      "ms": 265,
+      "len": 29
+    },
+    "docsJson": {
+      "status": 200,
+      "ms": 72,
+      "len": 364860
+    }
+  },
+  "total": 371,
+  "tags": {
+    "Auth": 9,
+    "untagged": 10,
+    "SampleAis": 1,
+    "Stations": 17,
+    "Technician Faults": 2,
+    "Technician Checklist": 1,
+    "Technician Reports": 1,
+    "Technician Inventory": 2,
+    "History": 1,
+    "Technician Support": 1,
+    "Technician Notifications": 2,
+    "Dashboard": 6,
+    "Station Owner Stations": 1,
+    "Station Owner Chargers": 1,
+    "Chargers": 4,
+    "Bookings": 17,
+    "Station Owner Bookings": 2,
+    "Settlements": 6,
+    "Station Owner Settlements": 1,
+    "Reports": 8,
+    "Station Owner Support": 1,
+    "Support": 5,
+    "Station Owner Notifications": 2,
+    "TlsReload": 1,
+    "Subscription": 3,
+    "Websocket": 3,
+    "WebsocketMapping": 2,
+    "Connection": 1,
+    "SystemConfig": 15,
+    "Certificates": 8,
+    "CertificateChain": 1,
+    "RootCertificate": 1,
+    "UploadExistingCertificate": 1,
+    "RegenerateExistingCertificate": 1,
+    "Configuration": 30,
+    "Boot": 3,
+    "Password": 1,
+    "ServerNetworkProfile": 2,
+    "Evdriver": 24,
+    "LocalListVersion": 1,
+    "Monitoring": 12,
+    "VariableAttribute": 3,
+    "Reporting": 11,
+    "Smartcharging": 13,
+    "Transactions": 5,
+    "Transaction": 1,
+    "Tariff": 3,
+    "Approvals": 5,
+    "Users": 16,
+    "Sessions": 2,
+    "Finance": 4,
+    "Refunds": 6,
+    "Offers": 8,
+    "Support-tickets": 1,
+    "Notifications": 9,
+    "Roles": 1,
+    "Audit-logs": 1,
+    "Wallet": 11,
+    "Revenue": 1,
+    "Tickets": 5,
+    "Profile": 5,
+    "Places": 1,
+    "Route": 1,
+    "Charging": 5,
+    "Home": 1,
+    "Search": 1,
+    "Vehicles": 6,
+    "Reference": 9,
+    "Invoices": 2,
+    "Ratings": 4,
+    "Favourites": 4,
+    "Settings": 1,
+    "Info": 3,
+    "Security": 5,
+    "Analytics": 1,
+    "Public": 2,
+    "Website Admin": 3
+  },
+  "endpoints": [
+    {
+      "method": "GET",
+      "path": "/api/station-owner/auth/profile",
+      "tag": "Auth",
+      "summary": ""
+    },
+    {
+      "method": "GET",
+      "path": "/api/station-owner/bookings",
+      "tag": "untagged",
+      "summary": ""
+    },
+    {
+      "method": "GET",
+      "path": "/api/station-owner/bookings/{id}",
+      "tag": "Bookings",
+      "summary": ""
+    },
+    {
+      "method": "POST",
+      "path": "/api/station-owner/bookings/{id}/cancel",
+      "tag": "Station Owner Bookings",
+      "summary": "Cancel a booking"
+    },
+    {
+      "method": "POST",
+      "path": "/api/station-owner/bookings/{id}/reschedule",
+      "tag": "Station Owner Bookings",
+      "summary": "Reschedule a booking"
+    },
+    {
+      "method": "GET",
+      "path": "/api/station-owner/chargers",
+      "tag": "untagged",
+      "summary": ""
+    },
+    {
+      "method": "GET",
+      "path": "/api/station-owner/chargers/{id}/details",
+      "tag": "Chargers",
+      "summary": ""
+    },
+    {
+      "method": "POST",
+      "path": "/api/station-owner/chargers/request",
+      "tag": "Station Owner Chargers",
+      "summary": "Request a new charger"
+    },
+    {
+      "method": "GET",
+      "path": "/api/station-owner/dashboard/live-sessions",
+      "tag": "Dashboard",
+      "summary": ""
+    },
+    {
+      "method": "GET",
+      "path": "/api/station-owner/dashboard/stats",
+      "tag": "Dashboard",
+      "summary": ""
+    },
+    {
+      "method": "GET",
+      "path": "/api/station-owner/notifications",
+      "tag": "untagged",
+      "summary": ""
+    },
+    {
+      "method": "POST",
+      "path": "/api/station-owner/notifications/{id}/dismiss",
+      "tag": "Station Owner Notifications",
+      "summary": "Dismiss notification"
+    },
+    {
+      "method": "POST",
+      "path": "/api/station-owner/notifications/read-all",
+      "tag": "Station Owner Notifications",
+      "summary": "Mark all notifications as read"
+    },
+    {
+      "method": "GET",
+      "path": "/api/station-owner/reports/generate",
+      "tag": "Reports",
+      "summary": ""
+    },
+    {
+      "method": "GET",
+      "path": "/api/station-owner/settlements",
+      "tag": "untagged",
+      "summary": ""
+    },
+    {
+      "method": "GET",
+      "path": "/api/station-owner/settlements/{id}",
+      "tag": "Settlements",
+      "summary": ""
+    },
+    {
+      "method": "POST",
+      "path": "/api/station-owner/settlements/{id}/raise-issue",
+      "tag": "Station Owner Settlements",
+      "summary": "Raise issue on settlement"
+    },
+    {
+      "method": "POST",
+      "path": "/api/station-owner/stations/request",
+      "tag": "Station Owner Stations",
+      "summary": "Request a new station"
+    },
+    {
+      "method": "GET",
+      "path": "/api/station-owner/stations/requests",
+      "tag": "Stations",
+      "summary": ""
+    },
+    {
+      "method": "POST",
+      "path": "/api/station-owner/support/ticket",
+      "tag": "Station Owner Support",
+      "summary": "Create a support ticket"
+    },
+    {
+      "method": "GET",
+      "path": "/api/station-owner/support/tickets",
+      "tag": "Support",
+      "summary": ""
+    },
+    {
+      "method": "POST",
+      "path": "/api/technician/checklist",
+      "tag": "Technician Checklist",
+      "summary": "Submit inspection checklist"
+    },
+    {
+      "method": "GET",
+      "path": "/api/technician/faults",
+      "tag": "untagged",
+      "summary": ""
+    },
+    {
+      "method": "POST",
+      "path": "/api/technician/faults/{id}/escalate",
+      "tag": "Technician Faults",
+      "summary": "Escalate a fault"
+    },
+    {
+      "method": "POST",
+      "path": "/api/technician/faults/{id}/resolve",
+      "tag": "Technician Faults",
+      "summary": "Resolve a fault"
+    },
+    {
+      "method": "GET",
+      "path": "/api/technician/history",
+      "tag": "untagged",
+      "summary": ""
+    },
+    {
+      "method": "GET",
+      "path": "/api/technician/history/{id}",
+      "tag": "History",
+      "summary": ""
+    },
+    {
+      "method": "GET",
+      "path": "/api/technician/inventory",
+      "tag": "untagged",
+      "summary": ""
+    },
+    {
+      "method": "POST",
+      "path": "/api/technician/inventory/request",
+      "tag": "Technician Inventory",
+      "summary": "Request part restock"
+    },
+    {
+      "method": "POST",
+      "path": "/api/technician/inventory/usage",
+      "tag": "Technician Inventory",
+      "summary": "Log part usage"
+    },
+    {
+      "method": "GET",
+      "path": "/api/technician/notifications",
+      "tag": "untagged",
+      "summary": ""
+    },
+    {
+      "method": "POST",
+      "path": "/api/technician/notifications/{id}/dismiss",
+      "tag": "Technician Notifications",
+      "summary": "Dismiss notification"
+    },
+    {
+      "method": "POST",
+      "path": "/api/technician/notifications/read-all",
+      "tag": "Technician Notifications",
+      "summary": "Mark all notifications as read"
+    },
+    {
+      "method": "POST",
+      "path": "/api/technician/reports",
+      "tag": "Technician Reports",
+      "summary": "Submit a service report"
+    },
+    {
+      "method": "GET",
+      "path": "/api/technician/stations",
+      "tag": "untagged",
+      "summary": ""
+    },
+    {
+      "method": "GET",
+      "path": "/api/technician/stations/{id}",
+      "tag": "Stations",
+      "summary": ""
+    },
+    {
+      "method": "POST",
+      "path": "/api/technician/support",
+      "tag": "Technician Support",
+      "summary": "Create a support ticket"
+    },
+    {
+      "method": "GET",
+      "path": "/data/admin/approvals",
+      "tag": "Approvals",
+      "summary": ""
+    },
+    {
+      "method": "POST",
+      "path": "/data/admin/approvals/{id}/action",
+      "tag": "Approvals",
+      "summary": ""
+    },
+    {
+      "method": "GET",
+      "path": "/data/admin/bookings",
+      "tag": "Bookings",
+      "summary": ""
+    },
+    {
+      "method": "GET",
+      "path": "/data/admin/bookings/{id}",
+      "tag": "Bookings",
+      "summary": ""
+    },
+    {
+      "method": "GET",
+      "path": "/data/admin/chargers",
+      "tag": "Chargers",
+      "summary": ""
+    },
+    {
+      "method": "GET",
+      "path": "/data/admin/chargers/{id}",
+      "tag": "Chargers",
+      "summary": ""
+    },
+    {
+      "method": "GET",
+      "path": "/data/admin/chargers/status",
+      "tag": "Admin Phase 1",
+      "summary": "Admin Chargers Status"
+    },
+    {
+      "method": "GET",
+      "path": "/data/admin/dashboard/charts",
+      "tag": "Dashboard",
+      "summary": ""
+    },
+    {
+      "method": "GET",
+      "path": "/data/admin/dashboard/recent-activity",
+      "tag": "Dashboard",
+      "summary": ""
+    },
+    {
+      "method": "GET",
+      "path": "/data/admin/dashboard/stats",
+      "tag": "Dashboard",
+      "summary": ""
+    },
+    {
+      "method": "GET",
+      "path": "/data/admin/finance/refunds",
+      "tag": "Admin Phase 1",
+      "summary": "Admin Finance Refunds"
+    },
+    {
+      "method": "GET",
+      "path": "/data/admin/finance/revenue",
+      "tag": "Admin Phase 1",
+      "summary": "Admin Finance Revenue"
+    },
+    {
+      "method": "GET",
+      "path": "/data/admin/finance/settlements",
+      "tag": "Admin Phase 1",
+      "summary": "Admin Finance Settlements"
+    },
+    {
+      "method": "GET",
+      "path": "/data/admin/finance/wallets",
+      "tag": "Admin Phase 1",
+      "summary": "Admin Finance Wallets"
+    },
+    {
+      "method": "GET",
+      "path": "/data/admin/marketing/notifications",
+      "tag": "Admin Phase 1",
+      "summary": "Admin Marketing Notifications"
+    },
+    {
+      "method": "GET",
+      "path": "/data/admin/marketing/offers",
+      "tag": "Admin Phase 1",
+      "summary": "Admin Marketing Offers"
+    },
+    {
+      "method": "POST",
+      "path": "/data/admin/marketing/offers",
+      "tag": "Admin Phase 1",
+      "summary": "Admin Create Marketing Offer"
+    },
+    {
+      "method": "GET",
+      "path": "/data/admin/marketing/offers/analytics",
+      "tag": "Admin Phase 1",
+      "summary": "Admin Marketing Offers Analytics"
+    },
+    {
+      "method": "GET",
+      "path": "/data/admin/notifications",
+      "tag": "Notifications",
+      "summary": ""
+    },
+    {
+      "method": "POST",
+      "path": "/data/admin/notifications",
+      "tag": "Notifications",
+      "summary": ""
+    },
+    {
+      "method": "GET",
+      "path": "/data/admin/offers",
+      "tag": "Offers",
+      "summary": ""
+    },
+    {
+      "method": "POST",
+      "path": "/data/admin/offers",
+      "tag": "Offers",
+      "summary": ""
+    },
+    {
+      "method": "DELETE",
+      "path": "/data/admin/offers/{id}",
+      "tag": "Offers",
+      "summary": ""
+    },
+    {
+      "method": "GET",
+      "path": "/data/admin/operations/bookings",
+      "tag": "Admin Phase 1",
+      "summary": "Admin Operations Bookings"
+    },
+    {
+      "method": "GET",
+      "path": "/data/admin/operations/live-sessions",
+      "tag": "Admin Phase 1",
+      "summary": "Admin Operations Live Sessions"
+    },
+    {
+      "method": "GET",
+      "path": "/data/admin/operations/tickets",
+      "tag": "Admin Phase 1",
+      "summary": "Admin Operations Tickets"
+    },
+    {
+      "method": "GET",
+      "path": "/data/admin/refunds",
+      "tag": "Refunds",
+      "summary": ""
+    },
+    {
+      "method": "GET",
+      "path": "/data/admin/refunds/{id}",
+      "tag": "Refunds",
+      "summary": ""
+    },
+    {
+      "method": "POST",
+      "path": "/data/admin/refunds/{id}/action",
+      "tag": "Refunds",
+      "summary": ""
+    },
+    {
+      "method": "GET",
+      "path": "/data/admin/reports/charging",
+      "tag": "Reports",
+      "summary": ""
+    },
+    {
+      "method": "GET",
+      "path": "/data/admin/reports/cities",
+      "tag": "Reports",
+      "summary": ""
+    },
+    {
+      "method": "GET",
+      "path": "/data/admin/reports/revenue",
+      "tag": "Reports",
+      "summary": ""
+    },
+    {
+      "method": "GET",
+      "path": "/data/admin/reports/users",
+      "tag": "Reports",
+      "summary": ""
+    },
+    {
+      "method": "GET",
+      "path": "/data/admin/requests",
+      "tag": "Approvals",
+      "summary": "Admin request center pending items"
+    },
+    {
+      "method": "GET",
+      "path": "/data/admin/revenue",
+      "tag": "Revenue",
+      "summary": ""
+    },
+    {
+      "method": "GET",
+      "path": "/data/admin/sessions/live",
+      "tag": "Sessions",
+      "summary": ""
+    },
+    {
+      "method": "GET",
+      "path": "/data/admin/settings/profile",
+      "tag": "Admin Phase 1",
+      "summary": "Admin Profile"
+    },
+    {
+      "method": "PUT",
+      "path": "/data/admin/settings/profile",
+      "tag": "Admin Phase 1",
+      "summary": "Admin Profile Update"
+    },
+    {
+      "method": "GET",
+      "path": "/data/admin/settlements",
+      "tag": "Settlements",
+      "summary": ""
+    },
+    {
+      "method": "GET",
+      "path": "/data/admin/settlements/{id}",
+      "tag": "Settlements",
+      "summary": ""
+    },
+    {
+      "method": "POST",
+      "path": "/data/admin/settlements/{id}/forward",
+      "tag": "Settlements",
+      "summary": ""
+    },
+    {
+      "method": "POST",
+      "path": "/data/admin/settlements/{id}/verify",
+      "tag": "Settlements",
+      "summary": ""
+    },
+    {
+      "method": "GET",
+      "path": "/data/admin/stations",
+      "tag": "Stations",
+      "summary": ""
+    },
+    {
+      "method": "POST",
+      "path": "/data/admin/stations",
+      "tag": "Stations",
+      "summary": ""
+    },
+    {
+      "method": "GET",
+      "path": "/data/admin/stations/{id}",
+      "tag": "Stations",
+      "summary": ""
+    },
+    {
+      "method": "POST",
+      "path": "/data/admin/stations/{id}/forward",
+      "tag": "Stations",
+      "summary": ""
+    },
+    {
+      "method": "GET",
+      "path": "/data/admin/stations/{id}/qr",
+      "tag": "Stations",
+      "summary": "Admin Get Station QR Code"
+    },
+    {
+      "method": "POST",
+      "path": "/data/admin/stations/{id}/request-changes",
+      "tag": "Stations",
+      "summary": ""
+    },
+    {
+      "method": "GET",
+      "path": "/data/admin/systemConfig",
+      "tag": "SystemConfig",
+      "summary": ""
+    },
+    {
+      "method": "PUT",
+      "path": "/data/admin/systemConfig",
+      "tag": "SystemConfig",
+      "summary": ""
+    },
+    {
+      "method": "GET",
+      "path": "/data/admin/tickets",
+      "tag": "Tickets",
+      "summary": ""
+    },
+    {
+      "method": "GET",
+      "path": "/data/admin/tickets/{id}",
+      "tag": "Tickets",
+      "summary": ""
+    },
+    {
+      "method": "POST",
+      "path": "/data/admin/tickets/{id}/assign",
+      "tag": "Tickets",
+      "summary": ""
+    },
+    {
+      "method": "POST",
+      "path": "/data/admin/tickets/{id}/close",
+      "tag": "Tickets",
+      "summary": ""
+    },
+    {
+      "method": "POST",
+      "path": "/data/admin/tickets/{id}/respond",
+      "tag": "Tickets",
+      "summary": ""
+    },
+    {
+      "method": "GET",
+      "path": "/data/admin/users",
+      "tag": "Users",
+      "summary": ""
+    },
+    {
+      "method": "GET",
+      "path": "/data/admin/users/{id}",
+      "tag": "Users",
+      "summary": ""
+    },
+    {
+      "method": "POST",
+      "path": "/data/admin/users/{id}/block",
+      "tag": "Users",
+      "summary": ""
+    },
+    {
+      "method": "GET",
+      "path": "/data/admin/users/{id}/bookings",
+      "tag": "Users",
+      "summary": ""
+    },
+    {
+      "method": "GET",
+      "path": "/data/admin/users/{id}/sessions",
+      "tag": "Users",
+      "summary": ""
+    },
+    {
+      "method": "GET",
+      "path": "/data/admin/users/{id}/vehicles",
+      "tag": "Users",
+      "summary": ""
+    },
+    {
+      "method": "GET",
+      "path": "/data/admin/users/{id}/wallet",
+      "tag": "Users",
+      "summary": ""
+    },
+    {
+      "method": "GET",
+      "path": "/data/admin/wallet/transactions",
+      "tag": "Wallet",
+      "summary": ""
+    },
+    {
+      "method": "PUT",
+      "path": "/data/admin/website/contact-info",
+      "tag": "Website Admin",
+      "summary": "Update Website Contact Info"
+    },
+    {
+      "method": "GET",
+      "path": "/data/admin/website/queries",
+      "tag": "Website Admin",
+      "summary": "Get Website Queries"
+    },
+    {
+      "method": "PUT",
+      "path": "/data/admin/website/queries/{id}/resolve",
+      "tag": "Website Admin",
+      "summary": "Resolve Website Query"
+    },
+    {
+      "method": "POST",
+      "path": "/data/auth/login",
+      "tag": "Auth",
+      "summary": "Central Login API for all panels"
+    },
+    {
+      "method": "POST",
+      "path": "/data/auth/login-otp",
+      "tag": "Auth",
+      "summary": "Login using mobile and OTP code"
+    },
+    {
+      "method": "POST",
+      "path": "/data/auth/send-otp",
+      "tag": "Auth",
+      "summary": "Send 6-digit OTP to mobile number"
+    },
+    {
+      "method": "POST",
+      "path": "/data/certificates/certificateChain",
+      "tag": "CertificateChain",
+      "summary": ""
+    },
+    {
+      "method": "POST",
+      "path": "/data/certificates/regenerateExistingCertificate",
+      "tag": "RegenerateExistingCertificate",
+      "summary": ""
+    },
+    {
+      "method": "PUT",
+      "path": "/data/certificates/rootCertificate",
+      "tag": "RootCertificate",
+      "summary": ""
+    },
+    {
+      "method": "GET",
+      "path": "/data/certificates/systemConfig",
+      "tag": "SystemConfig",
+      "summary": ""
+    },
+    {
+      "method": "PUT",
+      "path": "/data/certificates/systemConfig",
+      "tag": "SystemConfig",
+      "summary": ""
+    },
+    {
+      "method": "POST",
+      "path": "/data/certificates/uploadExistingCertificate",
+      "tag": "UploadExistingCertificate",
+      "summary": ""
+    },
+    {
+      "method": "DELETE",
+      "path": "/data/configuration/boot",
+      "tag": "Boot",
+      "summary": ""
+    },
+    {
+      "method": "GET",
+      "path": "/data/configuration/boot",
+      "tag": "Boot",
+      "summary": ""
+    },
+    {
+      "method": "PUT",
+      "path": "/data/configuration/boot",
+      "tag": "Boot",
+      "summary": ""
+    },
+    {
+      "method": "POST",
+      "path": "/data/configuration/password",
+      "tag": "Password",
+      "summary": ""
+    },
+    {
+      "method": "DELETE",
+      "path": "/data/configuration/serverNetworkProfile",
+      "tag": "ServerNetworkProfile",
+      "summary": ""
+    },
+    {
+      "method": "GET",
+      "path": "/data/configuration/serverNetworkProfile",
+      "tag": "ServerNetworkProfile",
+      "summary": ""
+    },
+    {
+      "method": "GET",
+      "path": "/data/configuration/systemConfig",
+      "tag": "SystemConfig",
+      "summary": ""
+    },
+    {
+      "method": "PUT",
+      "path": "/data/configuration/systemConfig",
+      "tag": "SystemConfig",
+      "summary": ""
+    },
+    {
+      "method": "POST",
+      "path": "/data/ev/auth/login",
+      "tag": "Auth",
+      "summary": ""
+    },
+    {
+      "method": "POST",
+      "path": "/data/ev/auth/register",
+      "tag": "Auth",
+      "summary": ""
+    },
+    {
+      "method": "POST",
+      "path": "/data/ev/auth/send-otp",
+      "tag": "Auth",
+      "summary": ""
+    },
+    {
+      "method": "POST",
+      "path": "/data/ev/auth/signup",
+      "tag": "Auth",
+      "summary": ""
+    },
+    {
+      "method": "POST",
+      "path": "/data/ev/auth/verify-otp",
+      "tag": "Auth",
+      "summary": ""
+    },
+    {
+      "method": "GET",
+      "path": "/data/ev/bookings",
+      "tag": "Bookings",
+      "summary": ""
+    },
+    {
+      "method": "POST",
+      "path": "/data/ev/bookings",
+      "tag": "Bookings",
+      "summary": ""
+    },
+    {
+      "method": "PUT",
+      "path": "/data/ev/bookings/{id}/cancel",
+      "tag": "Bookings",
+      "summary": ""
+    },
+    {
+      "method": "POST",
+      "path": "/data/ev/bookings/{id}/pay",
+      "tag": "Bookings",
+      "summary": ""
+    },
+    {
+      "method": "POST",
+      "path": "/data/ev/bookings/{id}/rebook",
+      "tag": "Bookings",
+      "summary": ""
+    },
+    {
+      "method": "GET",
+      "path": "/data/ev/bookings/{id}/refund",
+      "tag": "Bookings",
+      "summary": ""
+    },
+    {
+      "method": "GET",
+      "path": "/data/ev/bookings/{id}/review",
+      "tag": "Bookings",
+      "summary": "Review details of a booking"
+    },
+    {
+      "method": "GET",
+      "path": "/data/ev/bookings/{id}/summary",
+      "tag": "Bookings",
+      "summary": ""
+    },
+    {
+      "method": "GET",
+      "path": "/data/ev/bookings/cancelled",
+      "tag": "Bookings",
+      "summary": ""
+    },
+    {
+      "method": "GET",
+      "path": "/data/ev/bookings/current",
+      "tag": "Bookings",
+      "summary": ""
+    },
+    {
+      "method": "GET",
+      "path": "/data/ev/bookings/history",
+      "tag": "Bookings",
+      "summary": ""
+    },
+    {
+      "method": "GET",
+      "path": "/data/ev/bookings/item/{id}",
+      "tag": "Bookings",
+      "summary": ""
+    },
+    {
+      "method": "POST",
+      "path": "/data/ev/bookings/quote",
+      "tag": "Bookings",
+      "summary": ""
+    },
+    {
+      "method": "GET",
+      "path": "/data/ev/bookings/upcoming",
+      "tag": "Bookings",
+      "summary": ""
+    },
+    {
+      "method": "GET",
+      "path": "/data/ev/charging/{bookingId}/live",
+      "tag": "Charging",
+      "summary": ""
+    },
+    {
+      "method": "POST",
+      "path": "/data/ev/charging/{bookingId}/pause",
+      "tag": "Charging",
+      "summary": ""
+    },
+    {
+      "method": "POST",
+      "path": "/data/ev/charging/{bookingId}/resume",
+      "tag": "Charging",
+      "summary": ""
+    },
+    {
+      "method": "POST",
+      "path": "/data/ev/charging/{bookingId}/start",
+      "tag": "Charging",
+      "summary": ""
+    },
+    {
+      "method": "POST",
+      "path": "/data/ev/charging/{bookingId}/stop",
+      "tag": "Charging",
+      "summary": ""
+    },
+    {
+      "method": "GET",
+      "path": "/data/ev/favourites",
+      "tag": "Favourites",
+      "summary": ""
+    },
+    {
+      "method": "POST",
+      "path": "/data/ev/favourites",
+      "tag": "Favourites",
+      "summary": ""
+    },
+    {
+      "method": "DELETE",
+      "path": "/data/ev/favourites/{id}",
+      "tag": "Favourites",
+      "summary": ""
+    },
+    {
+      "method": "GET",
+      "path": "/data/ev/favourites/check/{stationId}",
+      "tag": "Favourites",
+      "summary": ""
+    },
+    {
+      "method": "GET",
+      "path": "/data/ev/home",
+      "tag": "Home",
+      "summary": ""
+    },
+    {
+      "method": "GET",
+      "path": "/data/ev/info/privacy",
+      "tag": "Info",
+      "summary": ""
+    },
+    {
+      "method": "GET",
+      "path": "/data/ev/info/support",
+      "tag": "Info",
+      "summary": ""
+    },
+    {
+      "method": "GET",
+      "path": "/data/ev/info/terms",
+      "tag": "Info",
+      "summary": ""
+    },
+    {
+      "method": "GET",
+      "path": "/data/ev/invoices",
+      "tag": "Invoices",
+      "summary": ""
+    },
+    {
+      "method": "GET",
+      "path": "/data/ev/invoices/booking/{bookingId}",
+      "tag": "Invoices",
+      "summary": ""
+    },
+    {
+      "method": "GET",
+      "path": "/data/ev/notifications",
+      "tag": "Notifications",
+      "summary": ""
+    },
+    {
+      "method": "POST",
+      "path": "/data/ev/notifications",
+      "tag": "Notifications",
+      "summary": ""
+    },
+    {
+      "method": "DELETE",
+      "path": "/data/ev/notifications/item/{id}",
+      "tag": "Notifications",
+      "summary": ""
+    },
+    {
+      "method": "PUT",
+      "path": "/data/ev/notifications/item/{id}/read",
+      "tag": "Notifications",
+      "summary": ""
+    },
+    {
+      "method": "PUT",
+      "path": "/data/ev/notifications/read-all",
+      "tag": "Notifications",
+      "summary": ""
+    },
+    {
+      "method": "GET",
+      "path": "/data/ev/notifications/unread-count",
+      "tag": "Notifications",
+      "summary": ""
+    },
+    {
+      "method": "GET",
+      "path": "/data/ev/offers",
+      "tag": "Offers",
+      "summary": ""
+    },
+    {
+      "method": "POST",
+      "path": "/data/ev/offers/apply",
+      "tag": "Offers",
+      "summary": ""
+    },
+    {
+      "method": "GET",
+      "path": "/data/ev/places/search",
+      "tag": "Places",
+      "summary": ""
+    },
+    {
+      "method": "GET",
+      "path": "/data/ev/profile",
+      "tag": "Profile",
+      "summary": ""
+    },
+    {
+      "method": "PUT",
+      "path": "/data/ev/profile",
+      "tag": "Profile",
+      "summary": ""
+    },
+    {
+      "method": "POST",
+      "path": "/data/ev/profile/change-password",
+      "tag": "Profile",
+      "summary": ""
+    },
+    {
+      "method": "POST",
+      "path": "/data/ev/profile/password/reset",
+      "tag": "Profile",
+      "summary": ""
+    },
+    {
+      "method": "POST",
+      "path": "/data/ev/profile/password/send-otp",
+      "tag": "Profile",
+      "summary": ""
+    },
+    {
+      "method": "POST",
+      "path": "/data/ev/qr/scan",
+      "tag": "Stations",
+      "summary": "EV App Scan Station QR Code"
+    },
+    {
+      "method": "POST",
+      "path": "/data/ev/ratings",
+      "tag": "Ratings",
+      "summary": ""
+    },
+    {
+      "method": "POST",
+      "path": "/data/ev/ratings/{id}/dislike",
+      "tag": "Ratings",
+      "summary": ""
+    },
+    {
+      "method": "POST",
+      "path": "/data/ev/ratings/{id}/like",
+      "tag": "Ratings",
+      "summary": ""
+    },
+    {
+      "method": "GET",
+      "path": "/data/ev/ratings/station/{stationId}",
+      "tag": "Ratings",
+      "summary": ""
+    },
+    {
+      "method": "GET",
+      "path": "/data/ev/reference/battery-capacities",
+      "tag": "Reference",
+      "summary": ""
+    },
+    {
+      "method": "GET",
+      "path": "/data/ev/reference/charging-types",
+      "tag": "Reference",
+      "summary": ""
+    },
+    {
+      "method": "GET",
+      "path": "/data/ev/reference/cities",
+      "tag": "Reference",
+      "summary": ""
+    },
+    {
+      "method": "GET",
+      "path": "/data/ev/reference/states",
+      "tag": "Reference",
+      "summary": ""
+    },
+    {
+      "method": "GET",
+      "path": "/data/ev/reference/ticket-categories",
+      "tag": "Reference",
+      "summary": ""
+    },
+    {
+      "method": "GET",
+      "path": "/data/ev/reference/ticket-subcategories",
+      "tag": "Reference",
+      "summary": ""
+    },
+    {
+      "method": "GET",
+      "path": "/data/ev/reference/vehicle-brands",
+      "tag": "Reference",
+      "summary": ""
+    },
+    {
+      "method": "GET",
+      "path": "/data/ev/reference/vehicle-models",
+      "tag": "Reference",
+      "summary": ""
+    },
+    {
+      "method": "GET",
+      "path": "/data/ev/reference/vehicle-types",
+      "tag": "Reference",
+      "summary": ""
+    },
+    {
+      "method": "GET",
+      "path": "/data/ev/refunds",
+      "tag": "Refunds",
+      "summary": ""
+    },
+    {
+      "method": "GET",
+      "path": "/data/ev/refunds/item/{id}",
+      "tag": "Refunds",
+      "summary": ""
+    },
+    {
+      "method": "POST",
+      "path": "/data/ev/route/plan",
+      "tag": "Route",
+      "summary": ""
+    },
+    {
+      "method": "GET",
+      "path": "/data/ev/search",
+      "tag": "Search",
+      "summary": ""
+    },
+    {
+      "method": "POST",
+      "path": "/data/ev/security/biometric",
+      "tag": "Security",
+      "summary": ""
+    },
+    {
+      "method": "POST",
+      "path": "/data/ev/security/biometric/login",
+      "tag": "Security",
+      "summary": ""
+    },
+    {
+      "method": "POST",
+      "path": "/data/ev/security/mpin/set",
+      "tag": "Security",
+      "summary": ""
+    },
+    {
+      "method": "POST",
+      "path": "/data/ev/security/mpin/verify",
+      "tag": "Security",
+      "summary": ""
+    },
+    {
+      "method": "GET",
+      "path": "/data/ev/security/status",
+      "tag": "Security",
+      "summary": ""
+    },
+    {
+      "method": "GET",
+      "path": "/data/ev/sessions/{id}/completed-summary",
+      "tag": "EV Mobile App Phase 1",
+      "summary": "Session Completed Summary"
+    },
+    {
+      "method": "GET",
+      "path": "/data/ev/settings",
+      "tag": "Settings",
+      "summary": ""
+    },
+    {
+      "method": "GET",
+      "path": "/data/ev/stations",
+      "tag": "Stations",
+      "summary": ""
+    },
+    {
+      "method": "GET",
+      "path": "/data/ev/stations/{id}",
+      "tag": "Stations",
+      "summary": ""
+    },
+    {
+      "method": "GET",
+      "path": "/data/ev/stations/{id}/chargers",
+      "tag": "Stations",
+      "summary": ""
+    },
+    {
+      "method": "GET",
+      "path": "/data/ev/stations/{id}/slots",
+      "tag": "Stations",
+      "summary": ""
+    },
+    {
+      "method": "GET",
+      "path": "/data/ev/stations/nearby",
+      "tag": "Stations",
+      "summary": ""
+    },
+    {
+      "method": "GET",
+      "path": "/data/ev/support",
+      "tag": "Support",
+      "summary": ""
+    },
+    {
+      "method": "POST",
+      "path": "/data/ev/support",
+      "tag": "Support",
+      "summary": ""
+    },
+    {
+      "method": "POST",
+      "path": "/data/ev/support/{id}/reply",
+      "tag": "Support",
+      "summary": ""
+    },
+    {
+      "method": "GET",
+      "path": "/data/ev/support/item/{id}",
+      "tag": "Support",
+      "summary": ""
+    },
+    {
+      "method": "POST",
+      "path": "/data/ev/vehicles",
+      "tag": "Vehicles",
+      "summary": ""
+    },
+    {
+      "method": "DELETE",
+      "path": "/data/ev/vehicles/{id}",
+      "tag": "Vehicles",
+      "summary": ""
+    },
+    {
+      "method": "PUT",
+      "path": "/data/ev/vehicles/{id}",
+      "tag": "Vehicles",
+      "summary": ""
+    },
+    {
+      "method": "PUT",
+      "path": "/data/ev/vehicles/{id}/active",
+      "tag": "Vehicles",
+      "summary": ""
+    },
+    {
+      "method": "GET",
+      "path": "/data/ev/vehicles/{userId}",
+      "tag": "Vehicles",
+      "summary": ""
+    },
+    {
+      "method": "GET",
+      "path": "/data/ev/vehicles/item/{id}",
+      "tag": "Vehicles",
+      "summary": ""
+    },
+    {
+      "method": "GET",
+      "path": "/data/ev/wallet",
+      "tag": "Wallet",
+      "summary": ""
+    },
+    {
+      "method": "POST",
+      "path": "/data/ev/wallet/add",
+      "tag": "Wallet",
+      "summary": ""
+    },
+    {
+      "method": "GET",
+      "path": "/data/ev/wallet/cards",
+      "tag": "Wallet",
+      "summary": ""
+    },
+    {
+      "method": "POST",
+      "path": "/data/ev/wallet/cards",
+      "tag": "Wallet",
+      "summary": ""
+    },
+    {
+      "method": "DELETE",
+      "path": "/data/ev/wallet/cards/{id}",
+      "tag": "Wallet",
+      "summary": ""
+    },
+    {
+      "method": "GET",
+      "path": "/data/ev/wallet/payment-methods",
+      "tag": "Wallet",
+      "summary": ""
+    },
+    {
+      "method": "GET",
+      "path": "/data/ev/wallet/topup/{id}",
+      "tag": "Wallet",
+      "summary": ""
+    },
+    {
+      "method": "POST",
+      "path": "/data/ev/wallet/topup/{id}/confirm",
+      "tag": "Wallet",
+      "summary": ""
+    },
+    {
+      "method": "POST",
+      "path": "/data/ev/wallet/topup/initiate",
+      "tag": "Wallet",
+      "summary": ""
+    },
+    {
+      "method": "GET",
+      "path": "/data/ev/wallet/topups",
+      "tag": "Wallet",
+      "summary": ""
+    },
+    {
+      "method": "GET",
+      "path": "/data/evdriver/localListVersion",
+      "tag": "LocalListVersion",
+      "summary": ""
+    },
+    {
+      "method": "GET",
+      "path": "/data/evdriver/systemConfig",
+      "tag": "SystemConfig",
+      "summary": ""
+    },
+    {
+      "method": "PUT",
+      "path": "/data/evdriver/systemConfig",
+      "tag": "SystemConfig",
+      "summary": ""
+    },
+    {
+      "method": "GET",
+      "path": "/data/monitoring/systemConfig",
+      "tag": "SystemConfig",
+      "summary": ""
+    },
+    {
+      "method": "PUT",
+      "path": "/data/monitoring/systemConfig",
+      "tag": "SystemConfig",
+      "summary": ""
+    },
+    {
+      "method": "DELETE",
+      "path": "/data/monitoring/variableAttribute",
+      "tag": "VariableAttribute",
+      "summary": ""
+    },
+    {
+      "method": "GET",
+      "path": "/data/monitoring/variableAttribute",
+      "tag": "VariableAttribute",
+      "summary": ""
+    },
+    {
+      "method": "PUT",
+      "path": "/data/monitoring/variableAttribute",
+      "tag": "VariableAttribute",
+      "summary": ""
+    },
+    {
+      "method": "DELETE",
+      "path": "/data/ocpprouter/connection",
+      "tag": "Connection",
+      "summary": ""
+    },
+    {
+      "method": "DELETE",
+      "path": "/data/ocpprouter/subscription",
+      "tag": "Subscription",
+      "summary": ""
+    },
+    {
+      "method": "GET",
+      "path": "/data/ocpprouter/subscription",
+      "tag": "Subscription",
+      "summary": ""
+    },
+    {
+      "method": "POST",
+      "path": "/data/ocpprouter/subscription",
+      "tag": "Subscription",
+      "summary": ""
+    },
+    {
+      "method": "GET",
+      "path": "/data/ocpprouter/systemConfig",
+      "tag": "SystemConfig",
+      "summary": ""
+    },
+    {
+      "method": "PUT",
+      "path": "/data/ocpprouter/systemConfig",
+      "tag": "SystemConfig",
+      "summary": ""
+    },
+    {
+      "method": "POST",
+      "path": "/data/ocpprouter/tlsReload",
+      "tag": "TlsReload",
+      "summary": ""
+    },
+    {
+      "method": "DELETE",
+      "path": "/data/ocpprouter/websocket",
+      "tag": "Websocket",
+      "summary": ""
+    },
+    {
+      "method": "GET",
+      "path": "/data/ocpprouter/websocket",
+      "tag": "Websocket",
+      "summary": ""
+    },
+    {
+      "method": "POST",
+      "path": "/data/ocpprouter/websocket",
+      "tag": "Websocket",
+      "summary": ""
+    },
+    {
+      "method": "DELETE",
+      "path": "/data/ocpprouter/websocketMapping",
+      "tag": "WebsocketMapping",
+      "summary": ""
+    },
+    {
+      "method": "PUT",
+      "path": "/data/ocpprouter/websocketMapping",
+      "tag": "WebsocketMapping",
+      "summary": ""
+    },
+    {
+      "method": "GET",
+      "path": "/data/public/contact-info",
+      "tag": "Public",
+      "summary": "Get Website Contact Info"
+    },
+    {
+      "method": "POST",
+      "path": "/data/public/queries",
+      "tag": "Public",
+      "summary": "Submit Website Query"
+    },
+    {
+      "method": "GET",
+      "path": "/data/sampleAis/hello",
+      "tag": "SampleAis",
+      "summary": ""
+    },
+    {
+      "method": "GET",
+      "path": "/data/superadmin/analytics/cities",
+      "tag": "Super Admin Phase 4",
+      "summary": "Super Admin Cities Analytics"
+    },
+    {
+      "method": "GET",
+      "path": "/data/superadmin/analytics/city",
+      "tag": "Analytics",
+      "summary": "SuperAdmin City Analytics"
+    },
+    {
+      "method": "GET",
+      "path": "/data/superadmin/approvals",
+      "tag": "Approvals",
+      "summary": ""
+    },
+    {
+      "method": "GET",
+      "path": "/data/superadmin/approvals/{id}",
+      "tag": "Approvals",
+      "summary": ""
+    },
+    {
+      "method": "POST",
+      "path": "/data/superadmin/approvals/{id}/action",
+      "tag": "Approvals",
+      "summary": ""
+    },
+    {
+      "method": "GET",
+      "path": "/data/superadmin/audit-logs",
+      "tag": "Audit-logs",
+      "summary": ""
+    },
+    {
+      "method": "GET",
+      "path": "/data/superadmin/bookings",
+      "tag": "Bookings",
+      "summary": ""
+    },
+    {
+      "method": "GET",
+      "path": "/data/superadmin/chargers",
+      "tag": "Chargers",
+      "summary": ""
+    },
+    {
+      "method": "GET",
+      "path": "/data/superadmin/dashboard/charts",
+      "tag": "Dashboard",
+      "summary": ""
+    },
+    {
+      "method": "GET",
+      "path": "/data/superadmin/dashboard/stats",
+      "tag": "Dashboard",
+      "summary": ""
+    },
+    {
+      "method": "GET",
+      "path": "/data/superadmin/finance/commission",
+      "tag": "Finance",
+      "summary": "SuperAdmin Commission Details"
+    },
+    {
+      "method": "GET",
+      "path": "/data/superadmin/finance/refunds",
+      "tag": "Finance",
+      "summary": "Super Admin Refunds Analytics"
+    },
+    {
+      "method": "GET",
+      "path": "/data/superadmin/finance/revenue",
+      "tag": "Finance",
+      "summary": ""
+    },
+    {
+      "method": "GET",
+      "path": "/data/superadmin/finance/revenue-details",
+      "tag": "Finance",
+      "summary": "SuperAdmin Revenue Details"
+    },
+    {
+      "method": "GET",
+      "path": "/data/superadmin/finance/settlements",
+      "tag": "Finance",
+      "summary": "Super Admin Settlements"
+    },
+    {
+      "method": "GET",
+      "path": "/data/superadmin/finance/wallet",
+      "tag": "Finance",
+      "summary": ""
+    },
+    {
+      "method": "GET",
+      "path": "/data/superadmin/finance/wallets",
+      "tag": "Finance",
+      "summary": "Super Admin Wallets Overview"
+    },
+    {
+      "method": "POST",
+      "path": "/data/superadmin/marketing/campaign",
+      "tag": "Offers",
+      "summary": "SuperAdmin Marketing Campaign"
+    },
+    {
+      "method": "GET",
+      "path": "/data/superadmin/marketing/offers",
+      "tag": "Offers",
+      "summary": "SuperAdmin Marketing Offers"
+    },
+    {
+      "method": "GET",
+      "path": "/data/superadmin/masters/locations",
+      "tag": "Super Admin Phase 2",
+      "summary": "Super Admin Locations Master"
+    },
+    {
+      "method": "GET",
+      "path": "/data/superadmin/notifications",
+      "tag": "Notifications",
+      "summary": ""
+    },
+    {
+      "method": "GET",
+      "path": "/data/superadmin/offers",
+      "tag": "Offers",
+      "summary": ""
+    },
+    {
+      "method": "GET",
+      "path": "/data/superadmin/refunds",
+      "tag": "Refunds",
+      "summary": ""
+    },
+    {
+      "method": "GET",
+      "path": "/data/superadmin/reports/charging",
+      "tag": "Reports",
+      "summary": "SuperAdmin Report Charging"
+    },
+    {
+      "method": "GET",
+      "path": "/data/superadmin/reports/revenue",
+      "tag": "Reports",
+      "summary": "SuperAdmin Report Revenue"
+    },
+    {
+      "method": "GET",
+      "path": "/data/superadmin/reports/user-analytics",
+      "tag": "Reports",
+      "summary": ""
+    },
+    {
+      "method": "GET",
+      "path": "/data/superadmin/reports/users",
+      "tag": "Reports",
+      "summary": "SuperAdmin Report Users"
+    },
+    {
+      "method": "GET",
+      "path": "/data/superadmin/roles",
+      "tag": "Roles",
+      "summary": ""
+    },
+    {
+      "method": "GET",
+      "path": "/data/superadmin/sessions/live",
+      "tag": "Sessions",
+      "summary": ""
+    },
+    {
+      "method": "GET",
+      "path": "/data/superadmin/settlements",
+      "tag": "Settlements",
+      "summary": ""
+    },
+    {
+      "method": "GET",
+      "path": "/data/superadmin/stations",
+      "tag": "Stations",
+      "summary": ""
+    },
+    {
+      "method": "GET",
+      "path": "/data/superadmin/stations/faulted",
+      "tag": "Stations",
+      "summary": ""
+    },
+    {
+      "method": "GET",
+      "path": "/data/superadmin/stations/inactive",
+      "tag": "Stations",
+      "summary": ""
+    },
+    {
+      "method": "GET",
+      "path": "/data/superadmin/support-tickets",
+      "tag": "Support-tickets",
+      "summary": ""
+    },
+    {
+      "method": "GET",
+      "path": "/data/superadmin/systemConfig",
+      "tag": "SystemConfig",
+      "summary": ""
+    },
+    {
+      "method": "POST",
+      "path": "/data/superadmin/users",
+      "tag": "Users",
+      "summary": ""
+    },
+    {
+      "method": "GET",
+      "path": "/data/superadmin/users/admins",
+      "tag": "Users",
+      "summary": ""
+    },
+    {
+      "method": "GET",
+      "path": "/data/superadmin/users/ev",
+      "tag": "Users",
+      "summary": ""
+    },
+    {
+      "method": "POST",
+      "path": "/data/superadmin/users/ev/register",
+      "tag": "Users",
+      "summary": ""
+    },
+    {
+      "method": "GET",
+      "path": "/data/superadmin/users/owners",
+      "tag": "Users",
+      "summary": ""
+    },
+    {
+      "method": "GET",
+      "path": "/data/superadmin/users/owners/{id}",
+      "tag": "Users",
+      "summary": ""
+    },
+    {
+      "method": "POST",
+      "path": "/data/superadmin/users/owners/{id}/reset",
+      "tag": "Users",
+      "summary": ""
+    },
+    {
+      "method": "POST",
+      "path": "/data/superadmin/users/owners/{id}/suspend",
+      "tag": "Users",
+      "summary": ""
+    },
+    {
+      "method": "GET",
+      "path": "/data/superadmin/users/technicians",
+      "tag": "Users",
+      "summary": ""
+    },
+    {
+      "method": "GET",
+      "path": "/data/transactions/systemConfig",
+      "tag": "SystemConfig",
+      "summary": ""
+    },
+    {
+      "method": "PUT",
+      "path": "/data/transactions/systemConfig",
+      "tag": "SystemConfig",
+      "summary": ""
+    },
+    {
+      "method": "DELETE",
+      "path": "/data/transactions/tariff",
+      "tag": "Tariff",
+      "summary": ""
+    },
+    {
+      "method": "GET",
+      "path": "/data/transactions/tariff",
+      "tag": "Tariff",
+      "summary": ""
+    },
+    {
+      "method": "PUT",
+      "path": "/data/transactions/tariff",
+      "tag": "Tariff",
+      "summary": ""
+    },
+    {
+      "method": "GET",
+      "path": "/data/transactions/transaction",
+      "tag": "Transaction",
+      "summary": ""
+    },
+    {
+      "method": "POST",
+      "path": "/evdriver/webpayment/initiate",
+      "tag": "untagged",
+      "summary": ""
+    },
+    {
+      "method": "POST",
+      "path": "/ocpp/1.6/configuration/changeAvailability",
+      "tag": "Configuration",
+      "summary": ""
+    },
+    {
+      "method": "POST",
+      "path": "/ocpp/1.6/configuration/changeConfiguration",
+      "tag": "Configuration",
+      "summary": ""
+    },
+    {
+      "method": "POST",
+      "path": "/ocpp/1.6/configuration/dataTransfer",
+      "tag": "Configuration",
+      "summary": ""
+    },
+    {
+      "method": "POST",
+      "path": "/ocpp/1.6/configuration/getConfiguration",
+      "tag": "Configuration",
+      "summary": ""
+    },
+    {
+      "method": "POST",
+      "path": "/ocpp/1.6/configuration/reset",
+      "tag": "Configuration",
+      "summary": ""
+    },
+    {
+      "method": "POST",
+      "path": "/ocpp/1.6/configuration/signedUpdateFirmware",
+      "tag": "Configuration",
+      "summary": ""
+    },
+    {
+      "method": "POST",
+      "path": "/ocpp/1.6/configuration/triggerMessage",
+      "tag": "Configuration",
+      "summary": ""
+    },
+    {
+      "method": "POST",
+      "path": "/ocpp/1.6/configuration/updateFirmware",
+      "tag": "Configuration",
+      "summary": ""
+    },
+    {
+      "method": "POST",
+      "path": "/ocpp/1.6/evdriver/cancelReservation",
+      "tag": "Evdriver",
+      "summary": ""
+    },
+    {
+      "method": "POST",
+      "path": "/ocpp/1.6/evdriver/clearCache",
+      "tag": "Evdriver",
+      "summary": ""
+    },
+    {
+      "method": "POST",
+      "path": "/ocpp/1.6/evdriver/getLocalListVersion",
+      "tag": "Evdriver",
+      "summary": ""
+    },
+    {
+      "method": "POST",
+      "path": "/ocpp/1.6/evdriver/remoteStartTransaction",
+      "tag": "Evdriver",
+      "summary": ""
+    },
+    {
+      "method": "POST",
+      "path": "/ocpp/1.6/evdriver/remoteStopTransaction",
+      "tag": "Evdriver",
+      "summary": ""
+    },
+    {
+      "method": "POST",
+      "path": "/ocpp/1.6/evdriver/reserveNow",
+      "tag": "Evdriver",
+      "summary": ""
+    },
+    {
+      "method": "POST",
+      "path": "/ocpp/1.6/evdriver/sendLocalList",
+      "tag": "Evdriver",
+      "summary": ""
+    },
+    {
+      "method": "POST",
+      "path": "/ocpp/1.6/evdriver/unlockConnector",
+      "tag": "Evdriver",
+      "summary": ""
+    },
+    {
+      "method": "POST",
+      "path": "/ocpp/1.6/reporting/getDiagnostics",
+      "tag": "Reporting",
+      "summary": ""
+    },
+    {
+      "method": "POST",
+      "path": "/ocpp/1.6/smartcharging/clearChargingProfile",
+      "tag": "Smartcharging",
+      "summary": ""
+    },
+    {
+      "method": "POST",
+      "path": "/ocpp/1.6/smartcharging/getCompositeSchedule",
+      "tag": "Smartcharging",
+      "summary": ""
+    },
+    {
+      "method": "POST",
+      "path": "/ocpp/1.6/smartcharging/setChargingProfile",
+      "tag": "Smartcharging",
+      "summary": ""
+    },
+    {
+      "method": "POST",
+      "path": "/ocpp/2.0.1/certificates/certificateSigned",
+      "tag": "Certificates",
+      "summary": ""
+    },
+    {
+      "method": "POST",
+      "path": "/ocpp/2.0.1/certificates/deleteCertificate",
+      "tag": "Certificates",
+      "summary": ""
+    },
+    {
+      "method": "POST",
+      "path": "/ocpp/2.0.1/certificates/getInstalledCertificateIds",
+      "tag": "Certificates",
+      "summary": ""
+    },
+    {
+      "method": "POST",
+      "path": "/ocpp/2.0.1/certificates/installCertificate",
+      "tag": "Certificates",
+      "summary": ""
+    },
+    {
+      "method": "POST",
+      "path": "/ocpp/2.0.1/configuration/changeAvailability",
+      "tag": "Configuration",
+      "summary": ""
+    },
+    {
+      "method": "POST",
+      "path": "/ocpp/2.0.1/configuration/clearDisplayMessage",
+      "tag": "Configuration",
+      "summary": ""
+    },
+    {
+      "method": "POST",
+      "path": "/ocpp/2.0.1/configuration/dataTransfer",
+      "tag": "Configuration",
+      "summary": ""
+    },
+    {
+      "method": "POST",
+      "path": "/ocpp/2.0.1/configuration/getDisplayMessages",
+      "tag": "Configuration",
+      "summary": ""
+    },
+    {
+      "method": "POST",
+      "path": "/ocpp/2.0.1/configuration/publishFirmware",
+      "tag": "Configuration",
+      "summary": ""
+    },
+    {
+      "method": "POST",
+      "path": "/ocpp/2.0.1/configuration/reset",
+      "tag": "Configuration",
+      "summary": ""
+    },
+    {
+      "method": "POST",
+      "path": "/ocpp/2.0.1/configuration/setDisplayMessage",
+      "tag": "Configuration",
+      "summary": ""
+    },
+    {
+      "method": "POST",
+      "path": "/ocpp/2.0.1/configuration/setNetworkProfile",
+      "tag": "Configuration",
+      "summary": ""
+    },
+    {
+      "method": "POST",
+      "path": "/ocpp/2.0.1/configuration/triggerMessage",
+      "tag": "Configuration",
+      "summary": ""
+    },
+    {
+      "method": "POST",
+      "path": "/ocpp/2.0.1/configuration/unpublishFirmware",
+      "tag": "Configuration",
+      "summary": ""
+    },
+    {
+      "method": "POST",
+      "path": "/ocpp/2.0.1/configuration/updateFirmware",
+      "tag": "Configuration",
+      "summary": ""
+    },
+    {
+      "method": "POST",
+      "path": "/ocpp/2.0.1/evdriver/cancelReservation",
+      "tag": "Evdriver",
+      "summary": ""
+    },
+    {
+      "method": "POST",
+      "path": "/ocpp/2.0.1/evdriver/clearCache",
+      "tag": "Evdriver",
+      "summary": ""
+    },
+    {
+      "method": "POST",
+      "path": "/ocpp/2.0.1/evdriver/getLocalListVersion",
+      "tag": "Evdriver",
+      "summary": ""
+    },
+    {
+      "method": "POST",
+      "path": "/ocpp/2.0.1/evdriver/requestStartTransaction",
+      "tag": "Evdriver",
+      "summary": ""
+    },
+    {
+      "method": "POST",
+      "path": "/ocpp/2.0.1/evdriver/requestStopTransaction",
+      "tag": "Evdriver",
+      "summary": ""
+    },
+    {
+      "method": "POST",
+      "path": "/ocpp/2.0.1/evdriver/reserveNow",
+      "tag": "Evdriver",
+      "summary": ""
+    },
+    {
+      "method": "POST",
+      "path": "/ocpp/2.0.1/evdriver/sendLocalList",
+      "tag": "Evdriver",
+      "summary": ""
+    },
+    {
+      "method": "POST",
+      "path": "/ocpp/2.0.1/evdriver/unlockConnector",
+      "tag": "Evdriver",
+      "summary": ""
+    },
+    {
+      "method": "POST",
+      "path": "/ocpp/2.0.1/monitoring/clearVariableMonitoring",
+      "tag": "Monitoring",
+      "summary": ""
+    },
+    {
+      "method": "POST",
+      "path": "/ocpp/2.0.1/monitoring/getVariables",
+      "tag": "Monitoring",
+      "summary": ""
+    },
+    {
+      "method": "POST",
+      "path": "/ocpp/2.0.1/monitoring/setMonitoringBase",
+      "tag": "Monitoring",
+      "summary": ""
+    },
+    {
+      "method": "POST",
+      "path": "/ocpp/2.0.1/monitoring/setMonitoringLevel",
+      "tag": "Monitoring",
+      "summary": ""
+    },
+    {
+      "method": "POST",
+      "path": "/ocpp/2.0.1/monitoring/setVariableMonitoring",
+      "tag": "Monitoring",
+      "summary": ""
+    },
+    {
+      "method": "POST",
+      "path": "/ocpp/2.0.1/monitoring/setVariables",
+      "tag": "Monitoring",
+      "summary": ""
+    },
+    {
+      "method": "POST",
+      "path": "/ocpp/2.0.1/reporting/customerInformation",
+      "tag": "Reporting",
+      "summary": ""
+    },
+    {
+      "method": "POST",
+      "path": "/ocpp/2.0.1/reporting/getBaseReport",
+      "tag": "Reporting",
+      "summary": ""
+    },
+    {
+      "method": "POST",
+      "path": "/ocpp/2.0.1/reporting/getLog",
+      "tag": "Reporting",
+      "summary": ""
+    },
+    {
+      "method": "POST",
+      "path": "/ocpp/2.0.1/reporting/getMonitoringReport",
+      "tag": "Reporting",
+      "summary": ""
+    },
+    {
+      "method": "POST",
+      "path": "/ocpp/2.0.1/reporting/getReport",
+      "tag": "Reporting",
+      "summary": ""
+    },
+    {
+      "method": "POST",
+      "path": "/ocpp/2.0.1/smartcharging/clearChargingProfile",
+      "tag": "Smartcharging",
+      "summary": ""
+    },
+    {
+      "method": "POST",
+      "path": "/ocpp/2.0.1/smartcharging/clearedChargingLimit",
+      "tag": "Smartcharging",
+      "summary": ""
+    },
+    {
+      "method": "POST",
+      "path": "/ocpp/2.0.1/smartcharging/getChargingProfiles",
+      "tag": "Smartcharging",
+      "summary": ""
+    },
+    {
+      "method": "POST",
+      "path": "/ocpp/2.0.1/smartcharging/getCompositeSchedule",
+      "tag": "Smartcharging",
+      "summary": ""
+    },
+    {
+      "method": "POST",
+      "path": "/ocpp/2.0.1/smartcharging/setChargingProfile",
+      "tag": "Smartcharging",
+      "summary": ""
+    },
+    {
+      "method": "POST",
+      "path": "/ocpp/2.0.1/transactions/costUpdated",
+      "tag": "Transactions",
+      "summary": ""
+    },
+    {
+      "method": "POST",
+      "path": "/ocpp/2.0.1/transactions/getTransactionStatus",
+      "tag": "Transactions",
+      "summary": ""
+    },
+    {
+      "method": "POST",
+      "path": "/ocpp/2.1/certificates/certificateSigned",
+      "tag": "Certificates",
+      "summary": ""
+    },
+    {
+      "method": "POST",
+      "path": "/ocpp/2.1/certificates/deleteCertificate",
+      "tag": "Certificates",
+      "summary": ""
+    },
+    {
+      "method": "POST",
+      "path": "/ocpp/2.1/certificates/getInstalledCertificateIds",
+      "tag": "Certificates",
+      "summary": ""
+    },
+    {
+      "method": "POST",
+      "path": "/ocpp/2.1/certificates/installCertificate",
+      "tag": "Certificates",
+      "summary": ""
+    },
+    {
+      "method": "POST",
+      "path": "/ocpp/2.1/configuration/changeAvailability",
+      "tag": "Configuration",
+      "summary": ""
+    },
+    {
+      "method": "POST",
+      "path": "/ocpp/2.1/configuration/clearDisplayMessage",
+      "tag": "Configuration",
+      "summary": ""
+    },
+    {
+      "method": "POST",
+      "path": "/ocpp/2.1/configuration/dataTransfer",
+      "tag": "Configuration",
+      "summary": ""
+    },
+    {
+      "method": "POST",
+      "path": "/ocpp/2.1/configuration/getDisplayMessages",
+      "tag": "Configuration",
+      "summary": ""
+    },
+    {
+      "method": "POST",
+      "path": "/ocpp/2.1/configuration/publishFirmware",
+      "tag": "Configuration",
+      "summary": ""
+    },
+    {
+      "method": "POST",
+      "path": "/ocpp/2.1/configuration/reset",
+      "tag": "Configuration",
+      "summary": ""
+    },
+    {
+      "method": "POST",
+      "path": "/ocpp/2.1/configuration/setDisplayMessage",
+      "tag": "Configuration",
+      "summary": ""
+    },
+    {
+      "method": "POST",
+      "path": "/ocpp/2.1/configuration/setNetworkProfile",
+      "tag": "Configuration",
+      "summary": ""
+    },
+    {
+      "method": "POST",
+      "path": "/ocpp/2.1/configuration/triggerMessage",
+      "tag": "Configuration",
+      "summary": ""
+    },
+    {
+      "method": "POST",
+      "path": "/ocpp/2.1/configuration/unpublishFirmware",
+      "tag": "Configuration",
+      "summary": ""
+    },
+    {
+      "method": "POST",
+      "path": "/ocpp/2.1/configuration/updateFirmware",
+      "tag": "Configuration",
+      "summary": ""
+    },
+    {
+      "method": "POST",
+      "path": "/ocpp/2.1/evdriver/cancelReservation",
+      "tag": "Evdriver",
+      "summary": ""
+    },
+    {
+      "method": "POST",
+      "path": "/ocpp/2.1/evdriver/clearCache",
+      "tag": "Evdriver",
+      "summary": ""
+    },
+    {
+      "method": "POST",
+      "path": "/ocpp/2.1/evdriver/getLocalListVersion",
+      "tag": "Evdriver",
+      "summary": ""
+    },
+    {
+      "method": "POST",
+      "path": "/ocpp/2.1/evdriver/requestStartTransaction",
+      "tag": "Evdriver",
+      "summary": ""
+    },
+    {
+      "method": "POST",
+      "path": "/ocpp/2.1/evdriver/requestStopTransaction",
+      "tag": "Evdriver",
+      "summary": ""
+    },
+    {
+      "method": "POST",
+      "path": "/ocpp/2.1/evdriver/reserveNow",
+      "tag": "Evdriver",
+      "summary": ""
+    },
+    {
+      "method": "POST",
+      "path": "/ocpp/2.1/evdriver/sendLocalList",
+      "tag": "Evdriver",
+      "summary": ""
+    },
+    {
+      "method": "POST",
+      "path": "/ocpp/2.1/evdriver/unlockConnector",
+      "tag": "Evdriver",
+      "summary": ""
+    },
+    {
+      "method": "POST",
+      "path": "/ocpp/2.1/monitoring/clearVariableMonitoring",
+      "tag": "Monitoring",
+      "summary": ""
+    },
+    {
+      "method": "POST",
+      "path": "/ocpp/2.1/monitoring/getVariables",
+      "tag": "Monitoring",
+      "summary": ""
+    },
+    {
+      "method": "POST",
+      "path": "/ocpp/2.1/monitoring/setMonitoringBase",
+      "tag": "Monitoring",
+      "summary": ""
+    },
+    {
+      "method": "POST",
+      "path": "/ocpp/2.1/monitoring/setMonitoringLevel",
+      "tag": "Monitoring",
+      "summary": ""
+    },
+    {
+      "method": "POST",
+      "path": "/ocpp/2.1/monitoring/setVariableMonitoring",
+      "tag": "Monitoring",
+      "summary": ""
+    },
+    {
+      "method": "POST",
+      "path": "/ocpp/2.1/monitoring/setVariables",
+      "tag": "Monitoring",
+      "summary": ""
+    },
+    {
+      "method": "POST",
+      "path": "/ocpp/2.1/reporting/customerInformation",
+      "tag": "Reporting",
+      "summary": ""
+    },
+    {
+      "method": "POST",
+      "path": "/ocpp/2.1/reporting/getBaseReport",
+      "tag": "Reporting",
+      "summary": ""
+    },
+    {
+      "method": "POST",
+      "path": "/ocpp/2.1/reporting/getLog",
+      "tag": "Reporting",
+      "summary": ""
+    },
+    {
+      "method": "POST",
+      "path": "/ocpp/2.1/reporting/getMonitoringReport",
+      "tag": "Reporting",
+      "summary": ""
+    },
+    {
+      "method": "POST",
+      "path": "/ocpp/2.1/reporting/getReport",
+      "tag": "Reporting",
+      "summary": ""
+    },
+    {
+      "method": "POST",
+      "path": "/ocpp/2.1/smartcharging/clearChargingProfile",
+      "tag": "Smartcharging",
+      "summary": ""
+    },
+    {
+      "method": "POST",
+      "path": "/ocpp/2.1/smartcharging/clearedChargingLimit",
+      "tag": "Smartcharging",
+      "summary": ""
+    },
+    {
+      "method": "POST",
+      "path": "/ocpp/2.1/smartcharging/getChargingProfiles",
+      "tag": "Smartcharging",
+      "summary": ""
+    },
+    {
+      "method": "POST",
+      "path": "/ocpp/2.1/smartcharging/getCompositeSchedule",
+      "tag": "Smartcharging",
+      "summary": ""
+    },
+    {
+      "method": "POST",
+      "path": "/ocpp/2.1/smartcharging/setChargingProfile",
+      "tag": "Smartcharging",
+      "summary": ""
+    },
+    {
+      "method": "POST",
+      "path": "/ocpp/2.1/transactions/costUpdated",
+      "tag": "Transactions",
+      "summary": ""
+    },
+    {
+      "method": "POST",
+      "path": "/ocpp/2.1/transactions/getTransactionStatus",
+      "tag": "Transactions",
+      "summary": ""
+    },
+    {
+      "method": "POST",
+      "path": "/ocpp/2.1/transactions/setDefaultTariff",
+      "tag": "Transactions",
+      "summary": ""
+    }
+  ]
+}

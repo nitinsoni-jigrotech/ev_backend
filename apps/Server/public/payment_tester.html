@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Payment Gateway Tester — PayU & JigroPay</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #0b0f19;
+      --card-bg: rgba(22, 30, 46, 0.7);
+      --border: rgba(255, 255, 255, 0.1);
+      --primary: #3b82f6;
+      --primary-hover: #2563eb;
+      --payu-color: #10b981;
+      --jigropay-color: #8b5cf6;
+      --text: #f3f4f6;
+      --text-muted: #9ca3af;
+      --error: #ef4444;
+      --success: #10b981;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Inter', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 20px;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 900px;
+      background: var(--card-bg);
+      backdrop-filter: blur(16px);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 32px;
+      box-shadow: 0 20px 40px rgba(0,0,0,0.5);
+    }
+
+    .header {
+      text-align: center;
+      margin-bottom: 28px;
+    }
+
+    .header h1 {
+      font-size: 24px;
+      font-weight: 700;
+      background: linear-gradient(135deg, #60a5fa, #a78bfa);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      margin-bottom: 8px;
+    }
+
+    .header p {
+      color: var(--text-muted);
+      font-size: 14px;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 24px;
+    }
+
+    @media (max-width: 768px) {
+      .grid { grid-template-columns: 1fr; }
+    }
+
+    .form-group {
+      margin-bottom: 16px;
+    }
+
+    label {
+      display: block;
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--text-muted);
+      margin-bottom: 6px;
+    }
+
+    input, select {
+      width: 100%;
+      background: rgba(15, 23, 42, 0.6);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 14px;
+      color: var(--text);
+      font-size: 14px;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+
+    input:focus, select:focus {
+      border-color: var(--primary);
+    }
+
+    .gateway-selector {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+
+    .gateway-card {
+      border: 2px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.2s;
+      background: rgba(255,255,255,0.02);
+    }
+
+    .gateway-card.active.payu {
+      border-color: var(--payu-color);
+      background: rgba(16, 185, 129, 0.1);
+    }
+
+    .gateway-card.active.jigropay {
+      border-color: var(--jigropay-color);
+      background: rgba(139, 92, 246, 0.1);
+    }
+
+    .gateway-card h3 {
+      font-size: 16px;
+      margin-bottom: 4px;
+    }
+
+    .gateway-card p {
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .btn {
+      width: 100%;
+      padding: 12px;
+      border: none;
+      border-radius: 8px;
+      font-weight: 600;
+      font-size: 15px;
+      cursor: pointer;
+      transition: background 0.2s;
+      margin-top: 10px;
+    }
+
+    .btn-payu { background: var(--payu-color); color: #000; }
+    .btn-payu:hover { background: #059669; }
+
+    .btn-jigropay { background: var(--jigropay-color); color: #fff; }
+    .btn-jigropay:hover { background: #7c3aed; }
+
+    .response-section {
+      background: rgba(15, 23, 42, 0.8);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .response-section h3 {
+      font-size: 14px;
+      color: var(--text-muted);
+      margin-bottom: 12px;
+    }
+
+    pre {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 12px;
+      color: #38bdf8;
+      overflow-x: auto;
+      white-space: pre-wrap;
+      word-break: break-all;
+      flex-grow: 1;
+      max-height: 400px;
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 4px 8px;
+      border-radius: 4px;
+      font-size: 11px;
+      font-weight: 600;
+      margin-bottom: 8px;
+    }
+
+    .badge-success { background: rgba(16,185,129,0.2); color: #34d399; }
+    .badge-error { background: rgba(239,68,68,0.2); color: #f87171; }
+    .badge-info { background: rgba(59,130,246,0.2); color: #60a5fa; }
+  </style>
+</head>
+<body>
+
+<div class="container">
+  <div class="header">
+    <h1>⚡ Payment Gateway Interactive Tester</h1>
+    <p>Test PayU and JigroPay dynamic mode switching (Test ↔ Production) in real time</p>
+  </div>
+
+  <div class="gateway-selector">
+    <div class="gateway-card active payu" id="card-payu" onclick="selectGateway('payu')">
+      <h3>🟢 PayU India</h3>
+      <p id="status-payu">Modes: Hosted SDK / Direct Form</p>
+    </div>
+    <div class="gateway-card jigropay" id="card-jigropay" onclick="selectGateway('jigropay')">
+      <h3>🟣 JigroPay</h3>
+      <p id="status-jigropay">Min Amount: ₹10.00</p>
+    </div>
+  </div>
+
+  <div class="grid">
+    <!-- Form Side -->
+    <div>
+      <div class="form-group">
+        <label>Server Endpoint</label>
+        <input type="text" id="serverUrl" value="http://localhost:8080">
+      </div>
+
+      <div class="form-group">
+        <label>Bearer JWT Token (Pre-filled for testing)</label>
+        <input type="text" id="jwtToken" value="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIzOTQ4NGVhZS02N2QyLTQyODQtODM2ZS01MzU2NjhjZmQ4M2UiLCJ1c2VySWQiOiIzOTQ4NGVhZS02N2QyLTQyODQtODM2ZS01MzU2NjhjZmQ4M2UiLCJyb2xlcyI6WyJFVl9VU0VSIl0sImlhdCI6MTc4NzIyOTMzMSwiZXhwIjoxODE4NzY1MzMxfQ.EYCUTxfOQ_5Igo0x8WHtyAoGhRk_s2s2RHVmyZlTe9k">
+      </div>
+
+      <div class="form-group">
+        <label>Amount (₹)</label>
+        <input type="number" id="amount" value="10" min="1">
+      </div>
+
+      <div class="form-group">
+        <label>First Name</label>
+        <input type="text" id="firstname" value="Harshit Saini">
+      </div>
+
+      <div class="form-group">
+        <label>Email</label>
+        <input type="email" id="email" value="harshit.saini@jigrotech.com">
+      </div>
+
+      <div class="form-group">
+        <label>Phone Number</label>
+        <input type="tel" id="phone" value="9876543210">
+      </div>
+
+      <button id="submitBtn" class="btn btn-payu" onclick="initiatePayment()">🚀 Initiate PayU Payment</button>
+    </div>
+
+    <!-- Response Side -->
+    <div class="response-section">
+      <h3>API JSON Response & Gateway Metadata</h3>
+      <div id="statusBadge"></div>
+      <pre id="responseLog">// Click "Initiate Payment" to view raw API response...</pre>
+    </div>
+  </div>
+</div>
+
+<!-- Hidden PayU HTML Form for Redirection -->
+<form id="payuForm" method="POST" action="" style="display: none;"></form>
+
+<script>
+  let selectedGateway = 'payu';
+
+  function selectGateway(gw) {
+    selectedGateway = gw;
+    document.getElementById('card-payu').className = 'gateway-card ' + (gw === 'payu' ? 'active payu' : '');
+    document.getElementById('card-jigropay').className = 'gateway-card ' + (gw === 'jigropay' ? 'active jigropay' : '');
+
+    const btn = document.getElementById('submitBtn');
+    if (gw === 'payu') {
+      btn.className = 'btn btn-payu';
+      btn.innerText = '🚀 Initiate PayU Payment';
+      document.getElementById('amount').value = '10';
+    } else {
+      btn.className = 'btn btn-jigropay';
+      btn.innerText = '🚀 Initiate JigroPay Payment';
+      document.getElementById('amount').value = '10';
+    }
+  }
+
+  async function initiatePayment() {
+    const serverUrl = document.getElementById('serverUrl').value.replace(/\/+$/, '');
+    const token = document.getElementById('jwtToken').value.trim();
+    const amount = Number(document.getElementById('amount').value);
+    const firstname = document.getElementById('firstname').value;
+    const email = document.getElementById('email').value;
+    const phone = document.getElementById('phone').value;
+
+    const statusBadge = document.getElementById('statusBadge');
+    const responseLog = document.getElementById('responseLog');
+
+    statusBadge.innerHTML = `<span class="badge badge-info">Initiating ${selectedGateway.toUpperCase()}...</span>`;
+    responseLog.innerText = 'Sending POST request to ' + serverUrl + '/data/ev/payment/initiate...';
+
+    const headers = { 'Content-Type': 'application/json' };
+    if (token) {
+      headers['Authorization'] = `Bearer ${token}`;
+    }
+
+    try {
+      const res = await fetch(`${serverUrl}/data/ev/payment/initiate`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          gateway: selectedGateway,
+          amount,
+          firstname,
+          email,
+          phone,
+          userId: '39484eae-67d2-4284-836e-535668cfd83e',
+        }),
+      });
+
+      const data = await res.json();
+      responseLog.innerText = JSON.stringify(data, null, 2);
+
+      if (res.ok && data.sdkData) {
+        statusBadge.innerHTML = `<span class="badge badge-success">Success HTTP ${res.status}</span>`;
+
+        if (selectedGateway === 'payu' && data.sdkData.payuBaseUrl) {
+          setTimeout(() => {
+            if (confirm(`PayU Form Generated!\nMode: ${data.sdkData.environment === 0 ? 'PRODUCTION (https://secure.payu.in)' : 'TEST (https://test.payu.in)'}\n\nClick OK to submit form to PayU.`)) {
+              submitPayUForm(data.sdkData);
+            }
+          }, 500);
+        } else if (selectedGateway === 'jigropay' && data.sdkData.paymentUrl) {
+          setTimeout(() => {
+            if (confirm(`JigroPay Payment Link Created!\nUrl: ${data.sdkData.paymentUrl}\n\nClick OK to open payment gateway.`)) {
+              window.open(data.sdkData.paymentUrl, '_blank');
+            }
+          }, 500);
+        }
+      } else {
+        statusBadge.innerHTML = `<span class="badge badge-error">Error HTTP ${res.status}: ${data.error || 'Failed'}</span>`;
+      }
+    } catch (err) {
+      statusBadge.innerHTML = `<span class="badge badge-error">Network / Server Error</span>`;
+      responseLog.innerText = 'Error: ' + err.message + '\n\nMake sure CitrineOS server is running on ' + serverUrl;
+    }
+  }
+
+  function submitPayUForm(sdkData) {
+    const form = document.getElementById('payuForm');
+    form.action = `${sdkData.payuBaseUrl}/_payment`;
+    form.innerHTML = '';
+
+    const fields = {
+      key: sdkData.merchantKey,
+      txnid: sdkData.transactionId,
+      amount: sdkData.amount,
+      productinfo: sdkData.productInfo,
+      firstname: sdkData.firstName,
+      email: sdkData.email,
+      phone: sdkData.phone,
+      surl: sdkData.surl,
+      furl: sdkData.furl,
+      hash: sdkData.hashMap?.paymentHash || '',
+      udf1: sdkData.udf1 || '',
+      udf2: sdkData.udf2 || '',
+      udf3: sdkData.udf3 || '',
+      udf4: sdkData.udf4 || '',
+      udf5: sdkData.udf5 || '',
+    };
+
+    for (const [k, v] of Object.entries(fields)) {
+      const input = document.createElement('input');
+      input.type = 'hidden';
+      input.name = k;
+      input.value = v;
+      form.appendChild(input);
+    }
+
+    document.body.appendChild(form);
+    form.submit();
+  }
+</script>
+
+</body>
+</html>
