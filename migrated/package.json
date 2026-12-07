@@ -1,0 +1,51 @@
+{
+  "name": "jakhar-ev-server",
+  "version": "2.0.0",
+  "description": "Migrated CitrineOS + Jakhar EV Charging Backend (Node.js 24 ESM + Express 4 + pg)",
+  "type": "module",
+  "main": "src/server.js",
+  "engines": {
+    "node": ">=24.0.0"
+  },
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js",
+    "test": "node --test tests/*.test.js",
+    "test:parity": "node --test tests/parity/*.test.js",
+    "lint": "node --check src/**/*.js"
+  },
+  "dependencies": {
+    "@aws-sdk/client-s3": "^3.1057.0",
+    "@google-cloud/storage": "^7.19.0",
+    "acme-client": "^5.4.0",
+    "ajv": "^8.18.0",
+    "ajv-formats": "^3.0.1",
+    "amqplib": "^0.10.5",
+    "asn1js": "^3.0.7",
+    "bcryptjs": "^2.4.3",
+    "cors": "^2.8.5",
+    "decimal.js": "^10.4.3",
+    "dotenv": "^16.6.1",
+    "express": "^4.21.2",
+    "firebase-admin": "^13.2.0",
+    "jsonwebtoken": "^9.0.2",
+    "jsrsasign": "^11.1.1",
+    "jwks-rsa": "^4.0.1",
+    "multer": "^1.4.5-lts.2",
+    "node-cron": "^3.0.3",
+    "node-forge": "^1.3.1",
+    "nodemailer": "^6.10.1",
+    "pdfkit": "^0.17.0",
+    "pg": "^8.13.3",
+    "pkijs": "^3.3.3",
+    "playwright": "^1.52.0",
+    "pvutils": "^1.1.5",
+    "qrcode": "^1.5.4",
+    "redis": "^4.7.1",
+    "socket.io": "^4.8.3",
+    "swagger-ui-express": "^5.0.1",
+    "uuid": "^11.1.0",
+    "ws": "^8.18.1",
+    "zod": "^3.24.2"
+  }
+}

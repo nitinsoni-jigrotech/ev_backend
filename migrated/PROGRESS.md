@@ -1,0 +1,55 @@
+# Migration Progress
+
+Branch: `migration/nodejs-express`
+
+## Module Status
+
+| Module | Status | Notes |
+|---|---|---|
+| infra/scaffold | done | package.json, .gitignore, PROGRESS.md, copied assets/schemas/rbac-rules |
+| config | done | Bootstrap/SystemConfig, env overrides, RBAC loader; 7/7 tests pass |
+| db | pending | pg.Pool, transaction helper, advisory locks, PostGIS helpers, auto-heal |
+| utils | pending | Logger, decimal math, crypto, OTP, SMS, email, FCM, S3/GCP/Local, Swagger, RateLimiter, liveSessionEmitter |
+| models | pending | Raw SQL repositories & mappers (OCPP + Jakhar + AuthV1 + Technician + StationOwner) |
+| middleware | pending | Bot shield, CORS, request rewrite, auth/RBAC (strict jwt.verify), GlobalResponse, error handler, upload |
+| services/core-ocpp | pending | OCPP router, WebhookDispatcher, Certificates, Configuration, EVDriver, Monitoring, Reporting, SmartCharging, Tenant, Transactions, CostCalculator/Notifier |
+| services/jakhar-auth | pending | AuthV1, OtpService, Legacy EV Auth/Profile/Security |
+| services/jakhar-finance | pending | financialUtils, settlementUtils, PayU, JigroPay, Invoice/PDF |
+| services/jakhar-ev | pending | EvApp stations/discovery, bookings/charging, wallet/topup, vehicles/offers/support/ratings/bookmarks |
+| services/jakhar-admin | pending | AdminDataApi, JakharDataApi, StationOwner, Technician, StationScreen, Cron jobs |
+| routes | pending | All Express routers (OCPP Data/Message, AuthV1, EV, PayU, Admin, SuperAdmin, CRM, Owner, Tech, Screen, Bookmarks, Health) |
+| websockets | pending | OCPP WebSocketNetworkConnection (ws), Socket.IO (/socket.io), EV Live Charging WS |
+| app-entry | pending | Express app assembly, startup self-healing, graceful shutdown |
+| infra-native | pending | .env.example, ecosystem.config.js, Nginx, create-new-db scripts, README.md |
+| parity-verification | pending | End-to-end API & WS parity tests against old vs new DB copies |
+
+---
+
+## Source Bugs
+*(Bugs preserved from original source to keep 100% behavioral parity)*
+
+1. `apps/Server/src/stationOwner/routes.ts:2395` — `GET /api/station-owner/stations/requests` defines `_request` parameter and references `request`, causing `ReferenceError` -> `500`.
+2. `packages/core/src/modules/OcppRouter/src/module/DataApi.ts:305` — `DELETE /data/ocpprouter/websocket` checks `if (existingConfigIndex)` which skips array index `0`.
+3. `packages/core/src/modules/Transactions/src/module/CostCalculator.ts` & `packages/base/src/money/Currency.ts` — `Currency` only permits `USD|EUR|CAD|GBP` and throws on `INR`.
+4. `packages/core/src/modules/Jakhar/src/module/EvAppDataApi.ts:13828` — Invoice PDF generator hardcodes intra-state `CGST`/`SGST` split instead of using `financialUtils.calculateGSTSplit` for inter-state `IGST`.
+5. `packages/core/src/modules/Reporting/src/module/2/MessageApi.ts` — `getReport` expects single `identifier: string` while `_addMessageRoute` passes `string[]`.
+6. `apps/Server/src/stationOwner/routes.ts:6385` — `checkAndCancelExpiredBookings` references `Refund` model which is not imported in that file (caught silently by `.catch(() => {})`).
+
+---
+
+## Security Fixes
+*(Applied in `/migrated` without altering public API contracts)*
+
+- `config`: Removed hardcoded fallback `JWT_SECRET` (`getJwtSecret()` requires `JWT_SECRET`), removed hardcoded Hubject client defaults, moved test-OTP bypass behind `ENABLE_TEST_OTP_BYPASS=true` (default `false`), removed hardcoded old DB name (`jakhar_ev_new` via env), added separate RabbitMQ vhost/exchange prefix (`jakhar_ev_new`).
+
+---
+
+## Deferred Security Hardening
+*(Unauthenticated routes kept compatible for now behind env flags, default `false`/OFF)*
+
+- `SECURITY_REQUIRE_AUTH_UPLOAD=false` — `/upload`, `/api/upload*`, `/data/upload*`, `/data/superadmin/upload`, `/data/admin/upload`, `/api/station-owner/upload`, `/api/technician/upload`, `/data/crm/upload`, `/api/crm/upload`
+- `SECURITY_REQUIRE_AUTH_CRM=false` — `/data/crm*`, `/api/crm*`, `/data/crm-requests*`, `/api/crm-requests*`
+- `SECURITY_REQUIRE_AUTH_INVOICES=false` — `/data/ev/invoices*`, `/data/admin/bookings/:bookingId/invoice/download`, `*/invoice*`
+- `SECURITY_REQUIRE_AUTH_WALLET=false` — `/data/ev/wallet/add`, `/data/ev/payment/initiate`, `/data/ev/payu/initiate`, `/data/ev/payu/sdk/hash` (note: `/payu/sdk/hash` signing oracle and `/wallet/add` userId override)
+- `SECURITY_REQUIRE_AUTH_PAYMENT_GATEWAYS_ADMIN=false` — `/data/ev/admin/payment-gateways*`
+- `SECURITY_REQUIRE_AUTH_POLICY_WRITE=false` — `PUT /data/ev/policy`
