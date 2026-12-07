@@ -1,0 +1,57 @@
+import { buildRouteContainer } from './routeUtils.js';
+import { createHealthRouter } from './healthRouter.js';
+import { createOcppRouter } from './ocppRouter.js';
+import { createAuthRouter } from './authRouter.js';
+import { createEvRouter } from './evRouter.js';
+import { createPayuRouter } from './payuRouter.js';
+import { createAdminRouter } from './adminRouter.js';
+import { createSuperadminRouter } from './superadminRouter.js';
+import { createCrmRouter } from './crmRouter.js';
+import { createStationOwnerRouter } from './stationOwnerRouter.js';
+import { createTechnicianRouter } from './technicianRouter.js';
+import { createStationScreenRouter } from './stationScreenRouter.js';
+
+export function registerRoutes(app, deps = {}) {
+  const container = deps.container || buildRouteContainer(deps);
+
+  const routers = {
+    health: createHealthRouter(container),
+    auth: createAuthRouter(container),
+    payu: createPayuRouter(container),
+    ev: createEvRouter(container),
+    ocpp: createOcppRouter(container),
+    crm: createCrmRouter(container),
+    superadmin: createSuperadminRouter(container),
+    admin: createAdminRouter(container),
+    stationOwner: createStationOwnerRouter(container),
+    technician: createTechnicianRouter(container),
+    stationScreen: createStationScreenRouter(container),
+  };
+
+  app.use(routers.health);
+  app.use(routers.auth);
+  app.use(routers.payu);
+  app.use(routers.ev);
+  app.use(routers.ocpp);
+  app.use(routers.crm);
+  app.use(routers.superadmin);
+  app.use(routers.admin);
+  app.use(routers.stationOwner);
+  app.use(routers.technician);
+  app.use(routers.stationScreen);
+
+  return { container, routers };
+}
+
+export * from './routeUtils.js';
+export * from './healthRouter.js';
+export * from './ocppRouter.js';
+export * from './authRouter.js';
+export * from './evRouter.js';
+export * from './payuRouter.js';
+export * from './adminRouter.js';
+export * from './superadminRouter.js';
+export * from './crmRouter.js';
+export * from './stationOwnerRouter.js';
+export * from './technicianRouter.js';
+export * from './stationScreenRouter.js';

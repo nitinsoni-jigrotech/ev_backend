@@ -1,0 +1,178 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import express from 'express';
+import { asyncHandler, resolveCallerUserId } from './routeUtils.js';
+
+export function createPayuRouter(container) {
+  const router = express.Router();
+  const { payuFinanceService, models } = container;
+
+  const requireUserId = (req) => resolveCallerUserId(req) || req.body?.userId || null;
+
+  router.post(
+    '/data/ev/payu/initiate',
+    asyncHandler(async (req, res) => {
+      const userId = requireUserId(req);
+      if (!userId) return res.status(401).json({ success: false, message: 'Unauthorized' });
+      const result = await payuFinanceService.initiatePayU(userId, req.body || {});
+      return res.json(result);
+    }),
+  );
+
+  const handlePayuSuccessRoute = asyncHandler(async (req, res) => {
+    const payload = { ...(req.query || {}), ...(req.body || {}) };
+    const html = await payuFinanceService.handlePayUSuccess(payload);
+    res.type('text/html');
+    return res.send(html);
+  });
+  router.get('/data/ev/payu/success', handlePayuSuccessRoute);
+  router.post('/data/ev/payu/success', handlePayuSuccessRoute);
+
+  const handlePayuFailureRoute = asyncHandler(async (req, res) => {
+    const payload = { ...(req.query || {}), ...(req.body || {}) };
+    const html = await payuFinanceService.handlePayUFailure(payload);
+    res.type('text/html');
+    return res.send(html);
+  });
+  router.get('/data/ev/payu/failure', handlePayuFailureRoute);
+  router.post('/data/ev/payu/failure', handlePayuFailureRoute);
+
+  router.post(
+    '/data/ev/payu/webhook',
+    asyncHandler(async (req, res) => {
+      const out = await payuFinanceService.handlePayUWebhook(req.body || {});
+      return res.status(200).json(out);
+    }),
+  );
+
+  router.get(
+    '/data/ev/payu/verify/:txnid',
+    asyncHandler(async (req, res) => {
+      const out = await payuFinanceService.verifyPayUTopUp(req.params.txnid);
+      return res.json(out);
+    }),
+  );
+
+  router.post(
+    '/data/ev/payu/sdk/verify',
+    asyncHandler(async (req, res) => {
+      const out = await payuFinanceService.handlePayUSdkVerify(req.body || {});
+      return res.json(out);
+    }),
+  );
+
+  router.post(
+    '/data/ev/payu/sdk/hash',
+    asyncHandler(async (req, res) => {
+      const out = await payuFinanceService.generatePayUSdkHash(req.body || {});
+      return res.json(out);
+    }),
+  );
+
+  router.post(
+    '/data/ev/payu/payout/transfer',
+    asyncHandler(async (req, res) => {
+      const userId = requireUserId(req);
+      if (!userId) return res.status(401).json({ success: false, message: 'Unauthorized' });
+      const out = await payuFinanceService.initiatePayoutTransfer(userId, req.body || {});
+      return res.json(out);
+    }),
+  );
+
+  router.get(
+    '/data/ev/payu/payout/status/:payoutId',
+    asyncHandler(async (req, res) => res.json(await payuFinanceService.getPayoutStatus(req.params.payoutId))),
+  );
+
+  router.get(
+    '/data/ev/payu/payout/balance',
+    asyncHandler(async (_req, res) => res.json(await payuFinanceService.getPayoutBalance())),
+  );
+
+  router.post(
+    '/data/ev/payu/payout/webhook',
+    asyncHandler(async (req, res) => res.status(200).json(await payuFinanceService.handlePayoutWebhook(req.body || {}))),
+  );
+
+  // Unified payment gateways & JigroPay
+  router.get(
+    '/data/ev/payment-gateways',
+    asyncHandler(async (_req, res) => {
+      const gateways = await payuFinanceService.getActiveGateways();
+      return res.json(gateways);
+    }),
+  );
+
+  router.post(
+    '/data/ev/payment/initiate',
+    asyncHandler(async (req, res) => {
+      const userId = requireUserId(req);
+      if (!userId) return res.status(401).json({ success: false, message: 'Unauthorized' });
+      const out = await payuFinanceService.initiateUnifiedPayment(userId, req.body || {});
+      return res.json(out);
+    }),
+  );
+
+  router.get(
+    '/data/ev/admin/payment-gateways',
+    asyncHandler(async (_req, res) => res.json(await payuFinanceService.listAdminGateways())),
+  );
+
+  router.put(
+    '/data/ev/admin/payment-gateways/:id',
+    asyncHandler(async (req, res) => res.json(await payuFinanceService.updateAdminGateway(req.params.id, req.body || {}))),
+  );
+
+  router.post(
+    '/data/ev/admin/payment-gateways/reorder',
+    asyncHandler(async (req, res) => res.json(await payuFinanceService.reorderAdminGateways(req.body?.orders || req.body))),
+  );
+
+  router.post(
+    '/data/ev/jigropay/webhook',
+    asyncHandler(async (req, res) => {
+      const out = await payuFinanceService.handleJigroPayWebhook(req.body || {});
+      return res.status(200).json(out);
+    }),
+  );
+
+  const handleJigroPayVerify = asyncHandler(async (req, res) => {
+    const { txnid } = req.params;
+    const topUp = await models.WalletTopUp.findByPk(txnid);
+    if (!topUp) {
+      return res.status(404).json({ success: false, error: `Transaction ${txnid} not found` });
+    }
+    const out = await payuFinanceService.verifyJigroPayTopUp(txnid);
+    return res.json(out);
+  });
+  router.get('/data/ev/jigropay/verify/:txnid', handleJigroPayVerify);
+  router.post('/data/ev/jigropay/verify/:txnid', handleJigroPayVerify);
+
+  const reconcileHandler = asyncHandler(async (_req, res) => {
+    const out = await payuFinanceService.reconcilePendingTopUps();
+    return res.json(out);
+  });
+  router.get('/data/ev/payment/cron/reconcile-pending', reconcileHandler);
+  router.post('/data/ev/payment/cron/reconcile-pending', reconcileHandler);
+
+  // Payment tester static HTML helpers
+  router.get('/payment_tester.html', (_req, res) => {
+    const candidates = [
+      path.resolve(process.cwd(), 'apps/Server/public/payment_tester.html'),
+      path.resolve(process.cwd(), 'public/payment_tester.html'),
+      path.resolve(process.cwd(), 'payment_tester.html'),
+    ];
+    for (const p of candidates) {
+      if (fs.existsSync(p)) {
+        res.type('text/html');
+        return res.send(fs.readFileSync(p, 'utf8'));
+      }
+    }
+    return res.status(404).json({ error: 'payment_tester.html file not found on server disk.' });
+  });
+  router.get('/payment_tester', (_req, res) => res.redirect('/payment_tester.html'));
+  router.get('/payu-test', (_req, res) => res.status(200).json({ status: 'payu-test-ready' }));
+  router.get('/payout-test', (_req, res) => res.status(200).json({ status: 'payout-test-ready' }));
+
+  return router;
+}
