@@ -1,0 +1,1138 @@
+import crypto from 'node:crypto';
+import bcrypt from 'bcryptjs';
+import jwt from 'jsonwebtoken';
+import { BLOCKED_STATUSES } from '../../config/authV1Constants.js';
+import { getJwtSecret, getSecurityFlags } from '../../config/index.js';
+import { query, queryAll, queryOne, withTransaction } from '../../db/index.js';
+import { clearSessionCache } from '../../middleware/authMiddleware.js';
+import { createJakharModels } from '../../models/index.js';
+import { sha256Hex } from '../../utils/crypto.js';
+import { sendEmailCustom, sendPasswordUpdateEmail } from '../../utils/email.js';
+import {
+  getMpinResetSuccessfulTemplate,
+  getMpinUpdatedTemplate,
+} from '../../utils/emailTemplates.js';
+import { initFirebase } from '../../utils/firebase.js';
+import { OtpService, normalizeOtpIdentifier } from './OtpService.js';
+import {
+  assertAcceptableNewMpin,
+  hashMpin,
+  isRealEmail,
+  legacyMobileForms,
+  legacyMpinMatches,
+  normalizeEmail,
+  normalizeIndianMobile,
+  verifyMpinHash,
+} from './authV1Helpers.js';
+import { validatePasswordPolicy } from './passwordValidator.js';
+
+const ACTIVE_BOOKING_STATUSES = [
+  'active',
+  'charging',
+  'Charging',
+  'Ongoing',
+  'ongoing',
+  'in_progress',
+  'starting',
+  'stopping',
+];
+
+const MPIN_MAX_FAILURES = 5;
+const MPIN_LOCK_MS = 15 * 60 * 1000;
+
+export class EvAuthError extends Error {
+  constructor(message, statusCode = 400, code = 'EV_AUTH_ERROR', meta = {}) {
+    super(message);
+    this.name = 'EvAuthError';
+    this.statusCode = statusCode;
+    this.code = code;
+    this.meta = meta;
+  }
+}
+
+function isBlockedStatus(status) {
+  if (!status) return false;
+  const lower = String(status).toLowerCase();
+  return BLOCKED_STATUSES.has(lower) || lower === 'deleted';
+}
+
+function sanitizeEvUser(user) {
+  if (!user) return null;
+  const {
+    passwordHash: _ph,
+    mpinHash: _mh,
+    pin: _pin,
+    biometricTokenHash: _bth,
+    ...safe
+  } = user;
+  return safe;
+}
+
+async function verifyPassword(plain, storedHash) {
+  if (!plain || !storedHash) return false;
+  if (storedHash.startsWith('$2a$') || storedHash.startsWith('$2b$') || storedHash.startsWith('$2y$')) {
+    return bcrypt.compare(plain, storedHash);
+  }
+  if (storedHash.length === 64 && /^[0-9a-f]+$/i.test(storedHash)) {
+    return sha256Hex(plain) === storedHash.toLowerCase();
+  }
+  return plain === storedHash;
+}
+
+export class LegacyEvAuthService {
+  constructor(deps = {}) {
+    this.models = deps.models || createJakharModels(deps.logger || console);
+    this.otpService = deps.otpService || new OtpService({ models: this.models, logger: deps.logger });
+    this.verifyFirebaseTokenFn = deps.verifyFirebaseToken || null;
+    this.verifyAppleTokenFn = deps.verifyAppleToken || null;
+    this.sendEmailCustomFn = deps.sendEmailCustom || sendEmailCustom;
+    this.sendPasswordUpdateEmailFn = deps.sendPasswordUpdateEmail || sendPasswordUpdateEmail;
+    this.logger = deps.logger || console;
+  }
+
+  async _issueEvToken(user, reqMeta = {}) {
+    const sessionId = crypto.randomUUID();
+    const token = jwt.sign(
+      {
+        id: user.id,
+        email: user.email,
+        phone: user.phone,
+        role: user.role || 'ev_driver',
+        name: user.name,
+        sessionId,
+      },
+      getJwtSecret(),
+      { expiresIn: '30d' },
+    );
+
+    await this.models.LoginSession.create({
+      id: sessionId,
+      userId: user.id,
+      token,
+      ipAddress: reqMeta.ipAddress || null,
+      userAgent: reqMeta.userAgent || null,
+      deviceInfo: reqMeta.deviceInfo || null,
+      expiresAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
+      isActive: true,
+    }).catch(() => {});
+
+    await query(`UPDATE "Users" SET "lastLoginAt" = NOW() WHERE "id" = $1`, [user.id]).catch(() => {});
+    clearSessionCache(user.id);
+    return { token, sessionId, user: sanitizeEvUser(user) };
+  }
+
+  async _findUserByPhone(rawPhone) {
+    const normalized = normalizeIndianMobile(rawPhone);
+    const candidates = normalized ? legacyMobileForms(normalized) : [String(rawPhone || '').trim()];
+    const row = await queryOne(
+      `SELECT * FROM "Users"
+       WHERE "phone" = ANY($1::text[])
+         AND ("status" IS NULL OR LOWER("status") != 'deleted')
+       ORDER BY "createdAt" DESC LIMIT 1`,
+      [candidates],
+    );
+    return { row, normalized };
+  }
+
+  /**
+   * POST /data/ev/auth/login
+   */
+  async login(body = {}, reqMeta = {}) {
+    const emailOrPhone = String(body.email || body.phone || body.identifier || '').trim();
+    const password = String(body.password || '');
+    if (!emailOrPhone || !password) {
+      throw new EvAuthError('Email/phone and password are required', 400, 'MISSING_CREDENTIALS');
+    }
+
+    let user = null;
+    if (emailOrPhone.includes('@')) {
+      user = await queryOne(
+        `SELECT * FROM "Users" WHERE LOWER("email") = LOWER($1) AND ("status" IS NULL OR LOWER("status") != 'deleted') LIMIT 1`,
+        [emailOrPhone.toLowerCase()],
+      );
+    } else {
+      const found = await this._findUserByPhone(emailOrPhone);
+      user = found.row;
+    }
+
+    if (!user) {
+      throw new EvAuthError('Invalid credentials', 401, 'INVALID_CREDENTIALS');
+    }
+    if (isBlockedStatus(user.status)) {
+      throw new EvAuthError('Your account is inactive or blocked', 403, 'ACCOUNT_BLOCKED');
+    }
+
+    const ok = await verifyPassword(password, user.passwordHash);
+    if (!ok) {
+      throw new EvAuthError('Invalid credentials', 401, 'INVALID_CREDENTIALS');
+    }
+
+    if (body.fcmToken) {
+      await query(`UPDATE "Users" SET "fcmToken" = $1, "updatedAt" = NOW() WHERE "id" = $2`, [
+        body.fcmToken,
+        user.id,
+      ]).catch(() => {});
+      user.fcmToken = body.fcmToken;
+    }
+
+    return this._issueEvToken(user, reqMeta);
+  }
+
+  /**
+   * POST /data/ev/auth/google
+   */
+  async googleLogin(body = {}, reqMeta = {}) {
+    const idToken = body.idToken || body.token;
+    if (!idToken) {
+      throw new EvAuthError('Google idToken is required', 400, 'MISSING_ID_TOKEN');
+    }
+
+    let claims;
+    if (this.verifyFirebaseTokenFn) {
+      claims = await this.verifyFirebaseTokenFn(idToken);
+    } else {
+      const app = initFirebase(this.logger);
+      if (!app) {
+        throw new EvAuthError('Firebase authentication is not configured', 503, 'FIREBASE_UNCONFIGURED');
+      }
+      try {
+        claims = await app.auth().verifyIdToken(idToken);
+      } catch {
+        throw new EvAuthError('Invalid or expired Google token', 401, 'INVALID_GOOGLE_TOKEN');
+      }
+    }
+
+    const email = normalizeEmail(claims?.email || body.email);
+    if (!email) {
+      throw new EvAuthError('Verified email is required for Google login', 400, 'MISSING_EMAIL');
+    }
+
+    let user = await queryOne(
+      `SELECT * FROM "Users" WHERE LOWER("email") = LOWER($1) AND ("status" IS NULL OR LOWER("status") != 'deleted') LIMIT 1`,
+      [email],
+    );
+
+    if (!user) {
+      user = await this.models.User.create({
+        id: crypto.randomUUID(),
+        name: claims?.name || body.name || email.split('@')[0],
+        email,
+        googleId: claims?.uid || claims?.sub || null,
+        avatar: claims?.picture || body.avatar || null,
+        role: 'ev_driver',
+        status: 'Active',
+        emailVerified: true,
+        walletBalance: 0,
+        fcmToken: body.fcmToken || null,
+      });
+    } else if (isBlockedStatus(user.status)) {
+      throw new EvAuthError('Your account is inactive or blocked', 403, 'ACCOUNT_BLOCKED');
+    } else if (body.fcmToken || (claims?.uid && !user.googleId)) {
+      await query(
+        `UPDATE "Users" SET "googleId" = COALESCE("googleId", $1), "fcmToken" = COALESCE($2, "fcmToken"), "updatedAt" = NOW() WHERE "id" = $3`,
+        [claims?.uid || claims?.sub || null, body.fcmToken || null, user.id],
+      ).catch(() => {});
+    }
+
+    return this._issueEvToken(user, reqMeta);
+  }
+
+  /**
+   * POST /data/ev/auth/apple
+   */
+  async appleLogin(body = {}, reqMeta = {}) {
+    const identityToken = body.identityToken || body.idToken || body.token;
+    if (!identityToken) {
+      throw new EvAuthError('Apple identityToken is required', 400, 'MISSING_APPLE_TOKEN');
+    }
+
+    let claims;
+    if (this.verifyAppleTokenFn) {
+      claims = await this.verifyAppleTokenFn(identityToken);
+    } else {
+      const app = initFirebase(this.logger);
+      if (!app) {
+        throw new EvAuthError('Firebase authentication is not configured', 503, 'FIREBASE_UNCONFIGURED');
+      }
+      try {
+        claims = await app.auth().verifyIdToken(identityToken);
+      } catch {
+        throw new EvAuthError('Invalid or expired Apple token', 401, 'INVALID_APPLE_TOKEN');
+      }
+    }
+
+    const appleSub = claims?.sub || claims?.uid || body.appleUserId;
+    const email = normalizeEmail(claims?.email || body.email);
+    if (!appleSub && !email) {
+      throw new EvAuthError('Apple identity claims missing', 400, 'INVALID_APPLE_CLAIMS');
+    }
+
+    let user = null;
+    if (appleSub) {
+      user = await queryOne(
+        `SELECT * FROM "Users" WHERE "appleId" = $1 AND ("status" IS NULL OR LOWER("status") != 'deleted') LIMIT 1`,
+        [appleSub],
+      ).catch(() => null);
+    }
+    if (!user && email) {
+      user = await queryOne(
+        `SELECT * FROM "Users" WHERE LOWER("email") = LOWER($1) AND ("status" IS NULL OR LOWER("status") != 'deleted') LIMIT 1`,
+        [email],
+      );
+    }
+
+    if (!user) {
+      user = await this.models.User.create({
+        id: crypto.randomUUID(),
+        name: body.name || claims?.name || 'Apple User',
+        email: email || `apple_${crypto.createHash('sha256').update(String(appleSub)).digest('hex').slice(0, 12)}@apple.invalid`,
+        appleId: appleSub || null,
+        role: 'ev_driver',
+        status: 'Active',
+        emailVerified: Boolean(email),
+        walletBalance: 0,
+        fcmToken: body.fcmToken || null,
+      });
+    } else if (isBlockedStatus(user.status)) {
+      throw new EvAuthError('Your account is inactive or blocked', 403, 'ACCOUNT_BLOCKED');
+    }
+
+    return this._issueEvToken(user, reqMeta);
+  }
+
+  /**
+   * POST /data/ev/auth/signout
+   */
+  async signout(user, body = {}) {
+    if (!user?.id) throw new EvAuthError('Authentication required', 401, 'UNAUTHORIZED');
+    if (body.clearFcm !== false) {
+      await query(`UPDATE "Users" SET "fcmToken" = NULL, "updatedAt" = NOW() WHERE "id" = $1`, [user.id]).catch(() => {});
+    }
+    if (user.sessionId) {
+      await query(`UPDATE "LoginSessions" SET "isActive" = false WHERE "id" = $1`, [user.sessionId]).catch(() => {});
+    } else {
+      await query(`UPDATE "LoginSessions" SET "isActive" = false WHERE "userId" = $1`, [user.id]).catch(() => {});
+    }
+    clearSessionCache(user.id);
+    return { signedOut: true };
+  }
+
+  /**
+   * POST /data/ev/auth/signup
+   */
+  async signup(body = {}, reqMeta = {}) {
+    const email = normalizeEmail(body.email);
+    const password = String(body.password || '');
+    const name = String(body.name || '').trim();
+    const normalizedPhone = normalizeIndianMobile(body.phone || body.mobile);
+
+    if (!name) throw new EvAuthError('Name is required', 400, 'MISSING_NAME');
+    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      throw new EvAuthError('Valid email is required', 400, 'INVALID_EMAIL');
+    }
+
+    try {
+      validatePasswordPolicy(password);
+    } catch (err) {
+      throw new EvAuthError(err?.message || 'Password does not meet security policy', 400, 'WEAK_PASSWORD');
+    }
+
+    const existingEmail = await queryOne(
+      `SELECT "id" FROM "Users" WHERE LOWER("email") = LOWER($1) AND ("status" IS NULL OR LOWER("status") != 'deleted') LIMIT 1`,
+      [email],
+    );
+    if (existingEmail) {
+      throw new EvAuthError('Email is already registered', 409, 'EMAIL_EXISTS');
+    }
+
+    if (normalizedPhone) {
+      const found = await this._findUserByPhone(normalizedPhone);
+      if (found.row) {
+        throw new EvAuthError('Phone number is already registered', 409, 'PHONE_EXISTS');
+      }
+    }
+
+    const passwordHash = await bcrypt.hash(password, 10);
+    const user = await this.models.User.create({
+      id: crypto.randomUUID(),
+      name,
+      email,
+      phone: normalizedPhone || body.phone || null,
+      passwordHash,
+      role: 'ev_driver',
+      status: 'Active',
+      walletBalance: 0,
+      fcmToken: body.fcmToken || null,
+    });
+
+    return this._issueEvToken(user, reqMeta);
+  }
+
+  /**
+   * POST /data/ev/auth/register
+   */
+  async register(body = {}, reqMeta = {}) {
+    const rawPhone = body.phone || body.mobile;
+    const normalizedPhone = normalizeIndianMobile(rawPhone);
+    if (!normalizedPhone) {
+      throw new EvAuthError('Valid 10-digit mobile number is required', 400, 'INVALID_PHONE');
+    }
+    const name = String(body.name || '').trim() || `EV Driver ${normalizedPhone.slice(-4)}`;
+    const email = normalizeEmail(body.email) || `ev_${normalizedPhone}@phone-login.invalid`;
+
+    const flags = getSecurityFlags();
+    if (!flags.enableTestOtpBypass && !body.skipOtpCheck) {
+      // Ensure phone was verified via OTP unless explicit OTP is provided now
+      if (body.otp) {
+        await this.otpService.verifyOtp({
+          type: 'phone',
+          value: normalizedPhone,
+          otp: body.otp,
+          purpose: 'login',
+          consume: true,
+        });
+      } else {
+        const verified = await queryOne(
+          `SELECT * FROM "OtpVerifications"
+           WHERE "value" = $1 AND "type" IN ('phone:login', 'phone') AND "isVerified" = true
+           ORDER BY "updatedAt" DESC LIMIT 1`,
+          [normalizedPhone],
+        );
+        if (!verified) {
+          throw new EvAuthError('Phone number must be verified via OTP first', 400, 'OTP_NOT_VERIFIED');
+        }
+      }
+    }
+
+    const existing = await this._findUserByPhone(normalizedPhone);
+    if (existing.row) {
+      throw new EvAuthError('User already registered with this phone', 409, 'PHONE_EXISTS');
+    }
+
+    const passwordHash = body.password ? await bcrypt.hash(String(body.password), 10) : null;
+    const user = await this.models.User.create({
+      id: crypto.randomUUID(),
+      name,
+      email,
+      phone: normalizedPhone,
+      passwordHash,
+      role: 'ev_driver',
+      status: 'Active',
+      phoneVerified: true,
+      walletBalance: 0,
+      fcmToken: body.fcmToken || null,
+    });
+
+    if (body.vehicleNumber && body.vehicleModel) {
+      await this.models.Vehicle.create({
+        id: crypto.randomUUID(),
+        userId: user.id,
+        registrationNumber: body.vehicleNumber,
+        model: body.vehicleModel,
+        brand: body.vehicleBrand || 'EV',
+        connectorType: body.connectorType || 'CCS2',
+        isDefault: true,
+      }).catch(() => {});
+    }
+
+    return this._issueEvToken(user, reqMeta);
+  }
+
+  /**
+   * POST /data/ev/auth/send-otp
+   */
+  async sendOtp(body = {}) {
+    const type = body.type || (body.email ? 'email' : 'phone');
+    const value = body.value || body.phone || body.mobile || body.email;
+    return this.otpService.sendOtp({
+      type,
+      value,
+      purpose: body.purpose || 'login',
+      blockAdminRoles: true,
+    });
+  }
+
+  /**
+   * POST /data/ev/auth/verify-otp
+   */
+  async verifyOtp(body = {}, reqMeta = {}) {
+    const type = body.type || (body.email ? 'email' : 'phone');
+    const value = body.value || body.phone || body.mobile || body.email;
+    const otp = String(body.otp || '').trim();
+    if (!value || !otp) {
+      throw new EvAuthError('Identifier and OTP are required', 400, 'MISSING_INPUT');
+    }
+
+    const verifyRes = await this.otpService.verifyOtp({
+      type,
+      value,
+      otp,
+      purpose: body.purpose || 'login',
+      consume: true,
+    });
+
+    let user = null;
+    if (type === 'email') {
+      user = await queryOne(
+        `SELECT * FROM "Users" WHERE LOWER("email") = LOWER($1) AND ("status" IS NULL OR LOWER("status") != 'deleted') LIMIT 1`,
+        [verifyRes.value],
+      );
+    } else {
+      const found = await this._findUserByPhone(verifyRes.value);
+      user = found.row;
+    }
+
+    if (!user) {
+      return {
+        verified: true,
+        isNewUser: true,
+        type,
+        value: verifyRes.value,
+      };
+    }
+
+    if (isBlockedStatus(user.status)) {
+      throw new EvAuthError('Your account is inactive or blocked', 403, 'ACCOUNT_BLOCKED');
+    }
+
+    const session = await this._issueEvToken(user, reqMeta);
+    return {
+      verified: true,
+      isNewUser: false,
+      token: session.token,
+      sessionId: session.sessionId,
+      user: session.user,
+    };
+  }
+
+  /**
+   * GET /data/ev/profile
+   */
+  async getProfile(user) {
+    if (!user?.id) throw new EvAuthError('Authentication required', 401, 'UNAUTHORIZED');
+    const row = await queryOne(`SELECT * FROM "Users" WHERE "id" = $1 LIMIT 1`, [user.id]);
+    if (!row) throw new EvAuthError('User not found', 404, 'USER_NOT_FOUND');
+
+    const [vehicleCountRow, bookingCountRow] = await Promise.all([
+      queryOne(`SELECT COUNT(*)::int AS count FROM "Vehicles" WHERE "userId" = $1`, [user.id]).catch(() => ({ count: 0 })),
+      queryOne(`SELECT COUNT(*)::int AS count FROM "Bookings" WHERE "userId" = $1`, [user.id]).catch(() => ({ count: 0 })),
+    ]);
+
+    return {
+      ...sanitizeEvUser(row),
+      vehicleCount: Number(vehicleCountRow?.count ?? 0),
+      bookingCount: Number(bookingCountRow?.count ?? 0),
+    };
+  }
+
+  /**
+   * PUT /data/ev/profile/update
+   */
+  async updateProfile(user, body = {}) {
+    if (!user?.id) throw new EvAuthError('Authentication required', 401, 'UNAUTHORIZED');
+    const existing = await queryOne(`SELECT * FROM "Users" WHERE "id" = $1 LIMIT 1`, [user.id]);
+    if (!existing) throw new EvAuthError('User not found', 404, 'USER_NOT_FOUND');
+
+    const updates = {};
+    for (const field of ['name', 'city', 'state', 'address', 'pincode', 'avatar', 'profileImage', 'gender', 'dateOfBirth']) {
+      if (body[field] !== undefined) updates[field] = body[field];
+    }
+
+    if (body.email !== undefined) {
+      const nextEmail = normalizeEmail(body.email);
+      if (nextEmail && nextEmail !== normalizeEmail(existing.email)) {
+        const dup = await queryOne(
+          `SELECT "id" FROM "Users" WHERE LOWER("email") = LOWER($1) AND "id" != $2 AND ("status" IS NULL OR LOWER("status") != 'deleted') LIMIT 1`,
+          [nextEmail, user.id],
+        );
+        if (dup) throw new EvAuthError('Email is already in use', 409, 'EMAIL_IN_USE');
+        updates.email = nextEmail;
+      }
+    }
+
+    if (body.phone !== undefined) {
+      const nextPhone = normalizeIndianMobile(body.phone);
+      if (!nextPhone) throw new EvAuthError('Invalid mobile number', 400, 'INVALID_PHONE');
+      if (nextPhone !== normalizeIndianMobile(existing.phone)) {
+        const dup = await this._findUserByPhone(nextPhone);
+        if (dup.row && dup.row.id !== user.id) {
+          throw new EvAuthError('Phone number is already in use', 409, 'PHONE_IN_USE');
+        }
+        const flags = getSecurityFlags();
+        if (body.otp) {
+          await this.otpService.verifyOtp({
+            type: 'phone',
+            value: nextPhone,
+            otp: body.otp,
+            purpose: 'profile_phone_update',
+            consume: true,
+          });
+        } else if (!flags.enableTestOtpBypass && !body.skipOtpCheck) {
+          throw new EvAuthError('OTP is required to change phone number', 400, 'OTP_REQUIRED');
+        }
+        updates.phone = nextPhone;
+        updates.phoneVerified = true;
+      }
+    }
+
+    if (Object.keys(updates).length === 0) {
+      return sanitizeEvUser(existing);
+    }
+    updates.updatedAt = new Date();
+    const updated = await this.models.User.updateByPk(user.id, updates);
+    return sanitizeEvUser(updated);
+  }
+
+  /**
+   * POST /data/ev/profile/change-password
+   */
+  async changePassword(user, body = {}) {
+    if (!user?.id) throw new EvAuthError('Authentication required', 401, 'UNAUTHORIZED');
+    const currentPassword = String(body.currentPassword || body.oldPassword || '');
+    const newPassword = String(body.newPassword || '');
+    if (!newPassword) throw new EvAuthError('New password is required', 400, 'MISSING_PASSWORD');
+
+    const row = await queryOne(`SELECT * FROM "Users" WHERE "id" = $1 LIMIT 1`, [user.id]);
+    if (!row) throw new EvAuthError('User not found', 404, 'USER_NOT_FOUND');
+
+    if (row.passwordHash) {
+      if (!currentPassword) {
+        throw new EvAuthError('Current password is required', 400, 'MISSING_CURRENT_PASSWORD');
+      }
+      const ok = await verifyPassword(currentPassword, row.passwordHash);
+      if (!ok) {
+        throw new EvAuthError('Current password is incorrect', 400, 'INVALID_CURRENT_PASSWORD');
+      }
+    }
+
+    try {
+      validatePasswordPolicy(newPassword);
+    } catch (err) {
+      throw new EvAuthError(err?.message || 'Password does not meet security policy', 400, 'WEAK_PASSWORD');
+    }
+
+    const passwordHash = await bcrypt.hash(newPassword, 10);
+    await query(`UPDATE "Users" SET "passwordHash" = $1, "updatedAt" = NOW() WHERE "id" = $2`, [passwordHash, row.id]);
+    clearSessionCache(row.id);
+
+    if (isRealEmail(row.email)) {
+      await this.sendPasswordUpdateEmailFn(row.email, row.name).catch(() => {});
+    }
+    return { changed: true };
+  }
+
+  /**
+   * DELETE /data/ev/profile/delete
+   */
+  async deleteAccount(user, body = {}) {
+    if (!user?.id) throw new EvAuthError('Authentication required', 401, 'UNAUTHORIZED');
+    const row = await queryOne(`SELECT * FROM "Users" WHERE "id" = $1 LIMIT 1`, [user.id]);
+    if (!row) throw new EvAuthError('User not found', 404, 'USER_NOT_FOUND');
+
+    const activeBooking = await queryOne(
+      `SELECT "id", "status" FROM "Bookings"
+       WHERE "userId" = $1 AND "status" = ANY($2::text[])
+       LIMIT 1`,
+      [user.id, ACTIVE_BOOKING_STATUSES],
+    ).catch(() => null);
+
+    if (activeBooking) {
+      throw new EvAuthError(
+        'Cannot delete account while a charging session or active booking is in progress',
+        409,
+        'ACTIVE_BOOKING_EXISTS',
+        { bookingId: activeBooking.id },
+      );
+    }
+
+    const anonymizedEmail = `deleted_${String(user.id).slice(0, 8)}_${Date.now()}@deleted.invalid`;
+    await withTransaction(async (tx) => {
+      await query(
+        `UPDATE "Users"
+         SET "status" = 'Deleted',
+             "email" = $1,
+             "phone" = NULL,
+             "fcmToken" = NULL,
+             "biometricEnabled" = false,
+             "biometricTokenHash" = NULL,
+             "mpinHash" = NULL,
+             "passwordHash" = NULL,
+             "updatedAt" = NOW()
+         WHERE "id" = $2`,
+        [anonymizedEmail, user.id],
+        tx,
+      );
+      await query(`UPDATE "LoginSessions" SET "isActive" = false WHERE "userId" = $1`, [user.id], tx).catch(() => {});
+      await query(`UPDATE "AuthSessions" SET "revokedAt" = NOW() WHERE "userId" = $1 AND "revokedAt" IS NULL`, [user.id], tx).catch(() => {});
+      await query(`UPDATE "AuthRefreshTokens" SET "revokedAt" = NOW() WHERE "userId" = $1 AND "revokedAt" IS NULL`, [user.id], tx).catch(() => {});
+      await query(`DELETE FROM "AuthIdentities" WHERE "userId" = $1`, [user.id], tx).catch(() => {});
+      await query(`DELETE FROM "AuthMpinCredentials" WHERE "userId" = $1`, [user.id], tx).catch(() => {});
+    });
+
+    if (body.reason) {
+      await this.models.AccountDeleteRequest.create({
+        id: crypto.randomUUID(),
+        userId: user.id,
+        reason: String(body.reason),
+        status: 'Completed',
+      }).catch(() => {});
+    }
+
+    clearSessionCache(user.id);
+    return { deleted: true, userId: user.id };
+  }
+
+  /**
+   * POST /data/ev/profile/delete-request
+   */
+  async submitAccountDeleteRequest(user, body = {}) {
+    if (!user?.id) throw new EvAuthError('Authentication required', 401, 'UNAUTHORIZED');
+    const existing = await queryOne(
+      `SELECT * FROM "AccountDeleteRequests" WHERE "userId" = $1 AND "status" = 'Pending' LIMIT 1`,
+      [user.id],
+    ).catch(() => null);
+    if (existing) {
+      throw new EvAuthError('An account deletion request is already pending', 409, 'REQUEST_ALREADY_PENDING');
+    }
+
+    const request = await this.models.AccountDeleteRequest.create({
+      id: crypto.randomUUID(),
+      userId: user.id,
+      reason: String(body.reason || 'User requested account deletion'),
+      status: 'Pending',
+    });
+    return { submitted: true, request };
+  }
+
+  /**
+   * POST /data/ev/profile/password/send-otp
+   */
+  async sendPasswordOtp(userOrBody = {}, maybeBody = null) {
+    const user = maybeBody !== null ? userOrBody : null;
+    const body = maybeBody !== null ? maybeBody : userOrBody;
+    let email = normalizeEmail(body.email || user?.email);
+    let phone = normalizeIndianMobile(body.phone || user?.phone);
+
+    if (!email && !phone && user?.id) {
+      const row = await queryOne(`SELECT "email", "phone" FROM "Users" WHERE "id" = $1 LIMIT 1`, [user.id]);
+      email = normalizeEmail(row?.email);
+      phone = normalizeIndianMobile(row?.phone);
+    }
+
+    const type = body.type || (phone && !isRealEmail(email) ? 'phone' : email ? 'email' : 'phone');
+    const value = type === 'email' ? email : phone;
+    if (!value) throw new EvAuthError('Registered email or phone is required', 400, 'MISSING_IDENTIFIER');
+
+    const res = await this.otpService.sendOtp({
+      type,
+      value,
+      purpose: 'password_reset',
+      blockAdminRoles: false,
+    });
+
+    // Security fix: never expose raw OTP unless test bypass is enabled
+    const flags = getSecurityFlags();
+    if (!flags.enableTestOtpBypass) {
+      delete res.otp;
+    }
+    return res;
+  }
+
+  /**
+   * POST /data/ev/profile/password/reset
+   */
+  async resetPasswordWithOtp(body = {}) {
+    const type = body.type || (body.phone ? 'phone' : 'email');
+    const rawValue = body.value || (type === 'phone' ? body.phone : body.email);
+    const otp = String(body.otp || '').trim();
+    const newPassword = String(body.newPassword || body.password || '');
+
+    if (!rawValue || !otp || !newPassword) {
+      throw new EvAuthError('Identifier, OTP, and new password are required', 400, 'MISSING_FIELDS');
+    }
+
+    let user;
+    let identifier;
+    if (type === 'phone') {
+      const found = await this._findUserByPhone(rawValue);
+      user = found.row;
+      identifier = found.normalized;
+    } else {
+      identifier = normalizeEmail(rawValue);
+      user = await queryOne(
+        `SELECT * FROM "Users" WHERE LOWER("email") = LOWER($1) AND ("status" IS NULL OR LOWER("status") != 'deleted') LIMIT 1`,
+        [identifier],
+      );
+    }
+
+    if (!user) throw new EvAuthError('User not found', 404, 'USER_NOT_FOUND');
+
+    try {
+      validatePasswordPolicy(newPassword);
+    } catch (err) {
+      throw new EvAuthError(err?.message || 'Password does not meet security policy', 400, 'WEAK_PASSWORD');
+    }
+
+    await this.otpService.verifyOtp({
+      type,
+      value: identifier,
+      otp,
+      purpose: 'password_reset',
+      consume: true,
+    });
+
+    const passwordHash = await bcrypt.hash(newPassword, 10);
+    await query(`UPDATE "Users" SET "passwordHash" = $1, "updatedAt" = NOW() WHERE "id" = $2`, [passwordHash, user.id]);
+    clearSessionCache(user.id);
+    if (isRealEmail(user.email)) {
+      await this.sendPasswordUpdateEmailFn(user.email, user.name).catch(() => {});
+    }
+    return { reset: true };
+  }
+
+  /**
+   * POST /data/ev/security/mpin/set
+   */
+  async setMpin(user, body = {}) {
+    if (!user?.id) throw new EvAuthError('Authentication required', 401, 'UNAUTHORIZED');
+    const mpin = String(body.mpin || body.pin || '').trim();
+    assertAcceptableNewMpin(mpin);
+
+    const row = await queryOne(`SELECT * FROM "Users" WHERE "id" = $1 LIMIT 1`, [user.id]);
+    if (!row) throw new EvAuthError('User not found', 404, 'USER_NOT_FOUND');
+
+    const encoded = await hashMpin(mpin);
+    await withTransaction(async (tx) => {
+      await query(
+        `UPDATE "Users" SET "mpinHash" = $1, "mpinEnabled" = true, "updatedAt" = NOW() WHERE "id" = $2`,
+        [encoded, row.id],
+        tx,
+      ).catch(async () => {
+        await query(`UPDATE "Users" SET "mpinHash" = $1, "updatedAt" = NOW() WHERE "id" = $2`, [encoded, row.id], tx);
+      });
+
+      await query(
+        `INSERT INTO "AuthMpinCredentials" ("userId", "mpinHash", "failedAttempts", "lockedUntil", "updatedAt")
+         VALUES ($1, $2, 0, NULL, NOW())
+         ON CONFLICT ("userId") DO UPDATE
+         SET "mpinHash" = EXCLUDED."mpinHash", "failedAttempts" = 0, "lockedUntil" = NULL, "updatedAt" = NOW()`,
+        [row.id, encoded],
+        tx,
+      ).catch(() => {});
+    });
+
+    return { mpinSet: true };
+  }
+
+  /**
+   * POST /data/ev/security/mpin/verify
+   */
+  async verifyMpin(user, body = {}) {
+    if (!user?.id) throw new EvAuthError('Authentication required', 401, 'UNAUTHORIZED');
+    const mpin = String(body.mpin || body.pin || '').trim();
+    if (!mpin) throw new EvAuthError('MPIN is required', 400, 'MISSING_MPIN');
+
+    const row = await queryOne(`SELECT * FROM "Users" WHERE "id" = $1 LIMIT 1`, [user.id]);
+    if (!row) throw new EvAuthError('User not found', 404, 'USER_NOT_FOUND');
+
+    const cred = await queryOne(`SELECT * FROM "AuthMpinCredentials" WHERE "userId" = $1 LIMIT 1`, [user.id]).catch(
+      () => null,
+    );
+
+    const lockedUntil = cred?.lockedUntil || row.mpinLockedUntil;
+    if (lockedUntil && new Date(lockedUntil).getTime() > Date.now()) {
+      throw new EvAuthError('MPIN is temporarily locked due to too many failed attempts', 429, 'MPIN_LOCKED', {
+        lockedUntil,
+      });
+    }
+
+    const storedHash = cred?.hash || cred?.mpinHash || row.mpinHash || row.pin;
+    if (!storedHash) {
+      throw new EvAuthError('MPIN has not been configured for this account', 400, 'MPIN_NOT_SET');
+    }
+
+    let ok = await verifyMpinHash(storedHash, mpin);
+    if (!ok) {
+      ok = legacyMpinMatches(user.id, mpin, storedHash);
+    }
+
+    if (!ok) {
+      const nextFailures = Number(cred?.failedAttempts ?? row.mpinFailures ?? 0) + 1;
+      const shouldLock = nextFailures >= MPIN_MAX_FAILURES;
+      const nextLockedUntil = shouldLock ? new Date(Date.now() + MPIN_LOCK_MS) : null;
+
+      if (cred) {
+        await query(
+          `UPDATE "AuthMpinCredentials" SET "failedAttempts" = $1, "lockedUntil" = $2, "updatedAt" = NOW() WHERE "userId" = $3`,
+          [nextFailures, nextLockedUntil, user.id],
+        ).catch(() => {});
+      }
+      await query(
+        `UPDATE "Users" SET "mpinFailures" = $1, "mpinLockedUntil" = $2, "updatedAt" = NOW() WHERE "id" = $3`,
+        [nextFailures, nextLockedUntil, user.id],
+      ).catch(() => {});
+
+      if (shouldLock) {
+        throw new EvAuthError('Too many invalid MPIN attempts. Account locked for 15 minutes.', 429, 'MPIN_LOCKED');
+      }
+      throw new EvAuthError('Invalid MPIN', 401, 'INVALID_MPIN', {
+        attemptsRemaining: Math.max(0, MPIN_MAX_FAILURES - nextFailures),
+      });
+    }
+
+    if (cred) {
+      await query(
+        `UPDATE "AuthMpinCredentials" SET "failedAttempts" = 0, "lockedUntil" = NULL, "updatedAt" = NOW() WHERE "userId" = $1`,
+        [user.id],
+      ).catch(() => {});
+    }
+    await query(
+      `UPDATE "Users" SET "mpinFailures" = 0, "mpinLockedUntil" = NULL, "updatedAt" = NOW() WHERE "id" = $1`,
+      [user.id],
+    ).catch(() => {});
+
+    return { verified: true };
+  }
+
+  /**
+   * GET /data/ev/security/status
+   */
+  async getSecurityStatus(user) {
+    if (!user?.id) throw new EvAuthError('Authentication required', 401, 'UNAUTHORIZED');
+    const row = await queryOne(`SELECT * FROM "Users" WHERE "id" = $1 LIMIT 1`, [user.id]);
+    if (!row) throw new EvAuthError('User not found', 404, 'USER_NOT_FOUND');
+
+    const cred = await queryOne(`SELECT "userId" FROM "AuthMpinCredentials" WHERE "userId" = $1 LIMIT 1`, [user.id]).catch(
+      () => null,
+    );
+    return {
+      hasMpin: Boolean(cred || row.mpinHash || row.pin),
+      biometricEnabled: Boolean(row.biometricEnabled),
+      twoFactorEnabled: Boolean(row.twoFactorEnabled),
+      hasPassword: Boolean(row.passwordHash),
+      phoneVerified: Boolean(row.phoneVerified),
+      emailVerified: Boolean(row.emailVerified),
+    };
+  }
+
+  /**
+   * PUT /data/ev/profile/fcm-token & POST /data/ev/notifications/token
+   */
+  async updateFcmToken(user, body = {}) {
+    if (!user?.id) throw new EvAuthError('Authentication required', 401, 'UNAUTHORIZED');
+    const fcmToken = body.fcmToken || body.token || null;
+    await query(`UPDATE "Users" SET "fcmToken" = $1, "updatedAt" = NOW() WHERE "id" = $2`, [fcmToken, user.id]);
+    return { updated: true, fcmToken };
+  }
+
+  /**
+   * PUT /data/ev/security/mpin/update
+   */
+  async updateMpin(user, body = {}) {
+    if (!user?.id) throw new EvAuthError('Authentication required', 401, 'UNAUTHORIZED');
+    const currentMpin = String(body.currentMpin || body.oldMpin || '').trim();
+    const newMpin = String(body.newMpin || body.mpin || '').trim();
+    if (!newMpin) throw new EvAuthError('New MPIN is required', 400, 'MISSING_NEW_MPIN');
+
+    const row = await queryOne(`SELECT * FROM "Users" WHERE "id" = $1 LIMIT 1`, [user.id]);
+    if (!row) throw new EvAuthError('User not found', 404, 'USER_NOT_FOUND');
+
+    if (row.mpinHash || row.pin) {
+      if (!currentMpin) throw new EvAuthError('Current MPIN is required', 400, 'MISSING_CURRENT_MPIN');
+      await this.verifyMpin(user, { mpin: currentMpin });
+    }
+
+    assertAcceptableNewMpin(newMpin);
+    await this.setMpin(user, { mpin: newMpin });
+
+    if (isRealEmail(row.email)) {
+      await this.sendEmailCustomFn(
+        row.email,
+        'MPIN Updated',
+        getMpinUpdatedTemplate({ name: row.name }),
+      ).catch(() => {});
+    }
+
+    return { updated: true };
+  }
+
+  /**
+   * POST /data/ev/security/mpin/send-otp
+   */
+  async sendMpinOtp(user, body = {}) {
+    let phone = normalizeIndianMobile(body.phone || user?.phone);
+    let email = normalizeEmail(body.email || user?.email);
+
+    if ((!phone && !email) && user?.id) {
+      const row = await queryOne(`SELECT "phone", "email" FROM "Users" WHERE "id" = $1 LIMIT 1`, [user.id]);
+      phone = normalizeIndianMobile(row?.phone);
+      email = normalizeEmail(row?.email);
+    }
+
+    const type = body.type || (phone ? 'phone' : 'email');
+    const value = type === 'email' ? email : phone;
+    if (!value) throw new EvAuthError('Phone or email is required', 400, 'MISSING_IDENTIFIER');
+
+    const res = await this.otpService.sendOtp({
+      type,
+      value,
+      purpose: 'mpin_reset',
+      blockAdminRoles: false,
+    });
+
+    const flags = getSecurityFlags();
+    if (!flags.enableTestOtpBypass) {
+      delete res.otp;
+    }
+    return res;
+  }
+
+  /**
+   * POST /data/ev/security/mpin/forgot
+   */
+  async forgotMpin(userOrBody = {}, maybeBody = null) {
+    const user = maybeBody !== null ? userOrBody : null;
+    const body = maybeBody !== null ? maybeBody : userOrBody;
+    const otp = String(body.otp || '').trim();
+    const newMpin = String(body.newMpin || body.mpin || '').trim();
+    const type = body.type || (body.email && !body.phone ? 'email' : 'phone');
+    const rawValue = body.value || (type === 'email' ? body.email || user?.email : body.phone || user?.phone);
+
+    if (!rawValue || !otp || !newMpin) {
+      throw new EvAuthError('Identifier, OTP, and new MPIN are required', 400, 'MISSING_FIELDS');
+    }
+
+    assertAcceptableNewMpin(newMpin);
+
+    let targetUser = null;
+    let identifier = rawValue;
+    if (type === 'phone') {
+      const found = await this._findUserByPhone(rawValue);
+      targetUser = found.row;
+      identifier = found.normalized;
+    } else {
+      identifier = normalizeEmail(rawValue);
+      targetUser = await queryOne(
+        `SELECT * FROM "Users" WHERE LOWER("email") = LOWER($1) AND ("status" IS NULL OR LOWER("status") != 'deleted') LIMIT 1`,
+        [identifier],
+      );
+    }
+
+    if (!targetUser && user?.id) {
+      targetUser = await queryOne(`SELECT * FROM "Users" WHERE "id" = $1 LIMIT 1`, [user.id]);
+    }
+    if (!targetUser) throw new EvAuthError('User not found', 404, 'USER_NOT_FOUND');
+
+    const flags = getSecurityFlags();
+    const allowBypass = flags.enableTestOtpBypass && otp === '123456';
+    if (!allowBypass) {
+      await this.otpService.verifyOtp({
+        type,
+        value: identifier,
+        otp,
+        purpose: 'mpin_reset',
+        consume: true,
+      });
+    }
+
+    await this.setMpin(targetUser, { mpin: newMpin });
+    if (isRealEmail(targetUser.email)) {
+      await this.sendEmailCustomFn(
+        targetUser.email,
+        'MPIN Reset Successful',
+        getMpinResetSuccessfulTemplate({ name: targetUser.name }),
+      ).catch(() => {});
+    }
+
+    return { reset: true };
+  }
+
+  /**
+   * PUT /data/ev/security/biometric
+   */
+  async setBiometric(user, body = {}) {
+    if (!user?.id) throw new EvAuthError('Authentication required', 401, 'UNAUTHORIZED');
+    const enabled = Boolean(body.enabled ?? body.biometricEnabled ?? true);
+    let rawBiometricToken = null;
+    let tokenHash = null;
+
+    if (enabled) {
+      rawBiometricToken = crypto.randomBytes(32).toString('hex');
+      tokenHash = sha256Hex(rawBiometricToken);
+    }
+
+    await query(
+      `UPDATE "Users" SET "biometricEnabled" = $1, "biometricTokenHash" = $2, "updatedAt" = NOW() WHERE "id" = $3`,
+      [enabled, tokenHash, user.id],
+    ).catch(async () => {
+      await query(`UPDATE "Users" SET "biometricEnabled" = $1, "updatedAt" = NOW() WHERE "id" = $2`, [
+        enabled,
+        user.id,
+      ]);
+    });
+
+    return {
+      biometricEnabled: enabled,
+      ...(rawBiometricToken ? { biometricToken: rawBiometricToken } : {}),
+    };
+  }
+
+  /**
+   * POST /data/ev/auth/biometric-login
+   */
+  async biometricLogin(body = {}, reqMeta = {}) {
+    const flags = getSecurityFlags();
+    if (flags.disableLegacyBiometricLogin) {
+      throw new EvAuthError('Legacy biometric login has been disabled', 403, 'LEGACY_BIOMETRIC_DISABLED');
+    }
+
+    const userId = body.userId;
+    const phone = body.phone ? normalizeIndianMobile(body.phone) : null;
+    const email = body.email ? normalizeEmail(body.email) : null;
+    const biometricToken = body.biometricToken ? String(body.biometricToken) : null;
+
+    let user = null;
+    if (userId) {
+      user = await queryOne(`SELECT * FROM "Users" WHERE "id" = $1 LIMIT 1`, [userId]);
+    } else if (phone) {
+      user = (await this._findUserByPhone(phone)).row;
+    } else if (email) {
+      user = await queryOne(`SELECT * FROM "Users" WHERE LOWER("email") = LOWER($1) LIMIT 1`, [email]);
+    }
+
+    if (!user || isBlockedStatus(user.status)) {
+      throw new EvAuthError('User not found or inactive', 401, 'INVALID_BIOMETRIC_USER');
+    }
+
+    if (!user.biometricEnabled) {
+      throw new EvAuthError('Biometric login is not enabled for this user', 403, 'BIOMETRIC_NOT_ENABLED');
+    }
+
+    if (user.biometricTokenHash) {
+      if (!biometricToken || sha256Hex(biometricToken) !== user.biometricTokenHash) {
+        throw new EvAuthError('Invalid biometric token', 401, 'INVALID_BIOMETRIC_TOKEN');
+      }
+    }
+
+    return this._issueEvToken(user, reqMeta);
+  }
+
+  /**
+   * GET /data/ev/settings
+   */
+  async getSettings(user) {
+    if (!user?.id) throw new EvAuthError('Authentication required', 401, 'UNAUTHORIZED');
+    const row = await queryOne(`SELECT * FROM "Users" WHERE "id" = $1 LIMIT 1`, [user.id]);
+    if (!row) throw new EvAuthError('User not found', 404, 'USER_NOT_FOUND');
+
+    return {
+      biometricEnabled: Boolean(row.biometricEnabled),
+      hasMpin: Boolean(row.mpinHash || row.pin),
+      pushNotifications: row.pushNotifications !== false,
+      emailNotifications: row.emailNotifications !== false,
+      smsNotifications: row.smsNotifications !== false,
+    };
+  }
+}
+
+export default LegacyEvAuthService;
