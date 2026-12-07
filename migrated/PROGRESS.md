@@ -11,7 +11,7 @@ Branch: `migration/nodejs-express`
 | db | done | pg.Pool (OID 1700 string), sqlBuilder, advisory locks, auto-heal; 7/7 tests pass |
 | utils | done | Logger, decimal/Money, crypto (native argon2), XSS escape, cache, RabbitMQ, storage, SMS/Email, PayU hash, OCPPValidator, Totp, AppVersion, ReverseGeocoder; 9/9 tests pass |
 | models | done | Raw SQL repositories (OCPP RepositoryStore + Jakhar/Technician/StationOwner/AuthV1 + hooks); 5/5 tests pass |
-| middleware | pending | Bot shield, CORS, request rewrite, auth/RBAC (strict jwt.verify), GlobalResponse, error handler, upload |
+| middleware | done | Bot shield, CORS, rewrite, strict jwt.verify + RBAC, upload, GlobalResponse, error/404, AJV; 5/5 tests pass |
 | services/core-ocpp | pending | OCPP router, WebhookDispatcher, Certificates, Configuration, EVDriver, Monitoring, Reporting, SmartCharging, Tenant, Transactions, CostCalculator/Notifier |
 | services/jakhar-auth | pending | AuthV1, OtpService, Legacy EV Auth/Profile/Security |
 | services/jakhar-finance | pending | financialUtils, settlementUtils, PayU, JigroPay, Invoice/PDF |
@@ -43,6 +43,7 @@ Branch: `migration/nodejs-express`
 - `config`: Removed hardcoded fallback `JWT_SECRET` (`getJwtSecret()` requires `JWT_SECRET`), removed hardcoded Hubject client defaults, moved test-OTP bypass behind `ENABLE_TEST_OTP_BYPASS=true` (default `false`), removed hardcoded old DB name (`jakhar_ev_new` via env), added separate RabbitMQ vhost/exchange prefix (`jakhar_ev_new`).
 - `db`: Replaced all SQL string interpolation with parameterized `$1, $2...` queries and strict identifier allowlist (`quoteIdent`).
 - `utils`: Removed hardcoded Gmail SMTP (`EMAIL_USER`/`EMAIL_PASS`), Fortius SMS (`SMS_API_KEY`), and PayU payout fallback credentials; added `escapeHtml()` XSS protection in all HTML email templates; used Node 24 native `crypto.argon2id` for MPIN hashing.
+- `middleware`: Removed `jwt.decode` fallback in `authMiddleware` (`verifyJwtToken` enforces `jwt.verify` with `getJwtSecret()`); added `SECURITY_REQUIRE_AUTH_*` env flags (default `false`) for deferred routes; added upload extension allowlist + 20MB limit; sanitized 5xx errors in production.
 
 ---
 
