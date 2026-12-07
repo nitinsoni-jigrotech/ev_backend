@@ -312,3 +312,6 @@ apps/Server/config.json
 
 # Ignore Minio data
 data/minio/
+
+
+packages/core/src/util/firebase/firebaseServiceAccount.json
