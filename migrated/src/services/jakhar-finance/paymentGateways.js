@@ -191,6 +191,7 @@ export class PayUProvider {
       sdkData: {
         payuBaseUrl: cfg.baseUrl,
         merchantKey: cfg.key,
+        ...(process.env.SECURITY_HIDE_PAYU_SALT !== 'true' ? { merchantSalt: cfg.salt } : {}),
         surl: cfg.successUrl,
         furl: cfg.failureUrl,
         environment: cfg.mode === 'production' ? 0 : 1,

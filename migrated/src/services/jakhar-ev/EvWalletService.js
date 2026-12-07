@@ -3,6 +3,7 @@ import { Op, query, queryAll, queryOne, withTransaction } from '../../db/index.j
 import { createJakharModels } from '../../models/index.js';
 import { sendEmailCustom } from '../../utils/email.js';
 import { escapeHtml } from '../../utils/escape.js';
+import { GlobalResponse } from '../../utils/validation.js';
 
 export const WalletTopUpStatus = {
   Pending: 'pending',
@@ -196,7 +197,7 @@ export class EvWalletService {
       this.sendEmailCustomFn(user.email, "Wallet Recharge Receipt - Jakhar Power Point", html).catch(() => {});
     }
 
-    return { walletBalance: newBalance, transactionId: txnId };
+    return GlobalResponse.success('Wallet updated', { walletBalance: newBalance, newBalance });
   }
 
   async getPaymentMethods(userId) {
@@ -219,11 +220,32 @@ export class EvWalletService {
         balanceLabel: `₹${balance.toFixed(2)}`,
       },
       upi: { type: 'upi', label: 'UPI', description: 'Pay using any UPI app' },
-      savedCards: cards,
+      savedCards: cards.map((c) => EvWalletService.formatCard(c)),
       moreOptions: [
         { type: 'netbanking', label: 'Net Banking', description: 'Pay using your bank account' },
         { type: 'other_upi', label: 'Other UPI Apps', description: 'PhonePe, Paytm & more' },
       ],
+    };
+  }
+
+  static formatCard(card) {
+    if (!card) return card;
+    const isUpi = card.type === 'upi';
+    return {
+      id: card.id,
+      type: card.type,
+      brand: card.brand,
+      last4: card.last4,
+      bankName: card.bankName,
+      cardType: card.cardType,
+      upiId: card.upiId,
+      isDefault: !!card.isDefault,
+      maskedNumber: isUpi
+        ? card.upiId
+        : `${card.brand || 'Card'} •••• ${card.last4 || '****'}`,
+      label: isUpi
+        ? 'UPI'
+        : [card.bankName, card.cardType, 'Card'].filter(Boolean).join(' '),
     };
   }
 
@@ -235,18 +257,37 @@ export class EvWalletService {
   }
 
   async saveCard(userId, body = {}) {
+    const user = await this.models.User.findByPk(userId);
+    if (!user) throw new EvWalletError('User not found', 404, 'USER_NOT_FOUND');
     const rawNum = String(body.cardNumber || body.last4 || '').replace(/\D/g, '');
-    const last4 = rawNum.slice(-4) || '0000';
-    return this.models.SavedCard.create({
+    const last4 = rawNum ? rawNum.slice(-4) : (body.last4 || null);
+    if (body.type === 'card' && !last4) {
+      throw new EvWalletError('last4 is required for a card', 400, 'VALIDATION_ERROR');
+    }
+    if (body.type === 'upi' && !body.upiId) {
+      throw new EvWalletError('upiId is required for a UPI handle', 400, 'VALIDATION_ERROR');
+    }
+    const existingCount = await this.models.SavedCard.count({ where: { userId } }).catch(() => 0);
+    const isDefault = body.isDefault ?? existingCount === 0;
+    if (isDefault) {
+      await this.models.SavedCard.updateAll({ isDefault: false }, { userId }).catch(() => {});
+    }
+    const card = await this.models.SavedCard.create({
       id: crypto.randomUUID(),
       userId,
-      brand: body.brand || body.cardBrand || 'VISA',
+      type: body.type,
+      brand: body.brand || body.cardBrand || null,
       last4,
-      expiryMonth: body.expiryMonth || null,
-      expiryYear: body.expiryYear || null,
-      cardHolderName: body.cardHolderName || body.holderName || null,
+      bankName: body.bankName || null,
+      cardType: body.cardType || null,
+      holderName: body.holderName || body.cardHolderName || null,
+      expiryMonth: body.expiryMonth != null ? String(body.expiryMonth) : null,
+      expiryYear: body.expiryYear != null ? String(body.expiryYear) : null,
       token: body.token || null,
+      upiId: body.upiId || null,
+      isDefault,
     });
+    return GlobalResponse.success('Payment method saved', { card: EvWalletService.formatCard(card) });
   }
 
   async deleteCard(userId, cardId) {
@@ -255,7 +296,7 @@ export class EvWalletService {
       throw new EvWalletError('Saved card not found', 404, 'CARD_NOT_FOUND');
     }
     await this.models.SavedCard.deleteAll({ id: cardId });
-    return { deleted: true };
+    return GlobalResponse.success('Payment method removed');
   }
 
   async initiateTopUp(userId, body = {}) {
@@ -296,7 +337,7 @@ export class EvWalletService {
       return this.confirmTopUp(topUp.id, { result: 'pending' });
     }
 
-    return { status: WalletTopUpStatus.Processing, topUp };
+    return GlobalResponse.success('Processing Payment', { status: WalletTopUpStatus.Processing, topUp });
   }
 
   async getTopUpStatus(id) {

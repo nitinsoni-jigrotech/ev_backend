@@ -64,6 +64,18 @@ Branch: `migration/nodejs-express`
     1. `POST /data/public/queries` (`Old 404` vs `New 200`): `JakharDataApi` uses `EventGroup.Tenant`, so Fastify does not bind `@AsDataEndpoint('public/queries')` at `/data/public/queries` (swagger specifies `/data/public/queries`, New returns `200`).
     2. `Socket.IO /station-screen connect frame` (`Old ERROR: Invalid WebSocket frame: RSV1 must be clear` vs `New OK`): Old Fastify dual WS upgrade handler corrupts raw Engine.IO WS frames; New emits `42/station-screen,["connected",{"status":"ok","stationId":"all"}]` cleanly.
   - Parity after Group 5: `139` tested, `137` matches, `2` old-source-quirk diffs (`0` real payload mismatches; `npm test`: `99/99` pass).
+- **Group 6 (Done):**
+  - Expanded `tests/parity/dual-server-parity.mjs` with `extraVolatileKeys` support and 34 mutating endpoint scenarios against the two isolated cloned DBs (`jakhar_parity_old` vs `jakhar_parity_new`): Bookings (`quote`, `create`, `pay`, `cancel`, `rebook`), Charging (`set-limit`, `pause`), Wallet (`add`, `topup/initiate`, `topup/confirm`, `cards` POST/DELETE), Payments (`payu/initiate`, `payu/verify/:txnid`, `payu/sdk/hash`, `payu/webhook`, `payment/initiate`, `admin/wallet/adjust`), EV (`ratings`, `favourites`, `offers/apply`, `vehicles` CRUD, `support` POST + `:id/reply`), Admin (`marketing/offers`, `settings/profile`, `website/contact-info`), SuperAdmin (`masters/locations` CRUD), Station Owner (`settlements/request` + SuperAdmin `approve`), and OCPP CRUD (`boot` PUT/DELETE, `tariff` PUT/DELETE, `tlsReload` POST).
+  - **Mutating Endpoint Fixes (`migrated/src/`):**
+    - `src/services/jakhar-ev/EvWalletService.js`: Added `EvWalletService.formatCard` (used in `saveCard` and `getPaymentMethods`), mapped `holderName` column on `SavedCard`, and aligned `addToWallet`, `saveCard`, `deleteCard`, and `initiateTopUp` `GlobalResponse` payloads.
+    - `src/services/jakhar-ev/EvConsumerService.js`: Wrapped `saveVehicle`, `deleteVehicle`, `rateStation`, `addFavourite`, `removeFavourite`, `createTicket`, and `replyTicket` in exact `GlobalResponse.success(...)` payloads matching `EvAppDataApi.ts`; removed `userId` from `replyTicket` message entries.
+    - `src/routes/evRouter.js` & `src/routes/adminRouter.js` & `src/routes/ocppRouter.js`: Added `validateSchema` middleware matching Fastify AJV schemas on `POST /data/ev/wallet/cards`, `POST /data/ev/support`, `POST /data/admin/marketing/offers`, and `POST /data/ocpprouter/tlsReload`; matched `DELETE /data/transactions/tariff` text response.
+    - `src/services/jakhar-admin/PortalCrmSupportService.js`: Generated UUID `id` on `createOffer` and whitelisted `WebsiteContactInfo` columns in `updateWebsiteContactInfo`.
+    - `src/models/ocpp/CoreRepositories.js`: Added `TariffRepository.createOrUpdateTariff`, `upsertTariff` defaults, and `formatTariff()` to match Sequelize decimal (`parseFloat`) and `validFrom` serialization.
+    - `src/middleware/errorHandler.js`: Aligned Fastify AJV `FST_ERR_VALIDATION` 400 shape for non-`/data/ev/` and non-`/v1/` routes.
+    - `src/routes/payuRouter.js`, `src/services/jakhar-finance/PaymentGateways.js`, & `src/services/jakhar-finance/PayUFinanceService.js`: Matched `POST /data/ev/payu/initiate` `{ success: true, data: result }` wrapper, gated `merchantSalt` omission behind `SECURITY_HIDE_PAYU_SALT === 'true'`, and added `FinanceError(..., details)` `502` handling on `verifyPayUTopUp`.
+    - `src/routes/stationOwnerRouter.js`: Matched `400`/`401`/`403` `{ message }` error shape for `/api/settlements/request` and `/api/station-owner/settlements/request`.
+  - **Final Parity after Group 6:** `173` endpoints & WS flows tested, `171` matches, `2` old-source-quirk diffs (`POST /data/public/queries` Old `404` vs New `200`, `Socket.IO /station-screen` Old RSV1 frame error vs New `OK`), `0` real mismatches (`npm test`: `99/99` pass).
 
 ---
 
@@ -205,3 +217,4 @@ Branch: `migration/nodejs-express`
 - `SECURITY_REQUIRE_AUTH_WALLET=false` — `/data/ev/wallet/add`, `/data/ev/payment/initiate`, `/data/ev/payu/initiate`, `/data/ev/payu/sdk/hash` (note: `/payu/sdk/hash` signing oracle and `/wallet/add` userId override)
 - `SECURITY_REQUIRE_AUTH_PAYMENT_GATEWAYS_ADMIN=false` — `/data/ev/admin/payment-gateways*`
 - `SECURITY_REQUIRE_AUTH_POLICY_WRITE=false` — `PUT /data/ev/policy`
+- `SECURITY_HIDE_PAYU_SALT=false` — `POST /data/ev/payu/initiate` (keep `merchantSalt` omitted only when enabled)

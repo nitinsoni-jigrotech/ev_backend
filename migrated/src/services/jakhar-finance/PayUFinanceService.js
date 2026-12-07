@@ -19,11 +19,12 @@ export const WalletTopUpStatus = {
 };
 
 export class FinanceError extends Error {
-  constructor(message, statusCode = 400, code = 'FINANCE_ERROR') {
+  constructor(message, statusCode = 400, code = 'FINANCE_ERROR', details) {
     super(message);
     this.name = 'FinanceError';
     this.statusCode = statusCode;
     this.code = code;
+    if (details !== undefined) this.details = details;
   }
 }
 
@@ -528,12 +529,20 @@ export class PayUFinanceService {
       hash: generateVerifyHash(cfg.key, 'verify_payment', txnid, cfg.salt),
     }).toString();
 
-    const response = await this.fetchFn(cfg.verifyApiUrl, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: verifyBody,
-    });
-    const data = await response.json();
+    let data;
+    try {
+      const response = await this.fetchFn(cfg.verifyApiUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: verifyBody,
+      });
+      data = await response.json();
+    } catch (err) {
+      throw new FinanceError('PayU Verify API call failed', 502, 'PAYU_VERIFY_FAILED', {
+        error: 'PayU Verify API call failed',
+        details: err?.message || String(err),
+      });
+    }
     const txnData = data?.transaction_details?.[txnid];
     if (txnData) {
       const result = mapPayUStatusToTopUp(txnData.status);

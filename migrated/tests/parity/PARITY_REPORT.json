@@ -1,12 +1,12 @@
 {
-  "generatedAt": "2026-12-07T16:59:58.103Z",
+  "generatedAt": "2026-12-07T17:45:15.524Z",
   "summary": {
-    "totalTested": 139,
-    "matches": 137,
+    "totalTested": 173,
+    "matches": 171,
     "mismatches": 2,
     "swaggerTotalOperations": 176,
-    "swaggerTested": 47,
-    "swaggerUntested": 129
+    "swaggerTested": 55,
+    "swaggerUntested": 121
   },
   "mismatches": [
     {
@@ -1186,6 +1186,278 @@
       "newStatus": 404
     },
     {
+      "name": "Mutate EV POST /data/ev/bookings/quote",
+      "source": "Group6/Bookings",
+      "method": "POST",
+      "path": "/data/ev/bookings/quote",
+      "oldStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "name": "Mutate EV POST /data/ev/bookings (future slot)",
+      "source": "Group6/Bookings",
+      "method": "POST",
+      "path": "/data/ev/bookings",
+      "oldStatus": 400,
+      "newStatus": 400
+    },
+    {
+      "name": "Mutate EV POST /data/ev/charging/:bookingId/set-limit",
+      "source": "Group6/Charging",
+      "method": "POST",
+      "path": "/data/ev/charging/cd6705f8-2dc9-4c74-bf66-f852358820df/set-limit",
+      "oldStatus": 403,
+      "newStatus": 403
+    },
+    {
+      "name": "Mutate EV POST /data/ev/charging/:bookingId/pause",
+      "source": "Group6/Charging",
+      "method": "POST",
+      "path": "/data/ev/charging/cd6705f8-2dc9-4c74-bf66-f852358820df/pause",
+      "oldStatus": 403,
+      "newStatus": 403
+    },
+    {
+      "name": "Mutate EV POST /data/ev/wallet/add",
+      "source": "Group6/Wallet",
+      "method": "POST",
+      "path": "/data/ev/wallet/add",
+      "oldStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "name": "Mutate EV POST /data/ev/wallet/topup/initiate",
+      "source": "Group6/Wallet",
+      "method": "POST",
+      "path": "/data/ev/wallet/topup/initiate",
+      "oldStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "name": "Mutate EV POST /data/ev/wallet/cards",
+      "source": "Group6/Wallet",
+      "method": "POST",
+      "path": "/data/ev/wallet/cards",
+      "oldStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "name": "Mutate EV DELETE /data/ev/wallet/cards/:id",
+      "source": "Group6/Wallet",
+      "method": "DELETE",
+      "path": "/data/ev/wallet/cards/3b89d619-8da8-4ec2-ae04-530564ad3e98",
+      "oldStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "name": "Mutate EV POST /data/ev/payu/initiate",
+      "source": "Group6/Payments",
+      "method": "POST",
+      "path": "/data/ev/payu/initiate",
+      "oldStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "name": "Mutate EV GET /data/ev/payu/verify/:txnid",
+      "source": "Group6/Payments",
+      "method": "GET",
+      "path": "/data/ev/payu/verify/wtue2060edf514e4ba795b1",
+      "oldStatus": 502,
+      "newStatus": 502
+    },
+    {
+      "name": "Mutate EV POST /data/ev/payu/sdk/hash",
+      "source": "Group6/Payments",
+      "method": "POST",
+      "path": "/data/ev/payu/sdk/hash",
+      "oldStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "name": "Mutate EV POST /data/ev/payu/webhook (invalid hash guard)",
+      "source": "Group6/Payments",
+      "method": "POST",
+      "path": "/data/ev/payu/webhook",
+      "oldStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "name": "Mutate EV POST /data/ev/payment/initiate",
+      "source": "Group6/Payments",
+      "method": "POST",
+      "path": "/data/ev/payment/initiate",
+      "oldStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "name": "Mutate Admin POST /data/admin/wallet/adjust",
+      "source": "Group6/Wallet",
+      "method": "POST",
+      "path": "/data/admin/wallet/adjust",
+      "oldStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "name": "Mutate EV POST /data/ev/ratings",
+      "source": "Group6/EV",
+      "method": "POST",
+      "path": "/data/ev/ratings",
+      "oldStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "name": "Mutate EV POST /data/ev/favourites",
+      "source": "Group6/EV",
+      "method": "POST",
+      "path": "/data/ev/favourites",
+      "oldStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "name": "Mutate EV DELETE /data/ev/favourites/:id",
+      "source": "Group6/EV",
+      "method": "DELETE",
+      "path": "/data/ev/favourites/176792bf-3f9b-4bc1-ac73-d1ccfc6a3c07",
+      "oldStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "name": "Mutate EV POST /data/ev/offers/apply (unknown code)",
+      "source": "Group6/EV",
+      "method": "POST",
+      "path": "/data/ev/offers/apply",
+      "oldStatus": 400,
+      "newStatus": 400
+    },
+    {
+      "name": "Mutate EV POST /data/ev/vehicles",
+      "source": "Group6/EV",
+      "method": "POST",
+      "path": "/data/ev/vehicles",
+      "oldStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "name": "Mutate EV PUT /data/ev/vehicles/:id",
+      "source": "Group6/EV",
+      "method": "PUT",
+      "path": "/data/ev/vehicles/e98e04fb-2fb3-4c9b-8e9d-46be79a0b851",
+      "oldStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "name": "Mutate EV DELETE /data/ev/vehicles/:id",
+      "source": "Group6/EV",
+      "method": "DELETE",
+      "path": "/data/ev/vehicles/e98e04fb-2fb3-4c9b-8e9d-46be79a0b851",
+      "oldStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "name": "Mutate EV POST /data/ev/support",
+      "source": "Group6/EV",
+      "method": "POST",
+      "path": "/data/ev/support",
+      "oldStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "name": "Mutate EV POST /data/ev/support/:id/reply",
+      "source": "Group6/EV",
+      "method": "POST",
+      "path": "/data/ev/support/82daf26c-e613-4cbf-b4c0-330d138a21ae/reply",
+      "oldStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "name": "Mutate Admin POST /data/admin/marketing/offers",
+      "source": "Group6/Admin",
+      "method": "POST",
+      "path": "/data/admin/marketing/offers",
+      "oldStatus": 400,
+      "newStatus": 400
+    },
+    {
+      "name": "Mutate Admin PUT /data/admin/settings/profile",
+      "source": "Group6/Admin",
+      "method": "PUT",
+      "path": "/data/admin/settings/profile",
+      "oldStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "name": "Mutate Admin PUT /data/admin/website/contact-info",
+      "source": "Group6/Admin",
+      "method": "PUT",
+      "path": "/data/admin/website/contact-info",
+      "oldStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "name": "Mutate SuperAdmin POST /data/superadmin/masters/locations",
+      "source": "Group6/Admin",
+      "method": "POST",
+      "path": "/data/superadmin/masters/locations",
+      "oldStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "name": "Mutate SuperAdmin DELETE /data/superadmin/masters/locations/:id",
+      "source": "Group6/Admin",
+      "method": "DELETE",
+      "path": "/data/superadmin/masters/locations/1e8d070f-9e6b-41c6-b343-01d29e8b9a7c",
+      "oldStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "name": "Mutate Owner POST /api/station-owner/settlements/request",
+      "source": "Group6/Settlements",
+      "method": "POST",
+      "path": "/api/station-owner/settlements/request",
+      "oldStatus": 400,
+      "newStatus": 400
+    },
+    {
+      "name": "Mutate OCPP PUT /data/configuration/boot",
+      "source": "Group6/OCPP",
+      "method": "PUT",
+      "path": "/data/configuration/boot?ocppConnectionName=CP_PARITY_BOOT&tenantId=1",
+      "oldStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "name": "Mutate OCPP DELETE /data/configuration/boot",
+      "source": "Group6/OCPP",
+      "method": "DELETE",
+      "path": "/data/configuration/boot?ocppConnectionName=CP_PARITY_BOOT&tenantId=1",
+      "oldStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "name": "Mutate OCPP PUT /data/transactions/tariff",
+      "source": "Group6/OCPP",
+      "method": "PUT",
+      "path": "/data/transactions/tariff?tenantId=1",
+      "oldStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "name": "Mutate OCPP DELETE /data/transactions/tariff",
+      "source": "Group6/OCPP",
+      "method": "DELETE",
+      "path": "/data/transactions/tariff?id=999001&tenantId=1",
+      "oldStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "name": "Mutate OCPP POST /data/ocpprouter/tlsReload",
+      "source": "Group6/OCPP",
+      "method": "POST",
+      "path": "/data/ocpprouter/tlsReload",
+      "oldStatus": 400,
+      "newStatus": 400
+    },
+    {
       "name": "WS OCPP 2.0.1 BootNotification + Heartbeat (CHG-A2)",
       "source": "WebSocket/OCPP",
       "method": "WS",
@@ -1204,7 +1476,6 @@
   ],
   "untestedSwagger": [
     "POST /evdriver/webpayment/initiate",
-    "POST /data/ocpprouter/tlsReload",
     "POST /data/ocpprouter/subscription",
     "DELETE /data/ocpprouter/subscription",
     "POST /data/ocpprouter/websocket",
@@ -1253,8 +1524,6 @@
     "POST /ocpp/1.6/configuration/updateFirmware",
     "POST /ocpp/1.6/configuration/signedUpdateFirmware",
     "POST /ocpp/1.6/configuration/dataTransfer",
-    "PUT /data/configuration/boot",
-    "DELETE /data/configuration/boot",
     "POST /data/configuration/password",
     "DELETE /data/configuration/serverNetworkProfile",
     "PUT /data/configuration/systemConfig",
@@ -1325,12 +1594,7 @@
     "POST /ocpp/2.1/transactions/costUpdated",
     "POST /ocpp/2.1/transactions/getTransactionStatus",
     "POST /ocpp/2.1/transactions/setDefaultTariff",
-    "PUT /data/transactions/tariff",
-    "DELETE /data/transactions/tariff",
     "PUT /data/transactions/systemConfig",
-    "POST /data/admin/marketing/offers",
-    "PUT /data/admin/settings/profile",
-    "PUT /data/admin/website/queries/:id/resolve",
-    "PUT /data/admin/website/contact-info"
+    "PUT /data/admin/website/queries/:id/resolve"
   ]
 }

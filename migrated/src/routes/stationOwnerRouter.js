@@ -61,12 +61,23 @@ export function createStationOwnerRouter(container) {
 
   // Settlements (/api/settlements/* and /api/station-owner/settlements/*)
   router.get('/api/settlements/my', asyncHandler(async (req, res) => res.json(await stationOwnerService.getMySettlements(req))));
-  router.post('/api/settlements/request', asyncHandler(async (req, res) => res.json(await stationOwnerService.requestPartnerSettlement(req))));
+  const handleSettlementRequest = async (req, res, forcedRole) => {
+    try {
+      return res.json(await stationOwnerService.requestPartnerSettlement(req, forcedRole));
+    } catch (err) {
+      const sc = err?.statusCode || 500;
+      if (sc === 400 || sc === 401 || sc === 403) {
+        return res.status(sc).json({ message: err.message });
+      }
+      return res.status(500).json({ message: 'Failed to submit settlement request. Please try again.' });
+    }
+  };
+  router.post('/api/settlements/request', asyncHandler(async (req, res) => handleSettlementRequest(req, res, undefined)));
   router.post('/api/settlements/:id/raise-issue', asyncHandler(async (req, res) => res.json(await stationOwnerService.raiseSettlementIssue(req, req.params.id, req.body || {}))));
   router.get('/api/settlements/bank', asyncHandler(async (req, res) => res.json(await stationOwnerService.getSettlementBank(req))));
   router.put('/api/settlements/bank', asyncHandler(async (req, res) => res.json(await stationOwnerService.updateSettlementBank(req))));
 
-  router.post('/api/station-owner/settlements/request', asyncHandler(async (req, res) => res.json(await stationOwnerService.requestPartnerSettlement(req, 'STATION_OWNER'))));
+  router.post('/api/station-owner/settlements/request', asyncHandler(async (req, res) => handleSettlementRequest(req, res, 'STATION_OWNER')));
   router.post('/api/station-owner/settlements/:id/raise-issue', asyncHandler(async (req, res) => res.json(await stationOwnerService.raiseSettlementIssue(req, req.params.id, req.body || {}))));
   router.get('/api/station-owner/settlements/:id', asyncHandler(async (req, res) => res.json(await stationOwnerService.getSettlementById(req, req.params.id))));
   router.get('/api/station-owner/settlements', asyncHandler(async (req, res) => res.json(await stationOwnerService.getStationOwnerSettlements(req))));

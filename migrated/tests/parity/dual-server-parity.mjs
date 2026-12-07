@@ -220,28 +220,34 @@ function spawnServer(scriptRelPath, readyMarker, extraEnv) {
       reject(new Error(`Timeout waiting for ${scriptRelPath} (${readyMarker}).\nSTDOUT:\n${stdout.slice(-2000)}\nSTDERR:\n${stderr.slice(-2000)}`));
     }, 60000);
 
+    const onEarlyExit = (code) => {
+      clearTimeout(timer);
+      reject(new Error(`${scriptRelPath} exited early (${code}).\nSTDOUT:\n${stdout.slice(-2000)}\nSTDERR:\n${stderr.slice(-2000)}`));
+    };
     const onData = (chunk) => {
       stdout += chunk.toString();
+      if (stdout.length > 16000) stdout = stdout.slice(-16000);
       if (stdout.includes(readyMarker)) {
         clearTimeout(timer);
-        child.stdout.off('data', onData);
+        child.off('exit', onEarlyExit);
         resolve({ child, getLogs: () => ({ stdout, stderr }) });
       }
     };
     child.stdout.on('data', onData);
-    child.stderr.on('data', (d) => { stderr += d.toString(); });
-    child.once('exit', (code) => {
-      clearTimeout(timer);
-      reject(new Error(`${scriptRelPath} exited early (${code}).\nSTDOUT:\n${stdout.slice(-2000)}\nSTDERR:\n${stderr.slice(-2000)}`));
+    child.stderr.on('data', (d) => {
+      stderr += d.toString();
+      if (stderr.length > 16000) stderr = stderr.slice(-16000);
     });
+    child.stdin?.on('error', () => {});
+    child.once('exit', onEarlyExit);
   });
 }
 
 async function stopServer(handle) {
-  if (!handle?.child || handle.child.exitCode !== null) return;
+  if (!handle?.child || handle.child.exitCode !== null || handle.child.killed) return;
   await new Promise((resolve) => {
     const timer = setTimeout(() => {
-      handle.child.kill('SIGKILL');
+      try { handle.child.kill('SIGKILL'); } catch {}
       resolve();
     }, 8000);
     handle.child.once('exit', () => {
@@ -249,9 +255,13 @@ async function stopServer(handle) {
       resolve();
     });
     try {
-      handle.child.stdin.write('STOP\n');
+      if (handle.child.stdin && handle.child.stdin.writable && !handle.child.stdin.destroyed) {
+        handle.child.stdin.write('STOP\n');
+      } else {
+        handle.child.kill('SIGTERM');
+      }
     } catch {
-      handle.child.kill('SIGTERM');
+      try { handle.child.kill('SIGTERM'); } catch {}
     }
   });
 }
@@ -323,17 +333,17 @@ function normalizeStringNoise(str, key = '', normalizeEnvNoise = false) {
   return s;
 }
 
-function normalizeValue(val, key = '', volatileIdKeys = false, normalizeEnvNoise = false) {
+function normalizeValue(val, key = '', volatileIdKeys = false, normalizeEnvNoise = false, extraVolatileKeys = null) {
   if (val === null || val === undefined) return val;
-  if (Array.isArray(val)) return val.map((item) => normalizeValue(item, key, volatileIdKeys, normalizeEnvNoise));
+  if (Array.isArray(val)) return val.map((item) => normalizeValue(item, key, volatileIdKeys, normalizeEnvNoise, extraVolatileKeys));
   if (typeof val === 'object') {
     const out = {};
     for (const k of Object.keys(val).sort()) {
-      out[k] = normalizeValue(val[k], k, volatileIdKeys, normalizeEnvNoise);
+      out[k] = normalizeValue(val[k], k, volatileIdKeys, normalizeEnvNoise, extraVolatileKeys);
     }
     return out;
   }
-  if (VOLATILE_KEYS.has(key)) return `<VOLATILE:${typeof val}>`;
+  if (VOLATILE_KEYS.has(key) || (extraVolatileKeys && extraVolatileKeys.includes(key))) return `<VOLATILE:${typeof val}>`;
   if (volatileIdKeys && (key === 'id' || key === 'bookingId' || key === 'invoiceId')) {
     return `<VOLATILE_ID:${typeof val}>`;
   }
@@ -424,8 +434,8 @@ function compareResponses(tc, oldRes, newRes) {
   }
   if (!tc.ignoreBodyDiff) {
     if (oldRes.json !== null && newRes.json !== null) {
-      const normOld = normalizeValue(oldRes.json, '', Boolean(tc.volatileIds), Boolean(tc.normalizeEnvNoise));
-      const normNew = normalizeValue(newRes.json, '', Boolean(tc.volatileIds), Boolean(tc.normalizeEnvNoise));
+      const normOld = normalizeValue(oldRes.json, '', Boolean(tc.volatileIds), Boolean(tc.normalizeEnvNoise), tc.volatileKeys || null);
+      const normNew = normalizeValue(newRes.json, '', Boolean(tc.volatileIds), Boolean(tc.normalizeEnvNoise), tc.volatileKeys || null);
       diffValues(normOld, normNew, '$body', diffs);
     } else if (oldRes.text !== newRes.text) {
       // Compare prefix for HTML / plain text
@@ -882,6 +892,471 @@ async function main() {
     await runHttpCase({ name: 'Postman EV 5. GET /data/ev/charging/:bookingId/live', source: 'Postman/EV', method: 'GET', reqPath: `/data/ev/charging/${encodeURIComponent(bkId)}/live`, headers: evHeaders });
     await runHttpCase({ name: 'Postman EV 6. GET /data/ev/charging/:bookingId/past', source: 'Postman/EV', method: 'GET', reqPath: `/data/ev/charging/${encodeURIComponent(bkId)}/past`, headers: evHeaders });
 
+    // --- Group 6: Mutating Endpoints Parity (Bookings, Wallet, Payments, Settlements, Admin, OCPP CRUD) ---
+    const evUserId = seed.evUser?.id || 'DRV_001';
+    const runPerServerCase = async (name, source, swaggerKey, method, buildReq, opts = {}) => {
+      const oReq = buildReq('old');
+      const nReq = buildReq('new');
+      const [oldRes, newRes] = await Promise.all([
+        sendHttp(oldBase, { method, ...oReq }),
+        sendHttp(newBase, { method, ...nReq }),
+      ]);
+      const tc = { ...opts, volatileIds: opts.volatileIds ?? false };
+      const diffs = compareResponses(tc, oldRes, newRes);
+      record(name, source, method, nReq.reqPath, swaggerKey, diffs, oldRes, newRes);
+      return { oldRes, newRes };
+    };
+
+    // 6.1 Bookings Quote, Create, Pay, Cancel, Rebook, Pause, Set-Limit
+    await runHttpCase({
+      name: 'Mutate EV POST /data/ev/bookings/quote',
+      source: 'Group6/Bookings',
+      method: 'POST',
+      reqPath: '/data/ev/bookings/quote',
+      headers: evHeaders,
+      body: { stationId: stId, chargerId: chgId, estimatedStayMinutes: 60 },
+      volatileKeys: ['reservedUntil'],
+    });
+
+    const futureSlot1 = new Date(Date.now() + 3 * 3600_000).toISOString();
+    const mutBkRes = await runHttpCase({
+      name: 'Mutate EV POST /data/ev/bookings (future slot)',
+      source: 'Group6/Bookings',
+      method: 'POST',
+      reqPath: '/data/ev/bookings',
+      headers: evHeaders,
+      body: { stationId: stId, chargerId: chgId, userId: evUserId, connectorId: '1', estimatedStayMinutes: 60, startTime: futureSlot1 },
+      volatileIds: true,
+      volatileKeys: ['bookingCode', 'reservedUntil', 'reference', 'transactionId'],
+    });
+    const oldCreatedBkId = mutBkRes.oldRes.json?.data?.id || mutBkRes.oldRes.json?.data?.booking?.id;
+    const newCreatedBkId = mutBkRes.newRes.json?.data?.id || mutBkRes.newRes.json?.data?.booking?.id;
+    if (oldCreatedBkId && newCreatedBkId) {
+      await runPerServerCase(
+        'Mutate EV POST /data/ev/bookings/:id/pay',
+        'Group6/Bookings',
+        null,
+        'POST',
+        (side) => ({
+          reqPath: `/data/ev/bookings/${encodeURIComponent(side === 'old' ? oldCreatedBkId : newCreatedBkId)}/pay`,
+          headers: evHeaders,
+          body: { paymentMethod: 'wallet' },
+        }),
+        { volatileIds: true, volatileKeys: ['bookingCode', 'transactionId', 'reference'] },
+      );
+      await runPerServerCase(
+        'Mutate EV POST /data/ev/bookings/:id/cancel',
+        'Group6/Bookings',
+        null,
+        'POST',
+        (side) => ({
+          reqPath: `/data/ev/bookings/${encodeURIComponent(side === 'old' ? oldCreatedBkId : newCreatedBkId)}/cancel`,
+          headers: evHeaders,
+          body: { reason: 'Parity cancellation test' },
+        }),
+        { volatileIds: true, volatileKeys: ['bookingCode', 'refundId', 'reference'] },
+      );
+      const futureSlot2 = new Date(Date.now() + 5 * 3600_000).toISOString();
+      await runPerServerCase(
+        'Mutate EV POST /data/ev/bookings/:id/rebook',
+        'Group6/Bookings',
+        null,
+        'POST',
+        (side) => ({
+          reqPath: `/data/ev/bookings/${encodeURIComponent(side === 'old' ? oldCreatedBkId : newCreatedBkId)}/rebook`,
+          headers: evHeaders,
+          body: { startTime: futureSlot2, estimatedStayMinutes: 60 },
+        }),
+        { volatileIds: true, volatileKeys: ['bookingCode', 'reservedUntil'] },
+      );
+    }
+
+    await runHttpCase({
+      name: 'Mutate EV POST /data/ev/charging/:bookingId/set-limit',
+      source: 'Group6/Charging',
+      method: 'POST',
+      reqPath: `/data/ev/charging/${encodeURIComponent(bkId)}/set-limit`,
+      headers: evHeaders,
+      body: { limitAmount: 250 },
+    });
+    await runHttpCase({
+      name: 'Mutate EV POST /data/ev/charging/:bookingId/pause',
+      source: 'Group6/Charging',
+      method: 'POST',
+      reqPath: `/data/ev/charging/${encodeURIComponent(bkId)}/pause`,
+      headers: evHeaders,
+      body: {},
+    });
+
+    // 6.2 Wallet, TopUps, Cards, PayU, Admin Wallet Adjust
+    await runHttpCase({
+      name: 'Mutate EV POST /data/ev/wallet/add',
+      source: 'Group6/Wallet',
+      method: 'POST',
+      reqPath: '/data/ev/wallet/add',
+      headers: evHeaders,
+      body: { amount: 50, description: 'Parity direct wallet add' },
+      volatileIds: true,
+      volatileKeys: ['transactionId', 'reference'],
+    });
+
+    const topupInit = await runHttpCase({
+      name: 'Mutate EV POST /data/ev/wallet/topup/initiate',
+      source: 'Group6/Wallet',
+      method: 'POST',
+      reqPath: '/data/ev/wallet/topup/initiate',
+      headers: evHeaders,
+      body: { amount: 100, paymentMethod: 'upi' },
+      volatileIds: true,
+      volatileKeys: ['topUpId', 'txnid', 'orderId', 'gatewayRef'],
+    });
+    const oldTopupId = topupInit.oldRes.json?.data?.id || topupInit.oldRes.json?.data?.topUpId || topupInit.oldRes.json?.id;
+    const newTopupId = topupInit.newRes.json?.data?.id || topupInit.newRes.json?.data?.topUpId || topupInit.newRes.json?.id;
+    if (oldTopupId && newTopupId) {
+      await runPerServerCase(
+        'Mutate EV GET /data/ev/wallet/topup/:id',
+        'Group6/Wallet',
+        null,
+        'GET',
+        (side) => ({
+          reqPath: `/data/ev/wallet/topup/${encodeURIComponent(side === 'old' ? oldTopupId : newTopupId)}`,
+          headers: evHeaders,
+        }),
+        { volatileIds: true, volatileKeys: ['topUpId', 'txnid', 'orderId'] },
+      );
+      await runPerServerCase(
+        'Mutate EV POST /data/ev/wallet/topup/:id/confirm',
+        'Group6/Wallet',
+        null,
+        'POST',
+        (side) => ({
+          reqPath: `/data/ev/wallet/topup/${encodeURIComponent(side === 'old' ? oldTopupId : newTopupId)}/confirm`,
+          headers: evHeaders,
+          body: { status: 'success', gatewayRef: 'PARITY-GW-REF-1' },
+        }),
+        { volatileIds: true, volatileKeys: ['topUpId', 'txnid', 'orderId', 'transactionId', 'reference'] },
+      );
+    }
+
+    const cardSave = await runHttpCase({
+      name: 'Mutate EV POST /data/ev/wallet/cards',
+      source: 'Group6/Wallet',
+      method: 'POST',
+      reqPath: '/data/ev/wallet/cards',
+      headers: evHeaders,
+      body: { type: 'card', last4: '4242', brand: 'VISA', expiryMonth: 12, expiryYear: 2029, holderName: 'Parity Card Holder' },
+      volatileIds: true,
+    });
+    const oldCardId = cardSave.oldRes.json?.data?.card?.id || cardSave.oldRes.json?.data?.id;
+    const newCardId = cardSave.newRes.json?.data?.card?.id || cardSave.newRes.json?.data?.id;
+    if (oldCardId && newCardId) {
+      await runPerServerCase(
+        'Mutate EV DELETE /data/ev/wallet/cards/:id',
+        'Group6/Wallet',
+        null,
+        'DELETE',
+        (side) => ({
+          reqPath: `/data/ev/wallet/cards/${encodeURIComponent(side === 'old' ? oldCardId : newCardId)}`,
+          headers: evHeaders,
+        }),
+        { volatileIds: true, volatileKeys: ['message'] },
+      );
+    }
+
+    const payuInit = await runHttpCase({
+      name: 'Mutate EV POST /data/ev/payu/initiate',
+      source: 'Group6/Payments',
+      method: 'POST',
+      reqPath: '/data/ev/payu/initiate',
+      headers: evHeaders,
+      body: { amount: 150, productinfo: 'Parity Wallet Topup', firstname: 'Parity', email: 'parity@example.com', phone: '9999999999' },
+      volatileIds: true,
+      volatileKeys: ['txnid', 'transactionId', 'topUpId', 'paymentHash', 'verifyPaymentHash', 'hash', 'surl', 'furl'],
+    });
+    const oldPayuTxn = payuInit.oldRes.json?.data?.data?.topUpId || payuInit.oldRes.json?.data?.topUpId || payuInit.oldRes.json?.txnid;
+    const newPayuTxn = payuInit.newRes.json?.data?.data?.topUpId || payuInit.newRes.json?.data?.topUpId || payuInit.newRes.json?.txnid;
+    if (oldPayuTxn && newPayuTxn) {
+      await runPerServerCase(
+        'Mutate EV GET /data/ev/payu/verify/:txnid',
+        'Group6/Payments',
+        null,
+        'GET',
+        (side) => ({
+          reqPath: `/data/ev/payu/verify/${encodeURIComponent(side === 'old' ? oldPayuTxn : newPayuTxn)}`,
+          headers: evHeaders,
+        }),
+        { volatileIds: true, volatileKeys: ['txnid', 'gatewayRef', 'mihpayid'] },
+      );
+    }
+    await runHttpCase({
+      name: 'Mutate EV POST /data/ev/payu/sdk/hash',
+      source: 'Group6/Payments',
+      method: 'POST',
+      reqPath: '/data/ev/payu/sdk/hash',
+      headers: evHeaders,
+      body: { txnid: 'TXN_PARITY_HASH_1', amount: '100.00', productinfo: 'Wallet Topup', firstname: 'Parity', email: 'parity@example.com' },
+      volatileKeys: ['hash'],
+    });
+    await runHttpCase({
+      name: 'Mutate EV POST /data/ev/payu/webhook (invalid hash guard)',
+      source: 'Group6/Payments',
+      method: 'POST',
+      reqPath: '/data/ev/payu/webhook',
+      body: { txnid: 'TXN_PARITY_MISSING', status: 'failure', amount: '100.00', hash: 'invalid_parity_hash' },
+    });
+    await runHttpCase({
+      name: 'Mutate EV POST /data/ev/payment/initiate',
+      source: 'Group6/Payments',
+      method: 'POST',
+      reqPath: '/data/ev/payment/initiate',
+      headers: evHeaders,
+      body: { amount: 120, gateway: 'payu' },
+      volatileIds: true,
+      volatileKeys: ['txnid', 'transactionId', 'topUpId', 'paymentHash', 'verifyPaymentHash', 'hash', 'surl', 'furl', 'orderId'],
+    });
+    await runHttpCase({
+      name: 'Mutate Admin POST /data/admin/wallet/adjust',
+      source: 'Group6/Wallet',
+      method: 'POST',
+      reqPath: '/data/admin/wallet/adjust',
+      headers: adminHeaders,
+      body: { userId: evUserId, amount: 10, type: 'credit', remarks: 'Parity admin credit' },
+      volatileIds: true,
+      volatileKeys: ['reference'],
+    });
+
+    // 6.3 Consumer EV Mutations (Ratings, Favourites, Offers, Vehicles, Support)
+    await runHttpCase({
+      name: 'Mutate EV POST /data/ev/ratings',
+      source: 'Group6/EV',
+      method: 'POST',
+      reqPath: '/data/ev/ratings',
+      headers: evHeaders,
+      body: { stationId: stId, bookingId: bkId, rating: 5, comment: 'Parity rating comment' },
+      volatileIds: true,
+    });
+    const favAdd = await runHttpCase({
+      name: 'Mutate EV POST /data/ev/favourites',
+      source: 'Group6/EV',
+      method: 'POST',
+      reqPath: '/data/ev/favourites',
+      headers: evHeaders,
+      body: { stationId: stId },
+      volatileIds: true,
+    });
+    const oldFavId = favAdd.oldRes.json?.data?.id || favAdd.oldRes.json?.data?.favourite?.id;
+    const newFavId = favAdd.newRes.json?.data?.id || favAdd.newRes.json?.data?.favourite?.id;
+    if (oldFavId && newFavId) {
+      await runPerServerCase(
+        'Mutate EV DELETE /data/ev/favourites/:id',
+        'Group6/EV',
+        null,
+        'DELETE',
+        (side) => ({ reqPath: `/data/ev/favourites/${encodeURIComponent(side === 'old' ? oldFavId : newFavId)}`, headers: evHeaders }),
+        { volatileIds: true, volatileKeys: ['message'] },
+      );
+    }
+    await runHttpCase({
+      name: 'Mutate EV POST /data/ev/offers/apply (unknown code)',
+      source: 'Group6/EV',
+      method: 'POST',
+      reqPath: '/data/ev/offers/apply',
+      headers: evHeaders,
+      body: { code: 'PARITY_UNKNOWN_CODE' },
+    });
+    const vehSave = await runHttpCase({
+      name: 'Mutate EV POST /data/ev/vehicles',
+      source: 'Group6/EV',
+      method: 'POST',
+      reqPath: '/data/ev/vehicles',
+      headers: evHeaders,
+      body: { vehicleNumber: 'RJ14PARITY99', brand: 'Tata', model: 'Nexon EV', vehicleType: '4 Wheeler' },
+      volatileIds: true,
+    });
+    const oldVehId = vehSave.oldRes.json?.data?.vehicle?.id || vehSave.oldRes.json?.data?.id;
+    const newVehId = vehSave.newRes.json?.data?.vehicle?.id || vehSave.newRes.json?.data?.id;
+    if (oldVehId && newVehId) {
+      await runPerServerCase(
+        'Mutate EV PUT /data/ev/vehicles/:id',
+        'Group6/EV',
+        null,
+        'PUT',
+        (side) => ({
+          reqPath: `/data/ev/vehicles/${encodeURIComponent(side === 'old' ? oldVehId : newVehId)}`,
+          headers: evHeaders,
+          body: { model: 'Nexon EV Max' },
+        }),
+        { volatileIds: true, volatileKeys: ['message'] },
+      );
+      await runPerServerCase(
+        'Mutate EV DELETE /data/ev/vehicles/:id',
+        'Group6/EV',
+        null,
+        'DELETE',
+        (side) => ({
+          reqPath: `/data/ev/vehicles/${encodeURIComponent(side === 'old' ? oldVehId : newVehId)}`,
+          headers: evHeaders,
+        }),
+        { volatileIds: true, volatileKeys: ['message'] },
+      );
+    }
+
+    const tktCreate = await runHttpCase({
+      name: 'Mutate EV POST /data/ev/support',
+      source: 'Group6/EV',
+      method: 'POST',
+      reqPath: '/data/ev/support',
+      headers: evHeaders,
+      body: { category: 'Charging Issue', subCategory: 'Charger not starting', description: 'Parity support ticket test' },
+      volatileIds: true,
+      volatileKeys: ['ticketCode'],
+    });
+    const oldTktId = tktCreate.oldRes.json?.data?.id || tktCreate.oldRes.json?.data?.ticket?.id;
+    const newTktId = tktCreate.newRes.json?.data?.id || tktCreate.newRes.json?.data?.ticket?.id;
+    if (oldTktId && newTktId) {
+      await runPerServerCase(
+        'Mutate EV POST /data/ev/support/:id/reply',
+        'Group6/EV',
+        null,
+        'POST',
+        (side) => ({
+          reqPath: `/data/ev/support/${encodeURIComponent(side === 'old' ? oldTktId : newTktId)}/reply`,
+          headers: evHeaders,
+          body: { message: 'Parity reply text' },
+        }),
+        { volatileIds: true, volatileKeys: ['message'] },
+      );
+    }
+
+    // 6.4 Admin, SuperAdmin & Owner Mutations (Settlements, Locations, Offers, Settings)
+    await runHttpCase({
+      name: 'Mutate Admin POST /data/admin/marketing/offers',
+      source: 'Group6/Admin',
+      swaggerKey: 'POST /data/admin/marketing/offers',
+      method: 'POST',
+      reqPath: '/data/admin/marketing/offers',
+      headers: adminHeaders,
+      body: { code: 'PARITY50', title: 'Parity 50 Off', discountType: 'flat', value: 50, status: 'active' },
+      volatileIds: true,
+    });
+    await runHttpCase({
+      name: 'Mutate Admin PUT /data/admin/settings/profile',
+      source: 'Group6/Admin',
+      swaggerKey: 'PUT /data/admin/settings/profile',
+      method: 'PUT',
+      reqPath: '/data/admin/settings/profile',
+      headers: adminHeaders,
+      body: { name: seed.adminUser?.name || 'Super Admin', phone: seed.adminUser?.mobile || '9898989898' },
+      volatileIds: true,
+    });
+    await runHttpCase({
+      name: 'Mutate Admin PUT /data/admin/website/contact-info',
+      source: 'Group6/Admin',
+      swaggerKey: 'PUT /data/admin/website/contact-info',
+      method: 'PUT',
+      reqPath: '/data/admin/website/contact-info',
+      headers: adminHeaders,
+      body: { phone: '+91 9216075705', email: 'support@jakharsev.com', address: 'Jaipur, Rajasthan' },
+      volatileIds: true,
+    });
+
+    const locCreate = await runHttpCase({
+      name: 'Mutate SuperAdmin POST /data/superadmin/masters/locations',
+      source: 'Group6/Admin',
+      method: 'POST',
+      reqPath: '/data/superadmin/masters/locations',
+      headers: superHeaders,
+      body: { city: 'ParityTown', state: 'Rajasthan', status: 'Active' },
+      volatileIds: true,
+    });
+    const oldLocId = locCreate.oldRes.json?.data?.id || locCreate.oldRes.json?.id;
+    const newLocId = locCreate.newRes.json?.data?.id || locCreate.newRes.json?.id;
+    if (oldLocId && newLocId) {
+      await runPerServerCase(
+        'Mutate SuperAdmin DELETE /data/superadmin/masters/locations/:id',
+        'Group6/Admin',
+        null,
+        'DELETE',
+        (side) => ({
+          reqPath: `/data/superadmin/masters/locations/${encodeURIComponent(side === 'old' ? oldLocId : newLocId)}`,
+          headers: superHeaders,
+        }),
+        { volatileIds: true, volatileKeys: ['message'] },
+      );
+    }
+
+    const setReq = await runHttpCase({
+      name: 'Mutate Owner POST /api/station-owner/settlements/request',
+      source: 'Group6/Settlements',
+      method: 'POST',
+      reqPath: '/api/station-owner/settlements/request',
+      headers: ownerHeaders,
+      body: { amount: 100, notes: 'Parity owner settlement request' },
+      volatileIds: true,
+      volatileKeys: ['period'],
+    });
+    const oldSetId = setReq.oldRes.json?.data?.id || setReq.oldRes.json?.settlement?.id || setReq.oldRes.json?.id;
+    const newSetId = setReq.newRes.json?.data?.id || setReq.newRes.json?.settlement?.id || setReq.newRes.json?.id;
+    if (oldSetId && newSetId) {
+      await runPerServerCase(
+        'Mutate SuperAdmin POST /data/superadmin/settlements/:id/approve',
+        'Group6/Settlements',
+        null,
+        'POST',
+        (side) => ({
+          reqPath: `/data/superadmin/settlements/${encodeURIComponent(side === 'old' ? oldSetId : newSetId)}/approve`,
+          headers: superHeaders,
+          body: {},
+        }),
+        { volatileIds: true, volatileKeys: ['approvedAt', 'period'] },
+      );
+    }
+
+    // 6.5 OCPP Configuration & Tariff CRUD
+    await runHttpCase({
+      name: 'Mutate OCPP PUT /data/configuration/boot',
+      source: 'Group6/OCPP',
+      swaggerKey: 'PUT /data/configuration/boot',
+      method: 'PUT',
+      reqPath: '/data/configuration/boot?ocppConnectionName=CP_PARITY_BOOT&tenantId=1',
+      headers: adminHeaders,
+      body: { heartbeatInterval: 60, bootRetryInterval: 15, status: 'Accepted', getBaseReportOnPending: true },
+    });
+    await runHttpCase({
+      name: 'Mutate OCPP DELETE /data/configuration/boot',
+      source: 'Group6/OCPP',
+      swaggerKey: 'DELETE /data/configuration/boot',
+      method: 'DELETE',
+      reqPath: '/data/configuration/boot?ocppConnectionName=CP_PARITY_BOOT&tenantId=1',
+      headers: adminHeaders,
+    });
+    await runHttpCase({
+      name: 'Mutate OCPP PUT /data/transactions/tariff',
+      source: 'Group6/OCPP',
+      swaggerKey: 'PUT /data/transactions/tariff',
+      method: 'PUT',
+      reqPath: '/data/transactions/tariff?tenantId=1',
+      headers: adminHeaders,
+      body: { id: 999001, currency: 'INR', pricePerKwh: 18 },
+    });
+    await runHttpCase({
+      name: 'Mutate OCPP DELETE /data/transactions/tariff',
+      source: 'Group6/OCPP',
+      swaggerKey: 'DELETE /data/transactions/tariff',
+      method: 'DELETE',
+      reqPath: '/data/transactions/tariff?id=999001&tenantId=1',
+      headers: adminHeaders,
+    });
+    await runHttpCase({
+      name: 'Mutate OCPP POST /data/ocpprouter/tlsReload',
+      source: 'Group6/OCPP',
+      swaggerKey: 'POST /data/ocpprouter/tlsReload',
+      method: 'POST',
+      reqPath: '/data/ocpprouter/tlsReload',
+      headers: adminHeaders,
+      body: {},
+    });
+
     // --- WebSocket & Socket.IO Frame Parity ---
     const knownOcppTarget = seed.cs?.ocppConnectionName || 'CP_PARITY_1';
     const [ocppOld, ocppNew] = await Promise.all([
@@ -1022,6 +1497,17 @@ async function main() {
     console.log(`Mismatches:   ${report.summary.mismatches}`);
     console.log(`Swagger Untested: ${report.summary.swaggerUntested} / ${report.summary.swaggerTotalOperations}`);
     console.log(`Report written to ${mdReportPath}`);
+  } catch (err) {
+    console.error('[Parity] Error during execution:', err);
+    if (oldHandle?.getLogs) {
+      const l = oldHandle.getLogs();
+      console.error('[Parity] OLD TAIL STDOUT:\n', l.stdout.slice(-1500), '\nOLD TAIL STDERR:\n', l.stderr.slice(-1500));
+    }
+    if (newHandle?.getLogs) {
+      const l = newHandle.getLogs();
+      console.error('[Parity] NEW TAIL STDOUT:\n', l.stdout.slice(-1500), '\nNEW TAIL STDERR:\n', l.stderr.slice(-1500));
+    }
+    throw err;
   } finally {
     await Promise.all([stopServer(oldHandle), stopServer(newHandle)]);
     await cleanupParityRabbitVhosts(amqpUrl);

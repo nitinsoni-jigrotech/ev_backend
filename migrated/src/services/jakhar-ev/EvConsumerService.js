@@ -4,6 +4,7 @@ import { createJakharModels } from '../../models/index.js';
 import { sendEmailCustom } from '../../utils/email.js';
 import { escapeHtml } from '../../utils/escape.js';
 import { sendPushNotification } from '../../utils/firebase.js';
+import { GlobalResponse } from '../../utils/validation.js';
 import {
   buildRatingDistribution,
   resolveImageUrl,
@@ -196,20 +197,20 @@ export class EvConsumerService {
       this.sendEmailCustomFn(user.email, `Support Ticket Created: ${derivedSubject}`, emailHtml).catch(() => {});
     }
 
-    return ticket;
+    return GlobalResponse.success('Support ticket created', { ticket });
   }
 
-  async replyTicket(id, userId, body = {}) {
+  async replyTicket(id, _userId, body = {}) {
     const ticket = await this.models.SupportTicket.findByPk(id);
     if (!ticket) throw new EvConsumerError('Ticket not found', 404, 'TICKET_NOT_FOUND');
     const messages = Array.isArray(ticket.messages) ? [...ticket.messages] : [];
     messages.push({
       sender: body.sender || 'user',
-      userId: userId || null,
       text: body.message || body.text || '',
       timestamp: new Date().toISOString(),
     });
-    return this.models.SupportTicket.updateByPk(id, { messages, updatedAt: new Date() });
+    const updated = await this.models.SupportTicket.updateByPk(id, { messages, updatedAt: new Date() });
+    return GlobalResponse.success('Reply added', { ticket: updated });
   }
 
   async getTicketById(id) {
@@ -259,7 +260,7 @@ export class EvConsumerService {
       [userId],
     ).catch(() => {});
 
-    return { vehicle };
+    return GlobalResponse.success('Vehicle Saved Successfully', { vehicle });
   }
 
   async getVehicles(userId, req = null) {
@@ -319,7 +320,7 @@ export class EvConsumerService {
       [vehicle.userId],
     ).catch(() => {});
 
-    return { deleted: true };
+    return GlobalResponse.success('Vehicle deleted successfully');
   }
 
   async setActiveVehicle(id) {
@@ -447,7 +448,7 @@ export class EvConsumerService {
       }).catch(() => {});
     }
 
-    return { rating: created, stationRating: avg };
+    return GlobalResponse.success('Thanks for rating', { rating: created, stationRating: avg });
   }
 
   async getStationRatings(stationId, q = {}) {
@@ -547,9 +548,9 @@ export class EvConsumerService {
     if (!isFav || existing) {
       if (existing) {
         await this.models.Favourite.deleteAll({ id: existing.id });
-        return { message: 'Removed from favourites', isFavourite: false };
+        return GlobalResponse.success('Removed from favourites', { isFavourite: false });
       }
-      return { message: 'Not in favourites', isFavourite: false };
+      return GlobalResponse.success('Not in favourites', { isFavourite: false });
     }
 
     const favourite = await this.models.Favourite.create({
@@ -557,14 +558,14 @@ export class EvConsumerService {
       userId,
       stationId,
     });
-    return { message: 'Added to favourites', favourite, isFavourite: true };
+    return GlobalResponse.success('Added to favourites', { favourite, isFavourite: true });
   }
 
   async removeFavourite(id) {
     const fav = await this.models.Favourite.findByPk(id);
     if (!fav) throw new EvConsumerError('Favourite not found', 404, 'FAVOURITE_NOT_FOUND');
     await this.models.Favourite.deleteAll({ id });
-    return { removed: true };
+    return GlobalResponse.success('Removed from favourites');
   }
 
   // ── Policy & Static Info ──────────────────────────────────────────────────

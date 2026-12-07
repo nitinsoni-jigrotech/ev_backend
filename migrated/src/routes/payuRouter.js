@@ -14,7 +14,7 @@ export function createPayuRouter(container) {
       const userId = requireUserId(req);
       if (!userId) return res.status(401).json({ success: false, message: 'Unauthorized' });
       const result = await payuFinanceService.initiatePayU(userId, req.body || {});
-      return res.json(result);
+      return res.json({ success: true, data: result });
     }),
   );
 

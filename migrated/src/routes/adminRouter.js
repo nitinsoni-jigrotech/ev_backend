@@ -1,5 +1,6 @@
 import express from 'express';
 import { createUploadMiddleware } from '../middleware/upload.js';
+import { validateSchema } from '../middleware/validate.js';
 import { asyncHandler, normalizeUploadedRequestFiles } from './routeUtils.js';
 
 export function createAdminRouter(container) {
@@ -369,7 +370,22 @@ export function createAdminRouter(container) {
   router.get('/data/admin/marketing/offers/analytics', asyncHandler(async (_req, res) => res.json(await portalCrmSupportService.getMarketingOffersAnalytics())));
   router.get('/data/admin/marketing/offers', asyncHandler(async (req, res) => res.json(await portalCrmSupportService.getMarketingOffers(req))));
   router.get('/data/marketing/offers', asyncHandler(async (req, res) => res.json(await portalCrmSupportService.getMarketingOffers(req))));
-  router.post('/data/admin/marketing/offers', asyncHandler(async (req, res) => res.json(await portalCrmSupportService.createOffer(req))));
+  router.post(
+    '/data/admin/marketing/offers',
+    validateSchema({
+      body: {
+        type: 'object',
+        required: ['basicInfo', 'discount', 'eligibility', 'schedule'],
+        properties: {
+          basicInfo: { type: 'object' },
+          discount: { type: 'object' },
+          eligibility: { type: 'object' },
+          schedule: { type: 'object' },
+        },
+      },
+    }),
+    asyncHandler(async (req, res) => res.json(await portalCrmSupportService.createOffer(req))),
+  );
   router.put('/data/admin/marketing/offers/:id', asyncHandler(async (req, res) => res.json(await portalCrmSupportService.updateMarketingOffer(req))));
   router.post('/data/admin/marketing/offers/:id/push-notification', asyncHandler(async (req, res) => res.json(await portalCrmSupportService.pushOfferNotification(req))));
 

@@ -362,16 +362,16 @@ describe('services/jakhar-ev module', () => {
       assert.ok(consumer.getVehicleTypes().vehicleTypes.length > 0);
 
       const rate1 = await consumer.rateStation('u-1', { stationId: 'st-1', bookingId: 'bk-1', rating: 5, comment: 'Fast!' });
-      assert.equal(rate1.stationRating, 5);
+      assert.equal((rate1.data || rate1).stationRating, 5);
       await assert.rejects(
         () => consumer.rateStation('u-1', { stationId: 'st-1', bookingId: 'bk-1', rating: 4 }),
         (err) => err instanceof EvConsumerError && err.statusCode === 409,
       );
 
       const favOn = await consumer.addFavourite('u-1', { stationId: 'st-1' });
-      assert.equal(favOn.isFavourite, true);
+      assert.equal((favOn.data || favOn).isFavourite, true);
       const favOff = await consumer.addFavourite('u-1', { stationId: 'st-1' });
-      assert.equal(favOff.isFavourite, false);
+      assert.equal((favOff.data || favOff).isFavourite, false);
 
       const notifSvc = new EvNotificationService({ logger: silentLogger });
       const list = await notifSvc.listNotifications('u-1');

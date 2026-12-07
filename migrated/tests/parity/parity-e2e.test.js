@@ -1030,7 +1030,8 @@ describe('parity-verification end-to-end suite', () => {
       body: { userId: 'USR-EV-1', amount: 100 },
     });
     assert.equal(initPayuRes.status, 200);
-    const payuData = initPayuRes.json.data || initPayuRes.json;
+    const outerData = initPayuRes.json.data || initPayuRes.json;
+    const payuData = outerData.data || outerData;
     const txnid = payuData.topUpId || payuData.txnid;
     assert.ok(txnid, JSON.stringify(initPayuRes.json));
     const sdkData = payuData.sdkData;

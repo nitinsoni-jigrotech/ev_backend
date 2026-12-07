@@ -1,14 +1,14 @@
 # Phase 4 Dual-Server Parity Report
 
-Generated: 2026-12-07T16:59:58.103Z
+Generated: 2026-12-07T17:45:15.524Z
 Old Server: Fastify (`apps/Server`, port `18080`, DB `jakhar_parity_old`)
 New Server: Express (`migrated`, port `28080`, DB `jakhar_parity_new`)
 
 ## Summary
-- **Total Endpoints & WS Flows Tested:** 139
-- **Matches:** 137
+- **Total Endpoints & WS Flows Tested:** 173
+- **Matches:** 171
 - **Mismatches:** 2
-- **Swagger Untested Operations:** 129 / 176
+- **Swagger Untested Operations:** 121 / 176
 
 ## Mismatches (Exact Diffs)
 
@@ -99,7 +99,6 @@ New Server: Express (`migrated`, port `28080`, DB `jakhar_parity_new`)
 ## Untested Swagger Operations
 
 - `POST /evdriver/webpayment/initiate`
-- `POST /data/ocpprouter/tlsReload`
 - `POST /data/ocpprouter/subscription`
 - `DELETE /data/ocpprouter/subscription`
 - `POST /data/ocpprouter/websocket`
@@ -148,8 +147,6 @@ New Server: Express (`migrated`, port `28080`, DB `jakhar_parity_new`)
 - `POST /ocpp/1.6/configuration/updateFirmware`
 - `POST /ocpp/1.6/configuration/signedUpdateFirmware`
 - `POST /ocpp/1.6/configuration/dataTransfer`
-- `PUT /data/configuration/boot`
-- `DELETE /data/configuration/boot`
 - `POST /data/configuration/password`
 - `DELETE /data/configuration/serverNetworkProfile`
 - `PUT /data/configuration/systemConfig`
@@ -220,10 +217,5 @@ New Server: Express (`migrated`, port `28080`, DB `jakhar_parity_new`)
 - `POST /ocpp/2.1/transactions/costUpdated`
 - `POST /ocpp/2.1/transactions/getTransactionStatus`
 - `POST /ocpp/2.1/transactions/setDefaultTariff`
-- `PUT /data/transactions/tariff`
-- `DELETE /data/transactions/tariff`
 - `PUT /data/transactions/systemConfig`
-- `POST /data/admin/marketing/offers`
-- `PUT /data/admin/settings/profile`
 - `PUT /data/admin/website/queries/:id/resolve`
-- `PUT /data/admin/website/contact-info`

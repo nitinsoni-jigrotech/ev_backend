@@ -1129,6 +1129,7 @@ export class PortalCrmSupportService {
     else data.status = 'Active';
 
     try {
+      if (!data.id) data.id = crypto.randomUUID();
       const offer = await Offer.create(data);
       this.liveSessionEmitter?.emitOfferCreated(offer);
 
@@ -2799,11 +2800,16 @@ export class PortalCrmSupportService {
 
   async updateWebsiteContactInfo(req) {
     const { WebsiteContactInfo } = this.models;
-    const body = req?.body || {};
+    const rawBody = req?.body || {};
+    const body = {};
+    for (const k of ['phone', 'email', 'location', 'termsConditions', 'privacyPolicy', 'refundPolicy']) {
+      if (rawBody[k] !== undefined) body[k] = rawBody[k];
+    }
     const existing = await WebsiteContactInfo.findByPk('1');
     if (!existing) {
       return WebsiteContactInfo.create({ id: '1', ...body });
     }
+    if (Object.keys(body).length === 0) return existing;
     return WebsiteContactInfo.updateByPk('1', body);
   }
 

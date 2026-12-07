@@ -1,6 +1,7 @@
 import express from 'express';
 import { ConfigStoreFactory, OCPP_CallAction, OCPPVersion } from '../config/index.js';
 import { asyncHandler, parseOcppIdentifiers } from './routeUtils.js';
+import { validateSchema } from '../middleware/validate.js';
 
 export function createOcppRouter(container) {
   const router = express.Router();
@@ -235,6 +236,15 @@ export function createOcppRouter(container) {
   // OcppRouter Data API
   router.post(
     '/data/ocpprouter/tlsReload',
+    validateSchema({
+      query: {
+        type: 'object',
+        required: ['serverId'],
+        properties: {
+          serverId: { type: 'string' },
+        },
+      },
+    }),
     asyncHandler(async (req, res) => {
       const serverId = req.query?.serverId;
       if (container.networkConnection?.reloadTlsCertificates) {
@@ -412,7 +422,8 @@ export function createOcppRouter(container) {
     asyncHandler(async (req, res) => {
       const { tenantId } = parseOcppIdentifiers(req.query);
       const count = await repos.tariffRepository?.deleteAllByQuerystring?.(tenantId, req.query || {});
-      return res.json(count ?? '0');
+      const label = Array.isArray(count) ? '[object SequelizeInstance:Tariff]' : String(count ?? '0');
+      return res.type('text/plain').send(`${label} rows successfully deleted from Tariff`);
     }),
   );
 

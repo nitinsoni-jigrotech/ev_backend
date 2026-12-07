@@ -97,6 +97,32 @@ export class TariffRepository extends BaseRepository {
     });
   }
 
+  static formatTariff(row) {
+    if (!row) return row;
+    const out = { ...row };
+    for (const field of [
+      'pricePerKwh',
+      'pricePerMin',
+      'pricePerSession',
+      'authorizationAmount',
+      'paymentFee',
+      'taxRate',
+    ]) {
+      if (out[field] === null || out[field] === undefined) {
+        out[field] = null;
+      } else {
+        const parsed = parseFloat(out[field]);
+        out[field] = Number.isNaN(parsed) ? null : parsed;
+      }
+    }
+    if (out.validFrom === null || out.validFrom === undefined) {
+      delete out.validFrom;
+    } else if (out.validFrom instanceof Date) {
+      out.validFrom = out.validFrom.toISOString();
+    }
+    return out;
+  }
+
   async findByConnectorId(tenantId, connectorId) {
     const row = await queryOne(
       `SELECT t.*
@@ -106,31 +132,56 @@ export class TariffRepository extends BaseRepository {
        LIMIT 1`,
       [tenantId, connectorId],
     );
-    return row || undefined;
+    return row ? TariffRepository.formatTariff(row) : undefined;
+  }
+
+  async createOrUpdateTariff(tenantId, tariff) {
+    return this.upsertTariff(tenantId, tariff);
   }
 
   async upsertTariff(tenantId, tariff) {
-    const payload = { ...tariff, tenantId };
+    const defaults = {
+      authorizationAmount: null,
+      chargingTime: null,
+      deletedAt: null,
+      description: null,
+      energy: null,
+      fixedFee: null,
+      idleTime: null,
+      maxCost: null,
+      minCost: null,
+      paymentFee: null,
+      pricePerMin: null,
+      pricePerSession: null,
+      reservationFixed: null,
+      reservationTime: null,
+      tariffAltText: null,
+      tariffId: null,
+      taxRate: null,
+      validFrom: null,
+    };
+    const payload = { ...defaults, ...tariff, tenantId };
     if (payload.id) {
       const existing = await this.readOnlyOneByQuery(tenantId, { where: { id: payload.id } });
-      if (existing) return this.updateByKey(tenantId, payload, existing.id);
+      if (existing) return TariffRepository.formatTariff(await this.updateByKey(tenantId, payload, existing.id));
     }
-    return this.create(payload);
+    return TariffRepository.formatTariff(await this.create(payload));
   }
 
   async upsertTariffByTariffId(tenantId, tariff) {
     const payload = { ...tariff, tenantId };
     if (payload.tariffId) {
       const existing = await this.readOnlyOneByQuery(tenantId, { where: { tariffId: payload.tariffId } });
-      if (existing) return this.updateByKey(tenantId, payload, existing.id);
+      if (existing) return TariffRepository.formatTariff(await this.updateByKey(tenantId, payload, existing.id));
     }
-    return this.create(payload);
+    return TariffRepository.formatTariff(await this.create(payload));
   }
 
   async readAllByQuerystring(tenantId, queryParams = {}) {
-    return this.readAllByQuery(tenantId, {
+    const rows = await this.readAllByQuery(tenantId, {
       where: { ...(queryParams.id ? { id: queryParams.id } : {}) },
     });
+    return rows.map((r) => TariffRepository.formatTariff(r));
   }
 
   async deleteAllByQuerystring(tenantId, queryParams = {}) {

@@ -285,7 +285,29 @@ export function createEvRouter(container) {
   // =========================================================================
   router.get('/data/ev/wallet/payment-methods', asyncHandler(async (req, res) => res.json(await evWalletService.getPaymentMethods(requireUserId(req)))));
   router.get('/data/ev/wallet/cards', asyncHandler(async (req, res) => res.json(await evWalletService.getSavedCards(requireUserId(req)))));
-  router.post('/data/ev/wallet/cards', asyncHandler(async (req, res) => res.json(await evWalletService.saveCard(requireUserId(req), req.body || {}))));
+  router.post(
+    '/data/ev/wallet/cards',
+    validateSchema({
+      body: {
+        type: 'object',
+        required: ['type'],
+        properties: {
+          type: { type: 'string', enum: ['card', 'upi'] },
+          brand: { type: 'string' },
+          last4: { type: 'string', minLength: 4, maxLength: 4 },
+          bankName: { type: 'string' },
+          cardType: { type: 'string', enum: ['Credit', 'Debit'] },
+          holderName: { type: 'string' },
+          expiryMonth: { type: 'integer', minimum: 1, maximum: 12 },
+          expiryYear: { type: 'integer', minimum: 2024 },
+          token: { type: 'string' },
+          upiId: { type: 'string' },
+          isDefault: { type: 'boolean' },
+        },
+      },
+    }),
+    asyncHandler(async (req, res) => res.json(await evWalletService.saveCard(requireUserId(req), req.body || {}))),
+  );
   router.delete('/data/ev/wallet/cards/:id', asyncHandler(async (req, res) => res.json(await evWalletService.deleteCard(requireUserId(req), req.params.id))));
   router.post('/data/ev/wallet/topup/initiate', asyncHandler(async (req, res) => res.json(await evWalletService.initiateTopUp(requireUserId(req), req.body || {}))));
   router.get('/data/ev/wallet/topups', asyncHandler(async (req, res) => res.json(await evWalletService.getTopUpHistory(requireUserId(req), req.query))));
@@ -308,7 +330,28 @@ export function createEvRouter(container) {
   router.put('/data/ev/support/:id/status', asyncHandler(async (req, res) => res.json(await evConsumerService.updateTicketStatus(req.params.id, req.body?.status))));
   router.put('/data/ev/support/:id/resolve', asyncHandler(async (req, res) => res.json(await evConsumerService.resolveTicket(req.params.id))));
   router.get('/data/ev/support', asyncHandler(async (req, res) => res.json(await evConsumerService.getUserTickets(requireUserId(req)))));
-  router.post('/data/ev/support', asyncHandler(async (req, res) => res.json(await evConsumerService.createTicket(requireUserId(req), req.body || {}))));
+  router.post(
+    '/data/ev/support',
+    validateSchema({
+      body: {
+        type: 'object',
+        required: ['category', 'subCategory', 'description'],
+        properties: {
+          category: { type: 'string', minLength: 1 },
+          subCategory: { type: 'string', minLength: 1 },
+          stationId: { type: 'string' },
+          chargerId: { type: 'string' },
+          transactionId: { type: 'string' },
+          description: { type: 'string', minLength: 1 },
+          attachment: { type: 'string' },
+          contactEmail: { type: 'string' },
+          contactPhone: { type: 'string' },
+          subject: { type: 'string' },
+        },
+      },
+    }),
+    asyncHandler(async (req, res) => res.json(await evConsumerService.createTicket(requireUserId(req), req.body || {}))),
+  );
 
   router.get('/data/ev/vehicles/item/:id', asyncHandler(async (req, res) => res.json(await evConsumerService.getVehicleById(req.params.id, req))));
   router.put('/data/ev/vehicles/:id/active', asyncHandler(async (req, res) => res.json(await evConsumerService.setActiveVehicle(req.params.id))));

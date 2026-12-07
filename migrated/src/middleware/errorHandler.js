@@ -44,6 +44,15 @@ export function createErrorHandler(logger = console) {
       });
     }
 
+    if (statusCode === 400 && Array.isArray(err?.validation)) {
+      return res.status(400).json({
+        statusCode: 400,
+        code: 'FST_ERR_VALIDATION',
+        error: 'Bad Request',
+        message: err?.message || 'Bad Request',
+      });
+    }
+
     return res.status(statusCode).json({
       success: false,
       statusCode,
