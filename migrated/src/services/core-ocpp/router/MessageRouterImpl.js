@@ -1,0 +1,777 @@
+import { EventGroup, OCPPVersion, OCPP_CallAction, RegistrationStatusEnum } from '../../../config/constants.js';
+import { Op } from '../../../db/index.js';
+import { createJakharModels, LocationRepository } from '../../../models/index.js';
+import { RetryMessageError } from '../../../utils/queue.js';
+import { liveSessionEmitter } from '../../../utils/validation.js';
+import {
+  AbstractMessageRouter,
+  AbstractModule,
+  BOOT_STATUS,
+  createIdentifier,
+  ErrorCode,
+  getStationIdFromIdentifier,
+  getTenantIdFromIdentifier,
+  mapToCallAction,
+  MessageOrigin,
+  MessageState,
+  MessageTypeId,
+  NO_ACTION,
+  OcppCacheNamespace,
+  OcppError,
+  OidcTokenProvider,
+  RequestBuilder,
+} from '../base.js';
+
+export class MessageRouterImpl extends AbstractMessageRouter {
+  constructor(
+    config,
+    cache,
+    sender,
+    handler,
+    dispatcher,
+    networkHook,
+    logger = console,
+    ocppValidator = null,
+    locationRepository = null,
+    jakharModels = null,
+  ) {
+    super(config, cache, handler, sender, networkHook, logger, ocppValidator);
+    this._webhookDispatcher = dispatcher;
+    this._locationRepository = locationRepository || new LocationRepository(this._logger);
+    this._jakharModels = jakharModels;
+    if (this._config?.oidcClient) {
+      this._oidcTokenProvider = new OidcTokenProvider(this._config.oidcClient, this._logger);
+    }
+  }
+
+  _getJakharModels() {
+    if (!this._jakharModels) {
+      this._jakharModels = createJakharModels(this._logger);
+    }
+    return this._jakharModels;
+  }
+
+  async doesChargingStationExistByStationId(tenantId, ocppConnectionName) {
+    return this._locationRepository.doesChargingStationExistByStationId(tenantId, ocppConnectionName);
+  }
+
+  async registerConnection(tenantId, ocppConnectionName, protocol) {
+    const dispatcherRegistration = this._webhookDispatcher.register(tenantId, ocppConnectionName);
+    const connectionIdentifier = createIdentifier(tenantId, ocppConnectionName);
+
+    const requestSubscription = this._handler.subscribe(connectionIdentifier, undefined, {
+      tenantId: tenantId.toString(),
+      ocppConnectionName,
+      state: MessageState.Request.toString(),
+      origin: MessageOrigin.ChargingStationManagementSystem.toString(),
+    });
+
+    const responseSubscription = this._handler.subscribe(connectionIdentifier, undefined, {
+      tenantId: tenantId.toString(),
+      ocppConnectionName,
+      state: MessageState.Response.toString(),
+      origin: MessageOrigin.ChargingStationManagementSystem.toString(),
+    });
+
+    const onlineCharger = this._locationRepository.setChargingStationIsOnlineAndOCPPVersion(
+      tenantId,
+      ocppConnectionName,
+      true,
+      protocol,
+    );
+
+    try {
+      liveSessionEmitter.emitChargerConnected({ tenantId, stationId: ocppConnectionName });
+    } catch (emitterErr) {
+      this._logger?.error?.('Error emitting charger_connected event:', emitterErr);
+    }
+
+    try {
+      const { Charger } = this._getJakharModels();
+      const chargerRows = await Charger.findAll({
+        unscoped: true,
+        where: {
+          [Op.or]: [{ id: ocppConnectionName }, { ocppId: ocppConnectionName }],
+        },
+      });
+      for (const ch of chargerRows) {
+        if (ch.status !== 'online') {
+          const patch = { status: 'online' };
+          if (Array.isArray(ch.connectors) && ch.connectors.length > 0) {
+            patch.connectors = ch.connectors.map((conn) => ({
+              ...conn,
+              status: conn.status === 'Faulted' || conn.status === 'Faulty' ? conn.status : 'Available',
+            }));
+          }
+          await Charger.updateByPk(ch.id, patch);
+        }
+      }
+    } catch (err) {
+      this._logger?.warn?.('Could not sync Charger model status on connect:', err);
+    }
+
+    return Promise.all([
+      dispatcherRegistration,
+      requestSubscription,
+      responseSubscription,
+      onlineCharger,
+    ])
+      .then((resolved) => Boolean(resolved[1] && resolved[2]))
+      .catch((error) => {
+        this._logger.error?.(`Error registering connection for ${connectionIdentifier}:`, error);
+        return false;
+      });
+  }
+
+  async deregisterConnection(tenantId, ocppConnectionName) {
+    this._webhookDispatcher.deregister(tenantId, ocppConnectionName).catch((err) => {
+      this._logger.error?.('_webhookDispatcher deregister failed', err);
+    });
+
+    let protocol = null;
+    try {
+      const chargingStation = await this._locationRepository.readChargingStationByStationId(
+        tenantId,
+        ocppConnectionName,
+      );
+      if (chargingStation?.protocol) {
+        protocol = chargingStation.protocol;
+      }
+    } catch (e) {
+      this._logger?.warn?.(
+        `Could not read charging station ${ocppConnectionName} of tenant ${tenantId}: ${e?.message}`,
+      );
+    }
+
+    await this._locationRepository.setChargingStationIsOnlineAndOCPPVersion(
+      tenantId,
+      ocppConnectionName,
+      false,
+      protocol,
+    );
+
+    try {
+      liveSessionEmitter.emitChargerDisconnected({ tenantId, stationId: ocppConnectionName });
+    } catch (emitterErr) {
+      this._logger?.error?.('Error emitting charger_disconnected event:', emitterErr);
+    }
+
+    try {
+      const { Charger, Connector } = this._getJakharModels();
+      const chargerRows = await Charger.findAll({
+        unscoped: true,
+        where: {
+          [Op.or]: [{ id: ocppConnectionName }, { ocppId: ocppConnectionName }],
+        },
+      });
+      for (const ch of chargerRows) {
+        const patch = { status: 'offline' };
+        if (Array.isArray(ch.connectors) && ch.connectors.length > 0) {
+          patch.connectors = ch.connectors.map((conn) => ({
+            ...conn,
+            status: 'Offline',
+          }));
+        }
+        await Charger.updateByPk(ch.id, patch);
+      }
+      await Connector.updateAll({ status: 'Unavailable' }, { ocppConnectionName }).catch(() => {});
+    } catch (err) {
+      this._logger?.warn?.('Could not sync Charger model status on disconnect:', err);
+    }
+
+    const connectionIdentifier = createIdentifier(tenantId, ocppConnectionName);
+    return this._handler.unsubscribe(connectionIdentifier);
+  }
+
+  async onMessage(identifier, message, timestamp, protocol) {
+    const tenantId = getTenantIdFromIdentifier(identifier);
+    const ocppConnectionName = getStationIdFromIdentifier(identifier);
+    let success = true;
+    let rpcMessage;
+    let messageTypeId;
+    let messageId = '-1';
+
+    try {
+      try {
+        rpcMessage = JSON.parse(message);
+      } catch (error) {
+        this._logger.error?.(
+          `Error parsing ${message} from websocket, unable to reply: ${JSON.stringify(error)}`,
+        );
+        throw error;
+      }
+      messageTypeId = rpcMessage[0];
+      messageId = rpcMessage[1];
+      switch (messageTypeId) {
+        case MessageTypeId.Call:
+          await this._onCall(identifier, rpcMessage, timestamp, protocol);
+          break;
+        case MessageTypeId.CallResult:
+          await this._onCallResult(identifier, rpcMessage, timestamp, protocol);
+          break;
+        case MessageTypeId.CallError:
+          await this._onCallError(identifier, rpcMessage, timestamp, protocol);
+          break;
+        default: {
+          if (
+            ![OCPPVersion.OCPP1_6, OCPPVersion.OCPP2_0_1, OCPPVersion.OCPP2_1].includes(protocol)
+          ) {
+            throw new Error(`Unknown protocol: ${protocol}`);
+          }
+          throw new OcppError(
+            messageId,
+            ErrorCode.FormatViolation,
+            `Unknown message type id: ${messageTypeId}`,
+            {},
+          );
+        }
+      }
+    } catch (error) {
+      success = false;
+      this._logger.error?.('Error processing message:', message, error);
+      const action = this._getActionFromIncompletelyParsedRpcMessage(rpcMessage, messageTypeId);
+      if (messageTypeId !== MessageTypeId.CallResult && messageTypeId !== MessageTypeId.CallError) {
+        const callError =
+          error instanceof OcppError || error?.name === 'OcppError'
+            ? error.asCallError()
+            : [
+                MessageTypeId.CallError,
+                messageId,
+                ErrorCode.InternalError,
+                'Unable to process message',
+                { error },
+              ];
+        const rawMessage = JSON.stringify(callError);
+        await this._sendMessage(
+          identifier,
+          protocol,
+          action,
+          MessageState.Response,
+          rawMessage,
+          callError,
+        );
+      }
+      let state = MessageState.Unknown;
+      if (messageTypeId === MessageTypeId.Call) state = MessageState.Request;
+      else if (messageTypeId === MessageTypeId.CallResult || messageTypeId === MessageTypeId.CallError) {
+        state = MessageState.Response;
+      }
+
+      await this._webhookDispatcher.dispatchMessageReceivedUnparsed(
+        tenantId,
+        ocppConnectionName,
+        message,
+        timestamp.toISOString(),
+        protocol,
+        action,
+        state,
+      );
+    }
+
+    this._locationRepository
+      .updateChargingStationTimestamp(tenantId, ocppConnectionName, timestamp.toISOString())
+      .catch((error) => {
+        this._logger.error?.(`Failed to update latestOcppMessageTimestamp for ${identifier}:`, error);
+      });
+
+    return success;
+  }
+
+  async sendCall(
+    ocppConnectionName,
+    tenantId,
+    protocol,
+    action,
+    payload,
+    correlationId = `msg-${Date.now().toString(36)}-${Math.floor(Math.random() * 1000)}`,
+    _origin,
+  ) {
+    const identifier = createIdentifier(tenantId, ocppConnectionName);
+    const transactionNamespace = OcppCacheNamespace.Transactions + identifier;
+    const message = [MessageTypeId.Call, correlationId, action, payload];
+
+    if (!(await this._sendCallIsAllowed(identifier, protocol, message))) {
+      this._logger.info?.('RegistrationStatus Rejected, unable to send', identifier, message);
+      return { success: false };
+    }
+
+    let isBlocked = await this._cache.existsAnyInNamespace(transactionNamespace);
+
+    const isPriorityCommand =
+      action === OCPP_CallAction.RemoteStartTransaction ||
+      action === OCPP_CallAction.RequestStartTransaction ||
+      action === OCPP_CallAction.RemoteStopTransaction ||
+      action === OCPP_CallAction.RequestStopTransaction ||
+      action === OCPP_CallAction.ClearChargingProfile ||
+      action === OCPP_CallAction.SetChargingProfile ||
+      action === OCPP_CallAction.UnlockConnector;
+
+    if (isBlocked && isPriorityCommand) {
+      this._logger.warn?.(
+        `[LOCK RECOVERY] Priority command ${action} for ${ocppConnectionName} overriding stale lock.`,
+      );
+      isBlocked = false;
+    }
+
+    if (isBlocked) {
+      const isDuplicate = await this._cache.exists(correlationId, transactionNamespace);
+      if (isDuplicate) {
+        this._logger.info?.(
+          `[COMMAND CORRELATION] Retry detected for MsgId: ${correlationId} (${action}) on ${ocppConnectionName}. Ignoring duplicate outbound request.`,
+        );
+        return { success: true };
+      }
+      this._logger.warn?.(
+        `[COMMAND BLOCKED] Call already in progress on ${ocppConnectionName} for action ${action}. Throwing retry exception.`,
+      );
+      await new Promise((resolve) => setTimeout(resolve, 500));
+      throw new RetryMessageError('Call already in progress');
+    }
+
+    const cacheTimestamp = new Date();
+    const lockTtlSeconds = Math.min(15, this._config?.maxCallLengthSeconds || 15);
+    await this._cache.set(
+      correlationId,
+      `${action}@${cacheTimestamp.toISOString()}`,
+      transactionNamespace,
+      lockTtlSeconds,
+    );
+    this._logger.info?.(
+      `[OCPP COMMAND OUTBOUND] Station: ${ocppConnectionName} (Tenant: ${tenantId}) | Action: ${action} | MsgId: ${correlationId} | Payload:`,
+      JSON.stringify(payload),
+    );
+    const rawMessage = JSON.stringify(message);
+
+    let successTimestamp;
+    try {
+      successTimestamp = await this._sendMessage(
+        identifier,
+        protocol,
+        action,
+        MessageState.Request,
+        rawMessage,
+        message,
+      );
+    } catch (error) {
+      await this._cache.remove(correlationId, transactionNamespace);
+      this._logger.error?.(`[COMMAND ERROR] Exception sending call, lock removed for ${correlationId}`, error);
+      throw error;
+    }
+
+    if (successTimestamp === undefined) {
+      await this._cache.remove(correlationId, transactionNamespace);
+    }
+    return { success: Boolean(successTimestamp) };
+  }
+
+  async sendCallResult(
+    correlationId,
+    ocppConnectionName,
+    tenantId,
+    protocol,
+    action,
+    payload,
+    _origin,
+  ) {
+    const message = [MessageTypeId.CallResult, correlationId, payload];
+    const identifier = createIdentifier(tenantId, ocppConnectionName);
+
+    const cachedActionTimestamp = await this._cache.get(
+      correlationId,
+      OcppCacheNamespace.Transactions + identifier,
+    );
+    if (!cachedActionTimestamp) {
+      this._logger.error?.('Failed to send callResult due to missing message id', identifier, message);
+      return { success: false };
+    }
+    const [cachedAction, cachedTimestamp] = cachedActionTimestamp.split(/@(.*)/);
+    if (cachedAction === action) {
+      const rawMessage = JSON.stringify(message);
+      const [sentTs, removed] = await Promise.all([
+        this._sendMessage(
+          identifier,
+          protocol,
+          cachedAction,
+          MessageState.Response,
+          rawMessage,
+          message,
+          cachedTimestamp,
+        ),
+        this._cache.remove(correlationId, OcppCacheNamespace.Transactions + identifier),
+      ]);
+      return { success: Boolean(sentTs) && Boolean(removed) };
+    }
+    this._logger.error?.(
+      'Failed to send callResult due to mismatched action',
+      identifier,
+      cachedActionTimestamp,
+      message,
+    );
+    return { success: false };
+  }
+
+  async sendCallError(
+    correlationId,
+    ocppConnectionName,
+    tenantId,
+    protocol,
+    action,
+    error,
+    _origin,
+  ) {
+    const message = error.asCallError();
+    const identifier = createIdentifier(tenantId, ocppConnectionName);
+
+    const cachedActionTimestamp = await this._cache.get(
+      correlationId,
+      OcppCacheNamespace.Transactions + identifier,
+    );
+    if (!cachedActionTimestamp) {
+      this._logger.error?.('Failed to send callError due to missing message id', identifier, message);
+      return { success: false };
+    }
+    const [cachedAction, cachedTimestamp] = cachedActionTimestamp.split(/@(.*)/);
+    if (cachedAction === action) {
+      const rawMessage = JSON.stringify(message);
+      const [sentTs, removed] = await Promise.all([
+        this._sendMessage(
+          identifier,
+          protocol,
+          cachedAction,
+          MessageState.Response,
+          rawMessage,
+          message,
+          cachedTimestamp,
+        ),
+        this._cache.remove(correlationId, OcppCacheNamespace.Transactions + identifier),
+      ]);
+      return { success: Boolean(sentTs) && Boolean(removed) };
+    }
+    this._logger.error?.(
+      'Failed to send callError due to mismatched action',
+      identifier,
+      cachedActionTimestamp,
+      message,
+    );
+    return { success: false };
+  }
+
+  async shutdown() {
+    this._webhookDispatcher?.shutdown?.();
+    await this._sender?.shutdown?.();
+    await this._handler?.shutdown?.();
+  }
+
+  async _onCall(identifier, message, timestamp, protocol) {
+    const messageId = message[1];
+    const tenantId = getTenantIdFromIdentifier(identifier);
+    const ocppConnectionName = getStationIdFromIdentifier(identifier);
+    let action = message[2];
+
+    this._logger.info?.(
+      `[RAW INBOUND FROM CHARGER] Station: ${ocppConnectionName} (Tenant: ${tenantId}) | Action: ${action} | MsgId: ${messageId} | Frame:`,
+      JSON.stringify(message[3] ?? {}),
+    );
+
+    action = mapToCallAction(protocol, action);
+    const isAllowed = await this._onCallIsAllowed(action, identifier);
+    if (!isAllowed) {
+      throw new OcppError(messageId, ErrorCode.SecurityError, `Action ${action} not allowed`);
+    }
+
+    const { isValid, errors } = this._validateCall(identifier, message, protocol);
+    if (!isValid || errors) {
+      if (action === 'MeterValues') {
+        this._logger.warn?.(
+          'MeterValues schema validation failed — processing anyway for hardware compatibility',
+          { identifier, errors },
+        );
+      } else {
+        throw new OcppError(messageId, ErrorCode.FormatViolation, 'Invalid message format', { errors });
+      }
+    }
+
+    await this._cache
+      .setIfNotExist(
+        messageId,
+        `${action}@${timestamp.toISOString()}`,
+        OcppCacheNamespace.Transactions + identifier,
+        this._config?.maxCallLengthSeconds,
+      )
+      .catch(() => {});
+
+    try {
+      const confirmation = await this._routeCall(identifier, message, timestamp, protocol);
+      if (!confirmation?.success) {
+        throw new OcppError(messageId, ErrorCode.InternalError, 'Call failed', {
+          details: confirmation?.payload,
+        });
+      }
+    } catch (error) {
+      const callError =
+        error instanceof OcppError || error?.name === 'OcppError'
+          ? error
+          : new OcppError(messageId, ErrorCode.InternalError, 'Call failed', { details: error });
+      try {
+        await this.sendCallError(messageId, ocppConnectionName, tenantId, protocol, action, callError);
+      } finally {
+        await this._cache
+          .remove(messageId, OcppCacheNamespace.Transactions + identifier)
+          .catch(() => {});
+      }
+    }
+  }
+
+  async _onCallResult(identifier, message, timestamp, protocol) {
+    const messageId = message[1];
+    const cachedActionTimestamp = await this._cache.get(
+      messageId,
+      OcppCacheNamespace.Transactions + identifier,
+    );
+    await this._cache.remove(messageId, OcppCacheNamespace.Transactions + identifier).catch(() => {});
+
+    if (!cachedActionTimestamp) {
+      throw new OcppError(
+        messageId,
+        ErrorCode.InternalError,
+        'MessageId not found, call may have timed out',
+        { maxCallLengthSeconds: this._config?.maxCallLengthSeconds },
+      );
+    }
+
+    const [action, cachedTimestamp] = cachedActionTimestamp.split(/@(.*)/);
+    const duration = timestamp.getTime() - new Date(cachedTimestamp).getTime();
+    const tenantId = getTenantIdFromIdentifier(identifier);
+    const ocppConnectionName = getStationIdFromIdentifier(identifier);
+
+    this._logger.info?.(
+      `[CHARGER RESPONSE RECEIVED] Station: ${ocppConnectionName} (Tenant: ${tenantId}) | Action: ${action} | MsgId: ${messageId} | Latency: ${duration}ms | Response Payload:`,
+      JSON.stringify(message[2]),
+    );
+
+    const mappedAction = mapToCallAction(protocol, action);
+    const { isValid, errors } = this._validateCallResult(identifier, mappedAction, message, protocol);
+    if (!isValid || errors) {
+      throw new OcppError(messageId, ErrorCode.FormatViolation, 'Invalid message format', { errors });
+    }
+
+    const confirmation = await this._routeCallResult(
+      identifier,
+      message,
+      mappedAction,
+      timestamp,
+      protocol,
+    );
+    if (!confirmation?.success) {
+      throw new OcppError(messageId, ErrorCode.InternalError, 'CallResult failed', {
+        details: confirmation?.payload,
+      });
+    }
+  }
+
+  async _onCallError(identifier, message, timestamp, protocol) {
+    const messageId = message[1];
+    const cachedActionTimestamp = await this._cache.get(
+      messageId,
+      OcppCacheNamespace.Transactions + identifier,
+    );
+    await this._cache.remove(messageId, OcppCacheNamespace.Transactions + identifier).catch(() => {});
+
+    if (!cachedActionTimestamp) {
+      throw new OcppError(
+        messageId,
+        ErrorCode.InternalError,
+        'MessageId not found, call may have timed out',
+        { maxCallLengthSeconds: this._config?.maxCallLengthSeconds },
+      );
+    }
+
+    const [action, cachedTimestamp] = cachedActionTimestamp.split(/@(.*)/);
+    const duration = timestamp.getTime() - new Date(cachedTimestamp).getTime();
+    const tenantId = getTenantIdFromIdentifier(identifier);
+    const ocppConnectionName = getStationIdFromIdentifier(identifier);
+
+    this._logger.error?.(
+      `[CHARGER RESPONSE ERROR] Station: ${ocppConnectionName} (Tenant: ${tenantId}) | Action: ${action} | MsgId: ${messageId} | Latency: ${duration}ms | ErrorCode: ${message[2]} | Description: ${message[3]} | Details:`,
+      JSON.stringify(message[4] ?? {}),
+    );
+
+    await this._routeCallError(
+      identifier,
+      message,
+      mapToCallAction(protocol, action),
+      timestamp,
+      protocol,
+    );
+  }
+
+  async _onCallIsAllowed(action, identifier) {
+    const blacklisted = await this._cache.exists(action, identifier);
+    return !blacklisted;
+  }
+
+  async _sendMessage(
+    identifier,
+    protocol,
+    action,
+    state,
+    rawMessage,
+    rpcMessage,
+    receivedIsoTimestamp,
+  ) {
+    try {
+      await this._networkHook(identifier, rawMessage);
+    } catch (error) {
+      this._logger.warn?.(
+        `[4G SOCKET RETRY] Initial network send failed for ${identifier} (${action}). Retrying in 1.5s...`,
+        error,
+      );
+      await new Promise((resolve) => setTimeout(resolve, 1500));
+      try {
+        await this._networkHook(identifier, rawMessage);
+      } catch (retryError) {
+        this._logger.error?.('Failed to send message after 1.5s retry:', identifier, rawMessage, retryError);
+        return undefined;
+      }
+    }
+    const sentTimestamp = new Date();
+    if (receivedIsoTimestamp) {
+      const receivedTimestamp = new Date(receivedIsoTimestamp);
+      this._logger.debug?.(
+        `Message sent successfully. Time taken since received: ${sentTimestamp.getTime() - receivedTimestamp.getTime()} ms`,
+      );
+    }
+    this._webhookDispatcher
+      .dispatchMessageSent(
+        identifier,
+        action,
+        state,
+        sentTimestamp.toISOString(),
+        protocol,
+        rpcMessage,
+      )
+      .catch((err) => this._logger.error?.('dispatchMessageSent failed', err));
+    return sentTimestamp;
+  }
+
+  async _sendCallIsAllowed(identifier, protocol, message) {
+    const status = await this._cache.get(BOOT_STATUS, identifier);
+    if (
+      status === RegistrationStatusEnum.Rejected &&
+      !(
+        mapToCallAction(protocol, message[2]) === OCPP_CallAction.TriggerMessage &&
+        message[3]?.requestedMessage === 'BootNotification'
+      )
+    ) {
+      return false;
+    }
+    return true;
+  }
+
+  async _routeCall(connectionIdentifier, message, timestamp, protocol) {
+    const messageId = message[1];
+    const action = mapToCallAction(protocol, message[2]);
+    const payload = message[3];
+    const tenantId = getTenantIdFromIdentifier(connectionIdentifier);
+    const ocppConnectionName = getStationIdFromIdentifier(connectionIdentifier);
+    const msg = RequestBuilder.buildCall(
+      ocppConnectionName,
+      messageId,
+      tenantId,
+      action,
+      payload,
+      EventGroup.Router,
+      MessageOrigin.ChargingStation,
+      protocol,
+      timestamp,
+    );
+    return this._emitMessage(msg, message);
+  }
+
+  async _routeCallResult(connectionIdentifier, message, action, timestamp, protocol) {
+    const messageId = message[1];
+    const payload = message[2];
+    const tenantId = getTenantIdFromIdentifier(connectionIdentifier);
+    const ocppConnectionName = getStationIdFromIdentifier(connectionIdentifier);
+    const msg = RequestBuilder.buildCallResult(
+      ocppConnectionName,
+      messageId,
+      tenantId,
+      action,
+      payload,
+      EventGroup.Router,
+      MessageOrigin.ChargingStation,
+      protocol,
+      timestamp,
+    );
+    return this._emitMessage(msg, message);
+  }
+
+  async _routeCallError(connectionIdentifier, message, action, timestamp, protocol) {
+    const messageId = message[1];
+    const payload = new OcppError(messageId, message[2], message[3], message[4]);
+    const tenantId = getTenantIdFromIdentifier(connectionIdentifier);
+    const ocppConnectionName = getStationIdFromIdentifier(connectionIdentifier);
+    const msg = RequestBuilder.buildCallError(
+      ocppConnectionName,
+      messageId,
+      tenantId,
+      action,
+      payload,
+      EventGroup.Router,
+      MessageOrigin.ChargingStation,
+      protocol,
+      timestamp,
+    );
+    this._handleMessageApiCallback(msg).catch((err) => {
+      this._logger.error?.('_handleMessageApiCallback failed', err);
+    });
+    return this._emitMessage(msg, message);
+  }
+
+  async _emitMessage(message, rpcMessage) {
+    let confirmation;
+    if (message.payload instanceof OcppError || message.payload?.name === 'OcppError') {
+      this._logger.warn?.('OCPP Error routing not implemented');
+      confirmation = { success: false };
+    } else {
+      confirmation = await this._sender.send(message);
+    }
+    await this._webhookDispatcher.dispatchMessageReceived(
+      message.context.tenantId,
+      message.context.ocppConnectionName,
+      message.context.timestamp,
+      message.protocol,
+      message.action,
+      message.state,
+      rpcMessage,
+    );
+    return confirmation;
+  }
+
+  async _handleMessageApiCallback(message) {
+    const url = await this._cache.get(
+      message.context.correlationId,
+      AbstractModule.CALLBACK_URL_CACHE_PREFIX + message.context.ocppConnectionName,
+    );
+    if (url) {
+      const headers = { 'Content-Type': 'application/json' };
+      if (this._oidcTokenProvider) {
+        try {
+          headers.Authorization = `Bearer ${await this._oidcTokenProvider.getToken()}`;
+        } catch (error) {
+          this._logger.error?.('Failed to get OIDC token for callback:', error);
+          return;
+        }
+      }
+      await fetch(url, { method: 'POST', headers, body: JSON.stringify(message.payload) });
+    }
+  }
+
+  _getActionFromIncompletelyParsedRpcMessage(rpcMessage, messageTypeId) {
+    if (messageTypeId === MessageTypeId.Call) {
+      return rpcMessage && rpcMessage.length > 2 ? rpcMessage[2] : NO_ACTION;
+    }
+    return NO_ACTION;
+  }
+}

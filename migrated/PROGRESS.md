@@ -12,7 +12,7 @@ Branch: `migration/nodejs-express`
 | utils | done | Logger, decimal/Money, crypto (native argon2), XSS escape, cache, RabbitMQ, storage, SMS/Email, PayU hash, OCPPValidator, Totp, AppVersion, ReverseGeocoder; 9/9 tests pass |
 | models | done | Raw SQL repositories (OCPP RepositoryStore + Jakhar/Technician/StationOwner/AuthV1 + hooks); 5/5 tests pass |
 | middleware | done | Bot shield, CORS, rewrite, strict jwt.verify + RBAC, upload, GlobalResponse, error/404, AJV; 5/5 tests pass |
-| services/core-ocpp | pending | OCPP router, WebhookDispatcher, Certificates, Configuration, EVDriver, Monitoring, Reporting, SmartCharging, Tenant, Transactions, CostCalculator/Notifier |
+| services/core-ocpp | done | OCPP router, WebhookDispatcher, Certificates, Configuration, EVDriver, Monitoring, Reporting, SmartCharging, Tenant, Transactions, CostCalculator/Notifier; 7/7 tests pass |
 | services/jakhar-auth | pending | AuthV1, OtpService, Legacy EV Auth/Profile/Security |
 | services/jakhar-finance | pending | financialUtils, settlementUtils, PayU, JigroPay, Invoice/PDF |
 | services/jakhar-ev | pending | EvApp stations/discovery, bookings/charging, wallet/topup, vehicles/offers/support/ratings/bookmarks |
