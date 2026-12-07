@@ -16,7 +16,7 @@ Branch: `migration/nodejs-express`
 | services/jakhar-auth | done | AuthV1, OtpService, LegacyPortalAuthService, LegacyEvAuthService, PasswordValidator (`tests/services-jakhar-auth.test.js`) |
 | services/jakhar-finance | done | financialUtils, settlementUtils, PaymentGateways, PayUFinanceService, InvoiceService (`tests/services-jakhar-finance.test.js`) |
 | services/jakhar-ev | done | EvStationService, EvBookingChargingService, EvWalletService, EvConsumerService, EvNotificationService, ReverseGeocoder, stationsV1 (`tests/services-jakhar-ev.test.js`) |
-| services/jakhar-admin | pending | AdminDataApi, JakharDataApi, StationOwner, Technician, StationScreen, Cron jobs |
+| services/jakhar-admin | done | AdminDataApi, JakharDataApi, StationOwner, Technician, StationScreen, Cron jobs |
 | routes | pending | All Express routers (OCPP Data/Message, AuthV1, EV, PayU, Admin, SuperAdmin, CRM, Owner, Tech, Screen, Bookmarks, Health) |
 | websockets | pending | OCPP WebSocketNetworkConnection (ws), Socket.IO (/socket.io), EV Live Charging WS |
 | app-entry | pending | Express app assembly, startup self-healing, graceful shutdown |
