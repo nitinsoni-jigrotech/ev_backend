@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import express from 'express';
 import { OCPP_CallAction, OCPPVersion } from '../config/index.js';
 import { queryAll } from '../db/index.js';
-import { ReverseGeocoder, selectStationsPage, toStationCard } from '../services/jakhar-ev/index.js';
+import { ReverseGeocoder, OCCUPYING_STATUSES, getChargingStationsMap, selectStationsPage, toStationCard } from '../services/jakhar-ev/index.js';
 import { GlobalResponse } from '../utils/validation.js';
 import { asyncHandler, resolveCallerUserId } from './routeUtils.js';
 
@@ -54,7 +54,20 @@ export function createEvRouter(container) {
       const hasQueryCoords = numLat !== undefined && numLng !== undefined && !Number.isNaN(numLat) && !Number.isNaN(numLng);
 
       const user = await models.User.findByPk(userId).catch(() => null);
-      const loaded = await evStationService._loadApprovedStations();
+      const rawLoaded = await evStationService._loadApprovedStations();
+      let loaded;
+      if (Array.isArray(rawLoaded)) {
+        const [chargers, connectorTypes, csMap, activeBookings, allOcppConnectors] = await Promise.all([
+          models.Charger.findAll().catch(() => []),
+          models.ConnectorType.findAll().catch(() => []),
+          getChargingStationsMap(),
+          queryAll('SELECT * FROM "Bookings" WHERE "status" = ANY($1::text[]) OR "isLive" = true', [OCCUPYING_STATUSES]).catch(() => []),
+          queryAll('SELECT "id", "ocppConnectionName", "connectorId", "status", "errorCode" FROM "Connectors"').catch(() => []),
+        ]);
+        loaded = { stations: rawLoaded, chargers, connectorTypes, csMap, activeBookings, allOcppConnectors };
+      } else {
+        loaded = rawLoaded;
+      }
       const favs = await models.Favourite.findAll({ where: { userId } }).catch(() => []);
       const favSet = new Set(favs.map((f) => f.stationId));
 

@@ -21,7 +21,7 @@ Branch: `migration/nodejs-express`
 | websockets | done | OCPP WebSocketNetworkConnection (ws), Socket.IO (/socket.io), EV Live Charging WS |
 | app-entry | done | Express app assembly, startup self-healing, graceful shutdown |
 | infra-native | done | .env.example, ecosystem.config.js, Nginx, create-new-db scripts, 001_schema.sql, 002_seed_defaults.sql, README.md (`tests/infra-native.test.js`) |
-| parity-verification | pending | End-to-end API & WS parity tests against old vs new DB copies |
+| parity-verification | done | End-to-end API, AuthV1, EV/PayU/Invoice, Portal, Source Bugs & WS parity suite (`tests/parity/parity-e2e.test.js`, `tests/parity-verification.test.js`), plus `RepositoryStore`, `evRouter /v1/stations` & `ocppRouter` wiring fixes |
 
 ---
 

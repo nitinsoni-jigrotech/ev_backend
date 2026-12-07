@@ -238,11 +238,14 @@ export function createOcppRouter(container) {
     '/data/ocpprouter/websocket',
     asyncHandler(async (req, res) => {
       const id = req.query?.id;
+      const repo = repos.serverNetworkProfileRepository;
       if (id) {
-        const cfg = await repos.serverNetworkProfileRepository?.readOnlyOneByQuery?.({ where: { id } });
+        const cfg = repo?.findByPk
+          ? await repo.findByPk(id)
+          : await repo?.readOnlyOneByQuery?.(1, { where: { id } });
         return res.json(cfg || null);
       }
-      const list = await repos.serverNetworkProfileRepository?.readAllByQuery?.({});
+      const list = repo?.findAll ? await repo.findAll({}) : await repo?.readAllByQuery?.(1, {});
       return res.json(list || []);
     }),
   );
@@ -278,7 +281,12 @@ export function createOcppRouter(container) {
     '/data/ocpprouter/websocket',
     asyncHandler(async (req, res) => {
       const id = String(req.query?.id || '');
-      await repos.serverNetworkProfileRepository?.deleteByKey?.(id);
+      const repo = repos.serverNetworkProfileRepository;
+      if (repo?.deleteByPk) {
+        await repo.deleteByPk(id);
+      } else {
+        await repo?.deleteByKey?.(1, id);
+      }
       return res.json({ deleted: true, id });
     }),
   );

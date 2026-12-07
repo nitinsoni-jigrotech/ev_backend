@@ -84,5 +84,12 @@ export class RepositoryStore {
       hasTenantId: true,
       logger,
     });
+
+    // Convenience uppercase aliases expected by legacy CitrineOS/Jakhar admin services
+    this.Connector = this.locationRepository.connector;
+    this.ChargingStation = this.locationRepository.chargingStation;
+    this.Location = this.locationRepository;
+    this.Tenant = this.tenantRepository;
+    this.Transaction = this.transactionEventRepository.transaction;
   }
 }
