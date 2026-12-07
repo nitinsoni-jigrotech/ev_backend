@@ -8,7 +8,7 @@ Branch: `migration/nodejs-express`
 |---|---|---|
 | infra/scaffold | done | package.json, .gitignore, PROGRESS.md, copied assets/schemas/rbac-rules |
 | config | done | Bootstrap/SystemConfig, env overrides, RBAC loader; 7/7 tests pass |
-| db | pending | pg.Pool, transaction helper, advisory locks, PostGIS helpers, auto-heal |
+| db | done | pg.Pool (OID 1700 string), sqlBuilder, advisory locks, auto-heal; 7/7 tests pass |
 | utils | pending | Logger, decimal math, crypto, OTP, SMS, email, FCM, S3/GCP/Local, Swagger, RateLimiter, liveSessionEmitter |
 | models | pending | Raw SQL repositories & mappers (OCPP + Jakhar + AuthV1 + Technician + StationOwner) |
 | middleware | pending | Bot shield, CORS, request rewrite, auth/RBAC (strict jwt.verify), GlobalResponse, error handler, upload |
@@ -41,6 +41,7 @@ Branch: `migration/nodejs-express`
 *(Applied in `/migrated` without altering public API contracts)*
 
 - `config`: Removed hardcoded fallback `JWT_SECRET` (`getJwtSecret()` requires `JWT_SECRET`), removed hardcoded Hubject client defaults, moved test-OTP bypass behind `ENABLE_TEST_OTP_BYPASS=true` (default `false`), removed hardcoded old DB name (`jakhar_ev_new` via env), added separate RabbitMQ vhost/exchange prefix (`jakhar_ev_new`).
+- `db`: Replaced all SQL string interpolation with parameterized `$1, $2...` queries and strict identifier allowlist (`quoteIdent`).
 
 ---
 
