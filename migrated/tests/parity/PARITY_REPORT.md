@@ -1,12 +1,12 @@
 # Phase 4 Dual-Server Parity Report
 
-Generated: 2026-12-07T12:13:20.132Z
+Generated: 2026-12-07T12:36:21.475Z
 Old Server: Fastify (`apps/Server`, port `18080`, DB `jakhar_parity_old`)
 New Server: Express (`migrated`, port `28080`, DB `jakhar_parity_new`)
 
 ## Summary
-- **Total Endpoints & WS Flows Tested:** 131
-- **Matches:** 65
+- **Total Endpoints & WS Flows Tested:** 139
+- **Matches:** 73
 - **Mismatches:** 66
 - **Swagger Untested Operations:** 129 / 176
 
@@ -264,7 +264,7 @@ New Server: Express (`migrated`, port `28080`, DB `jakhar_parity_new`)
     "path": "$body.fileAccess",
     "oldVal": {
       "local": {
-        "defaultFilePath": "C:\\Users\\hp\\AppData\\Local\\Temp\\jakhar-parity-wCnCRX\\old-cfg"
+        "defaultFilePath": "C:\\Users\\hp\\AppData\\Local\\Temp\\jakhar-parity-39mpQL\\old-cfg"
       },
       "type": "local"
     },
@@ -518,7 +518,7 @@ New Server: Express (`migrated`, port `28080`, DB `jakhar_parity_new`)
       "messageBroker": {
         "amqp": {
           "exchange": "parity_old",
-          "url": "amqp://guest:guest@127.0.0.1:5672"
+          "url": "amqp://guest:guest@127.0.0.1:5672/parity_old"
         }
       },
       "networkConnection": {
@@ -623,7 +623,7 @@ New Server: Express (`migrated`, port `28080`, DB `jakhar_parity_new`)
     "path": "$body.fileAccess",
     "oldVal": {
       "local": {
-        "defaultFilePath": "C:\\Users\\hp\\AppData\\Local\\Temp\\jakhar-parity-wCnCRX\\old-cfg"
+        "defaultFilePath": "C:\\Users\\hp\\AppData\\Local\\Temp\\jakhar-parity-39mpQL\\old-cfg"
       },
       "type": "local"
     },
@@ -877,7 +877,7 @@ New Server: Express (`migrated`, port `28080`, DB `jakhar_parity_new`)
       "messageBroker": {
         "amqp": {
           "exchange": "parity_old",
-          "url": "amqp://guest:guest@127.0.0.1:5672"
+          "url": "amqp://guest:guest@127.0.0.1:5672/parity_old"
         }
       },
       "networkConnection": {
@@ -928,7 +928,7 @@ New Server: Express (`migrated`, port `28080`, DB `jakhar_parity_new`)
 ]
 ```
 
-### GET /data/configuration/boot (`GET /data/configuration/boot?ocppConnectionName=CP180&tenantId=1` — Swagger)
+### GET /data/configuration/boot (`GET /data/configuration/boot?ocppConnectionName=CHG-A2&tenantId=1` — Swagger)
 - Old status: `200` | New status: `404`
 ```json
 [
@@ -938,89 +938,9 @@ New Server: Express (`migrated`, port `28080`, DB `jakhar_parity_new`)
     "newVal": 404
   },
   {
-    "path": "$body.bootRetryInterval",
-    "oldVal": null,
-    "newVal": "<MISSING>"
-  },
-  {
-    "path": "$body.bootWithRejectedVariables",
-    "oldVal": null,
-    "newVal": "<MISSING>"
-  },
-  {
-    "path": "$body.changeConfigurationsOnPending",
-    "oldVal": null,
-    "newVal": "<MISSING>"
-  },
-  {
-    "path": "$body.createdAt",
-    "oldVal": "<VOLATILE:string>",
-    "newVal": "<MISSING>"
-  },
-  {
-    "path": "$body.error",
-    "oldVal": "<MISSING>",
-    "newVal": "Not Found"
-  },
-  {
-    "path": "$body.getBaseReportOnPending",
-    "oldVal": null,
-    "newVal": "<MISSING>"
-  },
-  {
-    "path": "$body.getConfigurationsOnPending",
-    "oldVal": null,
-    "newVal": "<MISSING>"
-  },
-  {
-    "path": "$body.heartbeatInterval",
-    "oldVal": 60,
-    "newVal": "<MISSING>"
-  },
-  {
-    "path": "$body.id",
-    "oldVal": "CP180",
-    "newVal": "<MISSING>"
-  },
-  {
-    "path": "$body.lastBootTime",
-    "oldVal": "2026-12-02T08:23:27.777Z",
-    "newVal": "<MISSING>"
-  },
-  {
-    "path": "$body.message",
-    "oldVal": "<MISSING>",
-    "newVal": "Route GET:/data/configuration/boot?ocppConnectionName=CP180&tenantId=1 not found"
-  },
-  {
-    "path": "$body.status",
-    "oldVal": "Accepted",
-    "newVal": "<MISSING>"
-  },
-  {
-    "path": "$body.statusCode",
-    "oldVal": "<MISSING>",
-    "newVal": 404
-  },
-  {
-    "path": "$body.statusInfo",
-    "oldVal": null,
-    "newVal": "<MISSING>"
-  },
-  {
-    "path": "$body.tenantId",
-    "oldVal": 1,
-    "newVal": "<MISSING>"
-  },
-  {
-    "path": "$body.updatedAt",
-    "oldVal": "<VOLATILE:string>",
-    "newVal": "<MISSING>"
-  },
-  {
-    "path": "$body.variablesRejectedOnLastBoot",
-    "oldVal": null,
-    "newVal": "<MISSING>"
+    "path": "$text",
+    "oldVal": "null",
+    "newVal": "{\"message\":\"Route GET:/data/configuration/boot?ocppConnectionName=CHG-A2&tenantId=1 not found\",\"error\":\"Not Found\",\"statusCode\":404}"
   }
 ]
 ```
@@ -1079,7 +999,7 @@ New Server: Express (`migrated`, port `28080`, DB `jakhar_parity_new`)
     "path": "$body.fileAccess",
     "oldVal": {
       "local": {
-        "defaultFilePath": "C:\\Users\\hp\\AppData\\Local\\Temp\\jakhar-parity-wCnCRX\\old-cfg"
+        "defaultFilePath": "C:\\Users\\hp\\AppData\\Local\\Temp\\jakhar-parity-39mpQL\\old-cfg"
       },
       "type": "local"
     },
@@ -1333,7 +1253,7 @@ New Server: Express (`migrated`, port `28080`, DB `jakhar_parity_new`)
       "messageBroker": {
         "amqp": {
           "exchange": "parity_old",
-          "url": "amqp://guest:guest@127.0.0.1:5672"
+          "url": "amqp://guest:guest@127.0.0.1:5672/parity_old"
         }
       },
       "networkConnection": {
@@ -1384,7 +1304,7 @@ New Server: Express (`migrated`, port `28080`, DB `jakhar_parity_new`)
 ]
 ```
 
-### GET /data/evdriver/localListVersion (`GET /data/evdriver/localListVersion?ocppConnectionName=CP180&tenantId=1` — Swagger)
+### GET /data/evdriver/localListVersion (`GET /data/evdriver/localListVersion?ocppConnectionName=CHG-A2&tenantId=1` — Swagger)
 - Old status: `500` | New status: `200`
 ```json
 [
@@ -1395,7 +1315,7 @@ New Server: Express (`migrated`, port `28080`, DB `jakhar_parity_new`)
   },
   {
     "path": "$text",
-    "oldVal": "{\"statusCode\":500,\"error\":\"Internal Server Error\",\"message\":\"More than one value found for query: {\\\"tenantId\\\":1,\\\"ocppConnectionName\\\":\\\"CP180\\\"}\"}",
+    "oldVal": "{\"statusCode\":500,\"error\":\"Internal Server Error\",\"message\":\"More than one value found for query: {\\\"tenantId\\\":1,\\\"ocppConnectionName\\\":\\\"CHG-A2\\\"}\"}",
     "newVal": "null"
   }
 ]
@@ -1455,7 +1375,7 @@ New Server: Express (`migrated`, port `28080`, DB `jakhar_parity_new`)
     "path": "$body.fileAccess",
     "oldVal": {
       "local": {
-        "defaultFilePath": "C:\\Users\\hp\\AppData\\Local\\Temp\\jakhar-parity-wCnCRX\\old-cfg"
+        "defaultFilePath": "C:\\Users\\hp\\AppData\\Local\\Temp\\jakhar-parity-39mpQL\\old-cfg"
       },
       "type": "local"
     },
@@ -1709,7 +1629,7 @@ New Server: Express (`migrated`, port `28080`, DB `jakhar_parity_new`)
       "messageBroker": {
         "amqp": {
           "exchange": "parity_old",
-          "url": "amqp://guest:guest@127.0.0.1:5672"
+          "url": "amqp://guest:guest@127.0.0.1:5672/parity_old"
         }
       },
       "networkConnection": {
@@ -1760,7 +1680,7 @@ New Server: Express (`migrated`, port `28080`, DB `jakhar_parity_new`)
 ]
 ```
 
-### GET /data/monitoring/variableAttribute (`GET /data/monitoring/variableAttribute?ocppConnectionName=CP180&tenantId=1` — Swagger)
+### GET /data/monitoring/variableAttribute (`GET /data/monitoring/variableAttribute?ocppConnectionName=CHG-A2&tenantId=1` — Swagger)
 - Old status: `200` | New status: `404`
 ```json
 [
@@ -1771,128 +1691,10 @@ New Server: Express (`migrated`, port `28080`, DB `jakhar_parity_new`)
   },
   {
     "path": "$body",
-    "oldVal": [
-      {
-        "bootConfigId": null,
-        "component": {
-          "createdAt": "<VOLATILE:string>",
-          "evse": null,
-          "evseDatabaseId": null,
-          "id": 1,
-          "instance": null,
-          "name": "ChargingStation",
-          "tenantId": 1,
-          "updatedAt": "<VOLATILE:string>"
-        },
-        "componentId": 1,
-        "constant": true,
-        "createdAt": "<VOLATILE:string>",
-        "dataType": null,
-        "evseDatabaseId": null,
-        "generatedAt": "2026-12-02T06:20:12.801Z",
-        "id": 17,
-        "mutability": "ReadOnly",
-        "ocppConnectionName": "CP180",
-        "persistent": true,
-        "stationId": 19,
-        "statuses": [],
-        "tenantId": 1,
-        "type": "Actual",
-        "updatedAt": "<VOLATILE:string>",
-        "value": "JakharSim",
-        "variable": {
-          "createdAt": "<VOLATILE:string>",
-          "id": 7,
-          "instance": null,
-          "name": "VendorName",
-          "tenantId": 1,
-          "updatedAt": "<VOLATILE:string>",
-          "variableCharacteristics": null
-        },
-        "variableId": 7
-      },
-      {
-        "bootConfigId": null,
-        "component": {
-          "createdAt": "<VOLATILE:string>",
-          "evse": null,
-          "evseDatabaseId": null,
-          "id": 1,
-          "instance": null,
-          "name": "ChargingStation",
-          "tenantId": 1,
-          "updatedAt": "<VOLATILE:string>"
-        },
-        "componentId": 1,
-        "constant": true,
-        "createdAt": "<VOLATILE:string>",
-        "dataType": null,
-        "evseDatabaseId": null,
-        "generatedAt": "2026-12-02T06:20:12.801Z",
-        "id": 18,
-        "mutability": "ReadOnly",
-        "ocppConnectionName": "CP180",
-        "persistent": true,
-        "stationId": 19,
-        "statuses": [],
-        "tenantId": 1,
-        "type": "Actual",
-        "updatedAt": "<VOLATILE:string>",
-        "value": "Test21",
-        "variable": {
-          "createdAt": "<VOLATILE:string>",
-          "id": 2,
-          "instance": null,
-          "name": "Model",
-          "tenantId": 1,
-          "updatedAt": "<VOLATILE:string>",
-          "variableCharacteristics": null
-        },
-        "variableId": 2
-      },
-      {
-        "bootConfigId": null,
-        "component": {
-          "createdAt": "<VOLATILE:string>",
-          "evse": null,
-          "evseDatabaseId": null,
-          "id": 3,
-          "instance": null,
-          "name": "Controller",
-          "tenantId": 1,
-          "updatedAt": "<VOLATILE:string>"
-        },
-        "componentId": 3,
-        "constant": true,
-        "createdAt": "<VOLATILE:string>",
-        "dataType": null,
-        "evseDatabaseId": null,
-        "generatedAt": "2026-08-25T12:20:48.215Z",
-        "id": 16,
-        "mutability": "ReadOnly",
-        "ocppConnectionName": "CP180",
-        "persistent": true,
-        "stationId": 19,
-        "statuses": [],
-        "tenantId": 1,
-        "type": "Actual",
-        "updatedAt": "<VOLATILE:string>",
-        "value": "1.0.0",
-        "variable": {
-          "createdAt": "<VOLATILE:string>",
-          "id": 8,
-          "instance": null,
-          "name": "FirmwareVersion",
-          "tenantId": 1,
-          "updatedAt": "<VOLATILE:string>",
-          "variableCharacteristics": null
-        },
-        "variableId": 8
-      }
-    ],
+    "oldVal": [],
     "newVal": {
       "error": "Not Found",
-      "message": "Route GET:/data/monitoring/variableAttribute?ocppConnectionName=CP180&tenantId=1 not found",
+      "message": "Route GET:/data/monitoring/variableAttribute?ocppConnectionName=CHG-A2&tenantId=1 not found",
       "statusCode": 404
     }
   }
@@ -1953,7 +1755,7 @@ New Server: Express (`migrated`, port `28080`, DB `jakhar_parity_new`)
     "path": "$body.fileAccess",
     "oldVal": {
       "local": {
-        "defaultFilePath": "C:\\Users\\hp\\AppData\\Local\\Temp\\jakhar-parity-wCnCRX\\old-cfg"
+        "defaultFilePath": "C:\\Users\\hp\\AppData\\Local\\Temp\\jakhar-parity-39mpQL\\old-cfg"
       },
       "type": "local"
     },
@@ -2207,7 +2009,7 @@ New Server: Express (`migrated`, port `28080`, DB `jakhar_parity_new`)
       "messageBroker": {
         "amqp": {
           "exchange": "parity_old",
-          "url": "amqp://guest:guest@127.0.0.1:5672"
+          "url": "amqp://guest:guest@127.0.0.1:5672/parity_old"
         }
       },
       "networkConnection": {
@@ -2258,7 +2060,7 @@ New Server: Express (`migrated`, port `28080`, DB `jakhar_parity_new`)
 ]
 ```
 
-### GET /data/transactions/transaction (`GET /data/transactions/transaction?ocppConnectionName=CP180&transactionId=TX-MISSING&tenantId=1` — Swagger)
+### GET /data/transactions/transaction (`GET /data/transactions/transaction?ocppConnectionName=CHG-A2&transactionId=TX-MISSING&tenantId=1` — Swagger)
 - Old status: `200` | New status: `404`
 ```json
 [
@@ -2275,7 +2077,7 @@ New Server: Express (`migrated`, port `28080`, DB `jakhar_parity_new`)
   {
     "path": "$text",
     "oldVal": "",
-    "newVal": "{\"message\":\"Route GET:/data/transactions/transaction?ocppConnectionName=CP180&transactionId=TX-MISSING&tenantId=1 not found\",\"error\":\"Not Found\",\"statusCode\":404}"
+    "newVal": "{\"message\":\"Route GET:/data/transactions/transaction?ocppConnectionName=CHG-A2&transactionId=TX-MISSING&tenantId=1 not found\",\"error\":\"Not Found\",\"statusCode\":404}"
   }
 ]
 ```
@@ -2334,7 +2136,7 @@ New Server: Express (`migrated`, port `28080`, DB `jakhar_parity_new`)
     "path": "$body.fileAccess",
     "oldVal": {
       "local": {
-        "defaultFilePath": "C:\\Users\\hp\\AppData\\Local\\Temp\\jakhar-parity-wCnCRX\\old-cfg"
+        "defaultFilePath": "C:\\Users\\hp\\AppData\\Local\\Temp\\jakhar-parity-39mpQL\\old-cfg"
       },
       "type": "local"
     },
@@ -2588,7 +2390,7 @@ New Server: Express (`migrated`, port `28080`, DB `jakhar_parity_new`)
       "messageBroker": {
         "amqp": {
           "exchange": "parity_old",
-          "url": "amqp://guest:guest@127.0.0.1:5672"
+          "url": "amqp://guest:guest@127.0.0.1:5672/parity_old"
         }
       },
       "networkConnection": {
@@ -2951,10 +2753,10 @@ New Server: Express (`migrated`, port `28080`, DB `jakhar_parity_new`)
           "totalConnectors": 2
         },
         {
-          "availabilityLabel": "0/2 Available",
-          "availableChargers": 0,
-          "availableConnectors": 0,
-          "connectorAvailabilityLabel": "0/2 Guns Available",
+          "availabilityLabel": "1/2 Available",
+          "availableChargers": 1,
+          "availableConnectors": 1,
+          "connectorAvailabilityLabel": "1/2 Guns Available",
           "connectorTypes": [
             "CCS2"
           ],
@@ -2964,7 +2766,7 @@ New Server: Express (`migrated`, port `28080`, DB `jakhar_parity_new`)
           "getDirectionUrl": "https://www.google.com/maps/dir/?api=1&destination=26.85,75.8",
           "id": "STN-JIGRO-240",
           "image": "https://images.unsplash.com/photo-1593941707882-a5bba14938c7?auto=format&fit=crop&w=600&q=80",
-          "isAvailable": false,
+          "isAvailable": true,
           "isFastCharging": true,
           "isFavourite": false,
           "lat": 26.85,
@@ -3139,11 +2941,11 @@ New Server: Express (`migrated`, port `28080`, DB `jakhar_parity_new`)
       },
       {
         "address": "Tonk Road, Sector 5",
-        "availabilityLabel": "0/2 Available",
-        "availableChargers": 0,
-        "availableConnectors": 0,
+        "availabilityLabel": "1/2 Available",
+        "availableChargers": 1,
+        "availableConnectors": 1,
         "city": "Jaipur",
-        "connectorAvailabilityLabel": "0/2 Guns Available",
+        "connectorAvailabilityLabel": "1/2 Guns Available",
         "connectorTypes": [
           "CCS2"
         ],
@@ -3154,7 +2956,7 @@ New Server: Express (`migrated`, port `28080`, DB `jakhar_parity_new`)
         "getDirectionUrl": "https://www.google.com/maps/dir/?api=1&destination=26.85,75.8",
         "id": "STN-JIGRO-240",
         "image": "https://images.unsplash.com/photo-1593941707882-a5bba14938c7?auto=format&fit=crop&w=600&q=80",
-        "isAvailable": false,
+        "isAvailable": true,
         "isFastCharging": true,
         "isFavorite": false,
         "lat": 26.85,
@@ -4106,12 +3908,6 @@ New Server: Express (`migrated`, port `28080`, DB `jakhar_parity_new`)
         "slots": [
           {
             "available": true,
-            "label": "06:00 PM",
-            "status": "AVAILABLE",
-            "value": "18:00"
-          },
-          {
-            "available": true,
             "label": "07:00 PM",
             "status": "AVAILABLE",
             "value": "19:00"
@@ -4633,7 +4429,7 @@ New Server: Express (`migrated`, port `28080`, DB `jakhar_parity_new`)
   },
   {
     "path": "$body.data.slots.length",
-    "oldVal": 4,
+    "oldVal": 3,
     "newVal": 24
   },
   {
@@ -4643,7 +4439,7 @@ New Server: Express (`migrated`, port `28080`, DB `jakhar_parity_new`)
   },
   {
     "path": "$body.data.slots[0].label",
-    "oldVal": "06:00 PM",
+    "oldVal": "07:00 PM",
     "newVal": "<MISSING>"
   },
   {
@@ -4663,7 +4459,7 @@ New Server: Express (`migrated`, port `28080`, DB `jakhar_parity_new`)
   },
   {
     "path": "$body.data.slots[0].value",
-    "oldVal": "18:00",
+    "oldVal": "19:00",
     "newVal": "<MISSING>"
   },
   {
@@ -4673,7 +4469,7 @@ New Server: Express (`migrated`, port `28080`, DB `jakhar_parity_new`)
   },
   {
     "path": "$body.data.slots[1].label",
-    "oldVal": "07:00 PM",
+    "oldVal": "08:00 PM",
     "newVal": "<MISSING>"
   },
   {
@@ -4693,7 +4489,7 @@ New Server: Express (`migrated`, port `28080`, DB `jakhar_parity_new`)
   },
   {
     "path": "$body.data.slots[1].value",
-    "oldVal": "19:00",
+    "oldVal": "20:00",
     "newVal": "<MISSING>"
   },
   {
@@ -4703,7 +4499,7 @@ New Server: Express (`migrated`, port `28080`, DB `jakhar_parity_new`)
   },
   {
     "path": "$body.data.slots[2].label",
-    "oldVal": "08:00 PM",
+    "oldVal": "09:00 PM",
     "newVal": "<MISSING>"
   },
   {
@@ -4723,36 +4519,6 @@ New Server: Express (`migrated`, port `28080`, DB `jakhar_parity_new`)
   },
   {
     "path": "$body.data.slots[2].value",
-    "oldVal": "20:00",
-    "newVal": "<MISSING>"
-  },
-  {
-    "path": "$body.data.slots[3].endTime",
-    "oldVal": "<MISSING>",
-    "newVal": "2026-12-06T22:30:00.000Z"
-  },
-  {
-    "path": "$body.data.slots[3].label",
-    "oldVal": "09:00 PM",
-    "newVal": "<MISSING>"
-  },
-  {
-    "path": "$body.data.slots[3].startTime",
-    "oldVal": "<MISSING>",
-    "newVal": "2026-12-06T21:30:00.000Z"
-  },
-  {
-    "path": "$body.data.slots[3].status",
-    "oldVal": "AVAILABLE",
-    "newVal": "<MISSING>"
-  },
-  {
-    "path": "$body.data.slots[3].time",
-    "oldVal": "<MISSING>",
-    "newVal": "03:00"
-  },
-  {
-    "path": "$body.data.slots[3].value",
     "oldVal": "21:00",
     "newVal": "<MISSING>"
   }
@@ -4812,8 +4578,8 @@ New Server: Express (`migrated`, port `28080`, DB `jakhar_parity_new`)
   },
   {
     "path": "$body.data.nearbyStations[4].availabilityLabel",
-    "oldVal": "0/1 Available",
-    "newVal": "0/2 Available"
+    "oldVal": "1/1 Available",
+    "newVal": "2/2 Available"
   },
   {
     "path": "$body.data.nearbyStations[4].connectorTypes[0]",
@@ -6056,38 +5822,6 @@ New Server: Express (`migrated`, port `28080`, DB `jakhar_parity_new`)
 ]
 ```
 
-### GET /data/ev/invoices (`GET /data/ev/invoices` — Vitest)
-- Old status: `200` | New status: `500`
-```json
-[
-  {
-    "path": "$status",
-    "oldVal": 200,
-    "newVal": 500
-  },
-  {
-    "path": "$body.data",
-    "oldVal": [],
-    "newVal": "<MISSING>"
-  },
-  {
-    "path": "$body.message",
-    "oldVal": "Success",
-    "newVal": "Cannot read properties of undefined (reading 'findAll')"
-  },
-  {
-    "path": "$body.statusCode",
-    "oldVal": 200,
-    "newVal": 500
-  },
-  {
-    "path": "$body.success",
-    "oldVal": true,
-    "newVal": false
-  }
-]
-```
-
 ### GET /data/ev/notifications (`GET /data/ev/notifications` — Vitest)
 - Old status: `200` | New status: `200`
 ```json
@@ -6254,7 +5988,7 @@ New Server: Express (`migrated`, port `28080`, DB `jakhar_parity_new`)
 [
   {
     "path": "$text",
-    "oldVal": "{\"success\":true,\"statusCode\":200,\"message\":\"Success\",\"timestamp\":\"2026-12-07T12:13:16.620Z\",\"data\":{\"title\":\"Terms of Service\",\"version\":\"1.0\",\"lastUpdated\":\"2026-01-01\",\"sections\":[{\"heading\":\"Acceptance of Terms\",\"body\":\"By creating an account and using the app you agree to these terms and to our ",
+    "oldVal": "{\"success\":true,\"statusCode\":200,\"message\":\"Success\",\"timestamp\":\"2026-12-07T12:36:16.628Z\",\"data\":{\"title\":\"Terms of Service\",\"version\":\"1.0\",\"lastUpdated\":\"2026-01-01\",\"sections\":[{\"heading\":\"Acceptance of Terms\",\"body\":\"By creating an account and using the app you agree to these terms and to our ",
     "newVal": ""
   }
 ]
@@ -6266,7 +6000,7 @@ New Server: Express (`migrated`, port `28080`, DB `jakhar_parity_new`)
 [
   {
     "path": "$text",
-    "oldVal": "{\"success\":true,\"statusCode\":200,\"message\":\"Success\",\"timestamp\":\"2026-12-07T12:13:16.624Z\",\"data\":{\"title\":\"Privacy Policy\",\"version\":\"1.0\",\"lastUpdated\":\"2026-01-01\",\"sections\":[{\"heading\":\"Information We Collect\",\"body\":\"We collect your profile details, vehicle information and approximate locatio",
+    "oldVal": "{\"success\":true,\"statusCode\":200,\"message\":\"Success\",\"timestamp\":\"2026-12-07T12:36:16.632Z\",\"data\":{\"title\":\"Privacy Policy\",\"version\":\"1.0\",\"lastUpdated\":\"2026-01-01\",\"sections\":[{\"heading\":\"Information We Collect\",\"body\":\"We collect your profile details, vehicle information and approximate locatio",
     "newVal": ""
   }
 ]
@@ -6480,33 +6214,68 @@ New Server: Express (`migrated`, port `28080`, DB `jakhar_parity_new`)
 ```
 
 ### POST /data/public/queries (`POST /data/public/queries` — Swagger)
-- Old status: `404` | New status: `500`
+- Old status: `404` | New status: `200`
 ```json
 [
   {
     "path": "$status",
     "oldVal": 404,
-    "newVal": 500
+    "newVal": 200
+  },
+  {
+    "path": "$body.createdAt",
+    "oldVal": "<MISSING>",
+    "newVal": "<VOLATILE:string>"
+  },
+  {
+    "path": "$body.email",
+    "oldVal": "<MISSING>",
+    "newVal": "probe@example.com"
   },
   {
     "path": "$body.error",
     "oldVal": "Not Found",
-    "newVal": "error"
+    "newVal": "<MISSING>"
+  },
+  {
+    "path": "$body.id",
+    "oldVal": "<MISSING>",
+    "newVal": "<VOLATILE_ID:string>"
   },
   {
     "path": "$body.message",
     "oldVal": "Route POST:/data/public/queries not found",
-    "newVal": "null value in column \"id\" of relation \"WebsiteQueries\" violates not-null constraint"
+    "newVal": "Parity query check"
+  },
+  {
+    "path": "$body.name",
+    "oldVal": "<MISSING>",
+    "newVal": "Parity Probe"
+  },
+  {
+    "path": "$body.phone",
+    "oldVal": "<MISSING>",
+    "newVal": "9876543210"
+  },
+  {
+    "path": "$body.status",
+    "oldVal": "<MISSING>",
+    "newVal": "open"
   },
   {
     "path": "$body.statusCode",
     "oldVal": 404,
-    "newVal": 500
+    "newVal": "<MISSING>"
   },
   {
-    "path": "$body.success",
+    "path": "$body.subject",
     "oldVal": "<MISSING>",
-    "newVal": false
+    "newVal": "Parity Query"
+  },
+  {
+    "path": "$body.updatedAt",
+    "oldVal": "<MISSING>",
+    "newVal": "<VOLATILE:string>"
   }
 ]
 ```
@@ -7234,8 +7003,8 @@ New Server: Express (`migrated`, port `28080`, DB `jakhar_parity_new`)
   },
   {
     "path": "$body.profile.lastLogin",
-    "oldVal": "2026-12-07T12:13:17.638Z",
-    "newVal": "2026-12-07T12:13:17.633Z"
+    "oldVal": "2026-12-07T12:36:17.429Z",
+    "newVal": "2026-12-07T12:36:17.428Z"
   }
 ]
 ```
@@ -7333,6 +7102,18 @@ New Server: Express (`migrated`, port `28080`, DB `jakhar_parity_new`)
     "path": "$body[0].tradeLicense",
     "oldVal": "<MISSING>",
     "newVal": null
+  }
+]
+```
+
+### GET /data/admin/website/queries (`GET /data/admin/website/queries` — Swagger)
+- Old status: `200` | New status: `200`
+```json
+[
+  {
+    "path": "$body.length",
+    "oldVal": 0,
+    "newVal": 1
   }
 ]
 ```
@@ -57157,182 +56938,31 @@ New Server: Express (`migrated`, port `28080`, DB `jakhar_parity_new`)
 ]
 ```
 
-### Postman AuthV1 1.1 POST /v1/auth/otp/request (`POST /v1/auth/otp/request` — Postman/AuthV1)
-- Old status: `200` | New status: `500`
+### Postman AuthV1 GET /v1/auth/session (`GET /v1/auth/session` — Postman/AuthV1)
+- Old status: `404` | New status: `404`
 ```json
 [
   {
-    "path": "$status",
-    "oldVal": 200,
-    "newVal": 500
-  },
-  {
-    "path": "$body.data",
-    "oldVal": {
-      "challengeId": "<VOLATILE:string>",
-      "expiresIn": 300,
-      "resendAvailableIn": 30
-    },
-    "newVal": "<MISSING>"
-  },
-  {
-    "path": "$body.message",
-    "oldVal": "OTP sent",
-    "newVal": "Cannot read properties of undefined (reading 'cooldown')"
-  },
-  {
-    "path": "$body.statusCode",
-    "oldVal": 200,
-    "newVal": 500
-  },
-  {
-    "path": "$body.success",
-    "oldVal": true,
-    "newVal": false
+    "path": "$headers.cache-control",
+    "oldVal": "",
+    "newVal": "no-store"
   }
 ]
 ```
 
-### WS OCPP 2.0.1 BootNotification + Heartbeat (`WS /CP_PARITY_1 (8081)` — WebSocket/OCPP)
+### WS OCPP 2.0.1 BootNotification + Heartbeat (CHG-A2) (`WS /CHG-A2 (8081)` — WebSocket/OCPP)
 - Old status: `OK` | New status: `OK`
 ```json
 [
   {
-    "path": "$ws_ocpp.frames[0].length",
-    "oldVal": 3,
-    "newVal": 5
+    "path": "$ws_ocpp.frames[0][2].currentTime",
+    "oldVal": "2026-12-07T12:36:21.271Z",
+    "newVal": "2026-12-07T12:36:21.310Z"
   },
   {
-    "path": "$ws_ocpp.frames[0][0]",
-    "oldVal": 3,
-    "newVal": 4
-  },
-  {
-    "path": "$ws_ocpp.frames[0][2]",
-    "oldVal": {
-      "currentTime": "2026-12-07T12:13:19.928Z",
-      "interval": 60,
-      "status": "Accepted"
-    },
-    "newVal": "InternalError"
-  },
-  {
-    "path": "$ws_ocpp.frames[1][4].details.code",
-    "oldVal": "<MISSING>",
-    "newVal": "P0001"
-  },
-  {
-    "path": "$ws_ocpp.frames[1][4].details.file",
-    "oldVal": "<MISSING>",
-    "newVal": "pl_exec.c"
-  },
-  {
-    "path": "$ws_ocpp.frames[1][4].details.length",
-    "oldVal": "<MISSING>",
-    "newVal": 194
-  },
-  {
-    "path": "$ws_ocpp.frames[1][4].details.line",
-    "oldVal": "<MISSING>",
-    "newVal": "3911"
-  },
-  {
-    "path": "$ws_ocpp.frames[1][4].details.name",
-    "oldVal": "SequelizeDatabaseError",
-    "newVal": "error"
-  },
-  {
-    "path": "$ws_ocpp.frames[1][4].details.original",
-    "oldVal": {
-      "code": "P0001",
-      "file": "pl_exec.c",
-      "length": 194,
-      "line": "3911",
-      "name": "error",
-      "parameters": [
-        "CP_PARITY_1",
-        "hb-parity-1",
-        "cs",
-        1,
-        "ocpp2.0.1",
-        "Heartbeat",
-        "[2,\"hb-parity-1\",\"Heartbeat\",{}]",
-        "2026-12-07 12:13:19.979 +00:00",
-        1,
-        "2026-12-07 12:13:20.000 +00:00",
-        "2026-12-07 12:13:20.000 +00:00"
-      ],
-      "routine": "exec_stmt_raise",
-      "severity": "ERROR",
-      "sql": "INSERT INTO \"OCPPMessages\" (\"id\",\"ocppConnectionName\",\"correlationId\",\"origin\",\"state\",\"protocol\",\"action\",\"message\",\"timestamp\",\"tenantId\",\"createdAt\",\"updatedAt\") VALUES (DEFAULT,$1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING \"id\",\"stationId\",\"ocppConnectionName\",\"correlationId\",\"origin\",\"state\",\"protocol\",\"action\",\"message\",\"requestMessageId\",\"timestamp\",\"tenantId\",\"createdAt\",\"updatedAt\";",
-      "where": "PL/pgSQL function populate_station_id() line 8 at RAISE"
-    },
-    "newVal": "<MISSING>"
-  },
-  {
-    "path": "$ws_ocpp.frames[1][4].details.parameters",
-    "oldVal": [
-      "CP_PARITY_1",
-      "hb-parity-1",
-      "cs",
-      1,
-      "ocpp2.0.1",
-      "Heartbeat",
-      "[2,\"hb-parity-1\",\"Heartbeat\",{}]",
-      "2026-12-07 12:13:19.979 +00:00",
-      1,
-      "2026-12-07 12:13:20.000 +00:00",
-      "2026-12-07 12:13:20.000 +00:00"
-    ],
-    "newVal": "<MISSING>"
-  },
-  {
-    "path": "$ws_ocpp.frames[1][4].details.parent",
-    "oldVal": {
-      "code": "P0001",
-      "file": "pl_exec.c",
-      "length": 194,
-      "line": "3911",
-      "name": "error",
-      "parameters": [
-        "CP_PARITY_1",
-        "hb-parity-1",
-        "cs",
-        1,
-        "ocpp2.0.1",
-        "Heartbeat",
-        "[2,\"hb-parity-1\",\"Heartbeat\",{}]",
-        "2026-12-07 12:13:19.979 +00:00",
-        1,
-        "2026-12-07 12:13:20.000 +00:00",
-        "2026-12-07 12:13:20.000 +00:00"
-      ],
-      "routine": "exec_stmt_raise",
-      "severity": "ERROR",
-      "sql": "INSERT INTO \"OCPPMessages\" (\"id\",\"ocppConnectionName\",\"correlationId\",\"origin\",\"state\",\"protocol\",\"action\",\"message\",\"timestamp\",\"tenantId\",\"createdAt\",\"updatedAt\") VALUES (DEFAULT,$1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING \"id\",\"stationId\",\"ocppConnectionName\",\"correlationId\",\"origin\",\"state\",\"protocol\",\"action\",\"message\",\"requestMessageId\",\"timestamp\",\"tenantId\",\"createdAt\",\"updatedAt\";",
-      "where": "PL/pgSQL function populate_station_id() line 8 at RAISE"
-    },
-    "newVal": "<MISSING>"
-  },
-  {
-    "path": "$ws_ocpp.frames[1][4].details.routine",
-    "oldVal": "<MISSING>",
-    "newVal": "exec_stmt_raise"
-  },
-  {
-    "path": "$ws_ocpp.frames[1][4].details.severity",
-    "oldVal": "<MISSING>",
-    "newVal": "ERROR"
-  },
-  {
-    "path": "$ws_ocpp.frames[1][4].details.sql",
-    "oldVal": "INSERT INTO \"OCPPMessages\" (\"id\",\"ocppConnectionName\",\"correlationId\",\"origin\",\"state\",\"protocol\",\"action\",\"message\",\"timestamp\",\"tenantId\",\"createdAt\",\"updatedAt\") VALUES (DEFAULT,$1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING \"id\",\"stationId\",\"ocppConnectionName\",\"correlationId\",\"origin\",\"state\",\"protocol\",\"action\",\"message\",\"requestMessageId\",\"timestamp\",\"tenantId\",\"createdAt\",\"updatedAt\";",
-    "newVal": "<MISSING>"
-  },
-  {
-    "path": "$ws_ocpp.frames[1][4].details.where",
-    "oldVal": "<MISSING>",
-    "newVal": "PL/pgSQL function populate_station_id() line 8 at RAISE"
+    "path": "$ws_ocpp.frames[1][2].currentTime",
+    "oldVal": "2026-12-07T12:36:21.341Z",
+    "newVal": "2026-12-07T12:36:21.349Z"
   }
 ]
 ```

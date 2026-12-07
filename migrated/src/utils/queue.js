@@ -246,6 +246,9 @@ export class RabbitMqReceiver {
   }
 
   async subscribe(identifier, actions, filter = {}) {
+    if (Array.isArray(actions) && actions.length === 0) {
+      return true;
+    }
     const ch = await this._channelManager.getChannel('receiver');
     if (!ch) return false;
     await ch.assertExchange(this._exchange, 'headers', { durable: false });

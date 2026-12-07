@@ -705,20 +705,24 @@ export class AbstractModule {
     if (!this._handler) return false;
     this._handler.module = this;
     try {
-      let success = await this._handler.subscribe(
-        `${this._eventGroup}_requests`,
-        requests,
-        {
-          origin: MessageOrigin.ChargingStation,
-          state: String(MessageState.Request),
-        },
-      );
-      success =
-        success &&
-        (await this._handler.subscribe(`${this._eventGroup}_responses`, responses, {
+      let success = true;
+      if (Array.isArray(requests) && requests.length > 0) {
+        success = await this._handler.subscribe(
+          `${this._eventGroup}_requests`,
+          requests,
+          {
+            origin: MessageOrigin.ChargingStation,
+            state: String(MessageState.Request),
+          },
+        );
+      }
+      if (Array.isArray(responses) && responses.length > 0) {
+        const respOk = await this._handler.subscribe(`${this._eventGroup}_responses`, responses, {
           origin: MessageOrigin.ChargingStation,
           state: String(MessageState.Response),
-        }));
+        });
+        success = success && respOk;
+      }
       return success;
     } catch (error) {
       this._logger.warn?.(`Handler subscription failed for ${this._eventGroup} module:`, error);

@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import express from 'express';
 import { OCPP_CallAction, OCPPVersion } from '../config/index.js';
-import { queryAll } from '../db/index.js';
+import { Op, queryAll } from '../db/index.js';
 import { ReverseGeocoder, OCCUPYING_STATUSES, getChargingStationsMap, selectStationsPage, toStationCard } from '../services/jakhar-ev/index.js';
 import { GlobalResponse } from '../utils/validation.js';
 import { asyncHandler, resolveCallerUserId } from './routeUtils.js';
@@ -348,10 +348,29 @@ export function createEvRouter(container) {
   router.get('/data/ev/invoices/view/:bookingId', viewInvoiceHandler);
 
   const getUserInvoicesHandler = asyncHandler(async (req, res) => {
-    const userId = req.params.userId || requireUserId(req);
-    const bookings = await models.Booking.findAll({ where: { userId }, order: [['createdAt', 'DESC']] });
-    const invoices = await models.BookingInvoice.findAll({ where: { userId }, order: [['createdAt', 'DESC']] }).catch(() => []);
-    return res.json({ userId, invoices, bookings });
+    const userId = req.params.userId || req.query?.userId || requireUserId(req);
+    const invoices = userId
+      ? await models.Invoice.findAll({ where: { userId }, orderBy: [['createdAt', 'DESC']] })
+      : [];
+    if (invoices.length === 0 && req.params.userId) {
+      const p = req.params.userId;
+      const singleInv = await models.Invoice.findOne({
+        where: {
+          [Op.or]: [
+            { id: p },
+            { invoiceNumber: p },
+            { invoiceNumber: `INV-${p}` },
+            { invoiceNumber: `INV-2026-${p.replace(/^INV-/, '')}` },
+            { bookingId: p },
+          ],
+        },
+      });
+      if (singleInv) {
+        const result = await invoiceService.getBookingInvoice(singleInv.bookingId || p, req.user || { id: resolveCallerUserId(req) });
+        return res.json(result);
+      }
+    }
+    return res.json(invoices);
   });
   router.get('/data/ev/invoices/user/:userId', getUserInvoicesHandler);
   router.get('/data/ev/invoices/:userId', getUserInvoicesHandler);

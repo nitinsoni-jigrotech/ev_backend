@@ -51,8 +51,12 @@ function tokenPairOf({
 }
 
 export class AuthV1Service {
-  constructor(deps) {
-    this.deps = deps;
+  constructor(deps = {}) {
+    this.deps = {
+      ...deps,
+      limiter: deps.limiter || deps.rateLimiter,
+      sms: deps.sms || deps.smsProvider,
+    };
   }
 
   async _query(sql, bind = {}, tx = null) {

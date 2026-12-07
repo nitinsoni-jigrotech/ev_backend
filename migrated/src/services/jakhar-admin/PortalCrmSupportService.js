@@ -2804,8 +2804,11 @@ export class PortalCrmSupportService {
       await query('ALTER TABLE "WebsiteQueries" ADD COLUMN IF NOT EXISTS "phone" VARCHAR(255)').catch(() => {});
     }
     const { name, email, phone, contactNumber, subject, message } = req?.body || {};
+    if (!name || !email || !subject || !message) {
+      throw createHttpError('Missing required fields: name, email, subject, message', 400);
+    }
     const userPhone = String(phone || contactNumber || '').trim();
-    const record = await WebsiteQuery.create({ name, email, phone: userPhone, subject, message });
+    const record = await WebsiteQuery.create({ id: crypto.randomUUID(), name, email, phone: userPhone, subject, message });
 
     const safeName = escapeHtml(name || '');
     const safeEmail = escapeHtml(email || '');

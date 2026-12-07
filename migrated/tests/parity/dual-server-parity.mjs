@@ -77,6 +77,59 @@ if (OLD_DB === sourceDb || NEW_DB === sourceDb) {
 
 const pgEnv = { ...process.env, PGPASSWORD: dbPass };
 
+async function setupParityRabbitVhosts(baseAmqpUrl) {
+  const parsed = new URL(baseAmqpUrl);
+  const user = decodeURIComponent(parsed.username || 'guest');
+  const pass = decodeURIComponent(parsed.password || 'guest');
+  const host = parsed.hostname || '127.0.0.1';
+  const auth = 'Basic ' + Buffer.from(`${user}:${pass}`).toString('base64');
+  const mgmtBase = `http://${host}:15672/api`;
+
+  for (const vhost of ['parity_old', 'parity_new']) {
+    const vRes = await fetch(`${mgmtBase}/vhosts/${encodeURIComponent(vhost)}`, {
+      method: 'PUT',
+      headers: { Authorization: auth, 'Content-Type': 'application/json' },
+      body: JSON.stringify({}),
+    });
+    if (!vRes.ok && vRes.status !== 204) {
+      throw new Error(`Failed creating RabbitMQ vhost ${vhost}: ${vRes.status}`);
+    }
+    const pRes = await fetch(`${mgmtBase}/permissions/${encodeURIComponent(vhost)}/${encodeURIComponent(user)}`, {
+      method: 'PUT',
+      headers: { Authorization: auth, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ configure: '.*', write: '.*', read: '.*' }),
+    });
+    if (!pRes.ok && pRes.status !== 204) {
+      throw new Error(`Failed setting RabbitMQ permissions on ${vhost}: ${pRes.status}`);
+    }
+  }
+  const makeUrl = (vhost) => {
+    const u = new URL(baseAmqpUrl);
+    u.pathname = `/${vhost}`;
+    return u.toString();
+  };
+  return { oldAmqpUrl: makeUrl('parity_old'), newAmqpUrl: makeUrl('parity_new') };
+}
+
+async function cleanupParityRabbitVhosts(baseAmqpUrl) {
+  try {
+    const parsed = new URL(baseAmqpUrl);
+    const user = decodeURIComponent(parsed.username || 'guest');
+    const pass = decodeURIComponent(parsed.password || 'guest');
+    const host = parsed.hostname || '127.0.0.1';
+    const auth = 'Basic ' + Buffer.from(`${user}:${pass}`).toString('base64');
+    const mgmtBase = `http://${host}:15672/api`;
+    for (const vhost of ['parity_old', 'parity_new']) {
+      await fetch(`${mgmtBase}/vhosts/${encodeURIComponent(vhost)}`, {
+        method: 'DELETE',
+        headers: { Authorization: auth },
+      }).catch(() => {});
+    }
+  } catch {
+    // ignore cleanup error
+  }
+}
+
 function cloneDatabase(dumpFile) {
   const rawDump = dumpFile + '.raw.sql';
   console.log(`[Parity] Dumping source DB "${sourceDb}" (read-only)...`);
@@ -217,7 +270,8 @@ async function inspectSeedIds(dbName) {
     const charger = await pick('SELECT id, "ocppId", "stationId", status FROM "Chargers" WHERE COALESCE(status, \'\') != \'Deleted\' LIMIT 1');
     const booking = await pick('SELECT id, "userId", "stationId", "chargerId", status FROM "Bookings" ORDER BY "createdAt" DESC NULLS LAST LIMIT 1');
     const invoice = await pick('SELECT id, "bookingId", "userId" FROM "Invoices" LIMIT 1');
-    const cs = await pick('SELECT id, "tenantId" FROM "ChargingStations" LIMIT 1');
+    const cs = await pick('SELECT id, "ocppConnectionName", "tenantId" FROM "ChargingStations" WHERE "isOnline" = false LIMIT 1')
+      || await pick('SELECT id, "ocppConnectionName", "tenantId" FROM "ChargingStations" LIMIT 1');
     const ticket = await pick('SELECT id, "userId" FROM "SupportTickets" LIMIT 1');
     return { evUser, adminUser, superAdmin, ownerUser, techUser, station, charger, booking, invoice, cs, ticket };
   } finally {
@@ -494,10 +548,12 @@ async function main() {
       AMQP_URL: amqpUrl,
     };
 
+    const { oldAmqpUrl, newAmqpUrl } = await setupParityRabbitVhosts(amqpUrl);
     console.log('[Parity] Starting Old Server (Fastify) on 18080 and New Server (Express) on 28080...');
     [oldHandle, newHandle] = await Promise.all([
       spawnServer('migrated/tests/parity/_oldServerWorker.mjs', 'PARITY_OLD_READY', {
         ...commonChildEnv,
+        AMQP_URL: oldAmqpUrl,
         DB_NAME: OLD_DB,
         PARITY_OLD_HTTP_PORT: String(OLD_HTTP),
         PARITY_OLD_WS_PORT_0: String(OLD_WS0),
@@ -507,6 +563,7 @@ async function main() {
       }),
       spawnServer('migrated/tests/parity/_newServerWorker.mjs', 'PARITY_NEW_READY', {
         ...commonChildEnv,
+        AMQP_URL: newAmqpUrl,
         DB_NAME: NEW_DB,
         PARITY_NEW_HTTP_PORT: String(NEW_HTTP),
         PARITY_NEW_WS_PORT_0: String(NEW_WS0),
@@ -530,7 +587,7 @@ async function main() {
     const bkId = seed.booking?.id || 'BK-1';
     const invId = seed.invoice?.id || 'INV-1';
     const csId = seed.cs?.id || 1;
-    const ocppName = seed.charger?.ocppId || 'CP_PARITY_1';
+    const ocppName = seed.cs?.ocppConnectionName || seed.charger?.ocppId || 'CP_PARITY_1';
 
     const evHeaders = { Authorization: `Bearer ${evToken}` };
     const adminHeaders = { Authorization: `Bearer ${adminToken}` };
@@ -649,7 +706,7 @@ async function main() {
       { name: 'GET /data/ev/policy', source: 'Vitest', method: 'GET', reqPath: '/data/ev/policy', headers: evHeaders },
       { name: 'GET /data/ev/payment-gateways', source: 'Vitest', method: 'GET', reqPath: '/data/ev/payment-gateways', headers: evHeaders },
       { name: 'GET /data/public/contact-info', source: 'Swagger', swaggerKey: 'GET /data/public/contact-info', method: 'GET', reqPath: '/data/public/contact-info' },
-      { name: 'POST /data/public/queries', source: 'Swagger', swaggerKey: 'POST /data/public/queries', method: 'POST', reqPath: '/data/public/queries', body: { name: 'Parity Probe', email: 'probe@example.com', phone: '9876543210', message: 'Parity query check' }, volatileIds: true },
+      { name: 'POST /data/public/queries', source: 'Swagger', swaggerKey: 'POST /data/public/queries', method: 'POST', reqPath: '/data/public/queries', body: { name: 'Parity Probe', email: 'probe@example.com', phone: '9876543210', subject: 'Parity Query', message: 'Parity query check' }, volatileIds: true },
 
       // --- Swagger Admin / SuperAdmin / CRM ---
       { name: 'GET /data/admin/chargers/status', source: 'Swagger', swaggerKey: 'GET /data/admin/chargers/status', method: 'GET', reqPath: '/data/admin/chargers/status', headers: adminHeaders },
@@ -804,9 +861,10 @@ async function main() {
     await runHttpCase({ name: 'Postman EV 6. GET /data/ev/charging/:bookingId/past', source: 'Postman/EV', method: 'GET', reqPath: `/data/ev/charging/${encodeURIComponent(bkId)}/past`, headers: evHeaders });
 
     // --- WebSocket & Socket.IO Frame Parity ---
+    const knownOcppTarget = seed.cs?.ocppConnectionName || 'CP_PARITY_1';
     const [ocppOld, ocppNew] = await Promise.all([
-      testOcppWs(`ws://127.0.0.1:${OLD_WS0}`, 'CP_PARITY_1'),
-      testOcppWs(`ws://127.0.0.1:${NEW_WS0}`, 'CP_PARITY_1'),
+      testOcppWs(`ws://127.0.0.1:${OLD_WS0}`, knownOcppTarget),
+      testOcppWs(`ws://127.0.0.1:${NEW_WS0}`, knownOcppTarget),
     ]);
     const ocppDiffs = diffValues(
       normalizeValue(ocppOld, '', true),
@@ -814,10 +872,10 @@ async function main() {
       '$ws_ocpp',
     );
     results.push({
-      name: 'WS OCPP 2.0.1 BootNotification + Heartbeat',
+      name: `WS OCPP 2.0.1 BootNotification + Heartbeat (${knownOcppTarget})`,
       source: 'WebSocket/OCPP',
       method: 'WS',
-      path: '/CP_PARITY_1 (8081)',
+      path: `/${knownOcppTarget} (8081)`,
       swaggerKey: null,
       match: ocppDiffs.length === 0,
       oldStatus: ocppOld.error ? 'ERROR' : 'OK',
@@ -944,6 +1002,7 @@ async function main() {
     console.log(`Report written to ${mdReportPath}`);
   } finally {
     await Promise.all([stopServer(oldHandle), stopServer(newHandle)]);
+    await cleanupParityRabbitVhosts(amqpUrl);
     cleanupDatabases();
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }

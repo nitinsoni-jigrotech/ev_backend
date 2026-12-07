@@ -21,7 +21,16 @@ Branch: `migration/nodejs-express`
 | websockets | done | OCPP WebSocketNetworkConnection (ws), Socket.IO (/socket.io), EV Live Charging WS |
 | app-entry | done | Express app assembly, startup self-healing, graceful shutdown |
 | infra-native | done | .env.example, ecosystem.config.js (single fork, `APP_NAME=all`), start/stop scripts (`sh`/`ps1`), Nginx WS/Socket.IO config, `create-new-db` (`pg_dump --schema-only` + manual opt-in data copy), `001_schema.sql`, `002_seed_defaults.sql`, `003_optional_data_copy_post.sql`, port & native setup docs in `README.md`, `initDbPool`/graceful shutdown fixes (`tests/infra-native.test.js` 9/9 pass) |
-| parity-verification | done | End-to-end mocked suite (`tests/parity/parity-e2e.test.js`, `tests/parity-verification.test.js`) + Phase 4 dual-server parity suite (`tests/parity/dual-server-parity.mjs`) run against cloned DBs (`jakhar_parity_old` vs `jakhar_parity_new`): 131 tested, 65 matches, 66 mismatches (`tests/parity/PARITY_REPORT.md`) |
+| parity-verification | done | End-to-end mocked suite (`tests/parity/parity-e2e.test.js`, `tests/parity-verification.test.js`) + Phase 4 dual-server parity suite (`tests/parity/dual-server-parity.mjs`) run against cloned DBs (`jakhar_parity_old` vs `jakhar_parity_new`): Group 1 fixed -> 139 tested, 73 matches, 66 mismatches (`tests/parity/PARITY_REPORT.md`) |
+
+---
+
+## Phase 4 Parity Fix Progress
+- **Group 1 (Done):**
+  - Fixed `TenantModule` empty-actions wildcard RabbitMQ queue binding (`src/utils/queue.js`, `src/services/core-ocpp/base.js`) and isolated dual-server parity RabbitMQ vhosts (`parity_old`/`parity_new` in `tests/parity/dual-server-parity.mjs`) — OCPP 2.0.1 `BootNotification` + `Heartbeat` on `CHG-A2` now succeed on both servers (`[3, ..., Accepted]`, only `currentTime` differs by ms).
+  - Fixed `AuthV1Service` dependency wiring (`limiter`, `sms`, `AUTH_V1_TEST_NUMBERS` in `src/routes/routeUtils.js`, fallback normalization in `src/services/jakhar-auth/AuthV1Service.js`) — `POST /v1/auth/otp/request` + full `/v1/auth` flow now match (`200`).
+  - Fixed `GET /data/ev/invoices` (`models.Invoice` instead of undefined `models.BookingInvoice`, returning array matching `EvAppDataApi.ts` in `src/routes/evRouter.js`) — now matches (`200`).
+  - Fixed `POST /data/public/queries` 500 (`id: crypto.randomUUID()` + 400 required-field validation in `src/services/jakhar-admin/PortalCrmSupportService.js`) — no longer 500 (returns `200`; Old Fastify returns `404`).
 
 ---
 
