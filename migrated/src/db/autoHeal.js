@@ -60,11 +60,6 @@ export const AUTO_HEAL_STATEMENTS = [
   'ALTER TABLE "Chargers" ADD COLUMN IF NOT EXISTS "timeBasedPricing" BOOLEAN;',
   'ALTER TABLE "Chargers" ADD COLUMN IF NOT EXISTS "pricingModel" VARCHAR(255);',
   'ALTER TABLE "Chargers" ADD COLUMN IF NOT EXISTS "currency" VARCHAR(255);',
-
-  // EvAppDataApi.ts reconcileOrphanedSessionsOnStartup() Bookings columns
-  'ALTER TABLE "Bookings" ADD COLUMN IF NOT EXISTS "linkedTxDbId" INTEGER;',
-  'ALTER TABLE "Bookings" ADD COLUMN IF NOT EXISTS "finalMeterReceived" BOOLEAN DEFAULT false;',
-  'ALTER TABLE "Bookings" ADD COLUMN IF NOT EXISTS "reversed" BOOLEAN DEFAULT false;',
 ];
 
 export async function runAutoHeal(logger = console, queryFn = query) {

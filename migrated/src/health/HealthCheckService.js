@@ -89,10 +89,11 @@ export class HealthCheckService {
       }
     }
 
-    checks.cache = await this._checkCache();
+    const [cacheStatus, dbStatus] = await Promise.all([this._checkCache(), this._checkDatabase()]);
+    checks.cache = cacheStatus;
     if (checks.cache.status === 'fail') pass = false;
 
-    checks.database = await this._checkDatabase();
+    checks.database = dbStatus;
     if (checks.database.status === 'fail') pass = false;
 
     return { checks, pass };

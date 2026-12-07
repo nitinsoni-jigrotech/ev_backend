@@ -1,7 +1,6 @@
-import fs from 'node:fs';
 import path from 'node:path';
 import express from 'express';
-import { asyncHandler, resolveCallerUserId } from './routeUtils.js';
+import { asyncHandler, resolveCallerUserId, sendFirstExistingHtml } from './routeUtils.js';
 
 export function createPayuRouter(container) {
   const router = express.Router();
@@ -156,20 +155,19 @@ export function createPayuRouter(container) {
   router.post('/data/ev/payment/cron/reconcile-pending', reconcileHandler);
 
   // Payment tester static HTML helpers
-  router.get('/payment_tester.html', (_req, res) => {
-    const candidates = [
-      path.resolve(process.cwd(), 'apps/Server/public/payment_tester.html'),
-      path.resolve(process.cwd(), 'public/payment_tester.html'),
-      path.resolve(process.cwd(), 'payment_tester.html'),
-    ];
-    for (const p of candidates) {
-      if (fs.existsSync(p)) {
-        res.type('text/html');
-        return res.send(fs.readFileSync(p, 'utf8'));
-      }
-    }
-    return res.status(404).json({ error: 'payment_tester.html file not found on server disk.' });
-  });
+  router.get(
+    '/payment_tester.html',
+    asyncHandler(async (_req, res) => {
+      const candidates = [
+        path.resolve(process.cwd(), 'apps/Server/public/payment_tester.html'),
+        path.resolve(process.cwd(), 'public/payment_tester.html'),
+        path.resolve(process.cwd(), 'payment_tester.html'),
+      ];
+      return sendFirstExistingHtml(res, candidates, () =>
+        res.status(404).json({ error: 'payment_tester.html file not found on server disk.' }),
+      );
+    }),
+  );
   router.get('/payment_tester', (_req, res) => res.redirect('/payment_tester.html'));
   router.get('/payu-test', (_req, res) => res.status(200).json({ status: 'payu-test-ready' }));
   router.get('/payout-test', (_req, res) => res.status(200).json({ status: 'payout-test-ready' }));

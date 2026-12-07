@@ -27,6 +27,9 @@ export function createPoolConfig(dbConfig) {
     min: poolOpts.min ?? 2,
     idleTimeoutMillis: poolOpts.idle ?? 30000,
     connectionTimeoutMillis: poolOpts.acquire ?? 10000,
+    ...(poolOpts.statementTimeoutMs ? { statement_timeout: poolOpts.statementTimeoutMs } : {}),
+    ...(poolOpts.queryTimeoutMs ? { query_timeout: poolOpts.queryTimeoutMs } : {}),
+    ...(poolOpts.allowExitOnIdle !== undefined ? { allowExitOnIdle: Boolean(poolOpts.allowExitOnIdle) } : {}),
   };
   if (dbConfig.ssl?.require) {
     config.ssl = {
@@ -116,7 +119,6 @@ export async function withTransaction(fn, options = {}) {
   const pool = options.pool || getDbPool();
   const client = await pool.connect();
   try {
-    await client.query('BEGIN');
     if (options.isolationLevel) {
       const allowed = new Set([
         'READ COMMITTED',
@@ -127,7 +129,9 @@ export async function withTransaction(fn, options = {}) {
       if (!allowed.has(level)) {
         throw new Error(`Unsupported isolation level: ${options.isolationLevel}`);
       }
-      await client.query(`SET TRANSACTION ISOLATION LEVEL ${level}`);
+      await client.query(`BEGIN ISOLATION LEVEL ${level}`);
+    } else {
+      await client.query('BEGIN');
     }
     const result = await fn(client);
     await client.query('COMMIT');

@@ -1,3 +1,4 @@
+import fs from 'node:fs/promises';
 import { DEFAULT_TENANT_ID } from '../config/index.js';
 import { getJwtSecret } from '../config/index.js';
 import { verifyJwtToken } from '../middleware/authMiddleware.js';
@@ -77,6 +78,19 @@ export function parseOcppIdentifiers(query = {}) {
   const tenantId = query.tenantId !== undefined ? Number(query.tenantId) : DEFAULT_TENANT_ID;
   const callbackUrl = query.callbackUrl ? String(query.callbackUrl) : undefined;
   return { identifiers, tenantId: Number.isNaN(tenantId) ? DEFAULT_TENANT_ID : tenantId, callbackUrl };
+}
+
+export async function sendFirstExistingHtml(res, candidatePaths, onNotFound) {
+  for (const filePath of candidatePaths) {
+    try {
+      const html = await fs.readFile(filePath, 'utf8');
+      res.type('text/html');
+      return res.send(html);
+    } catch (err) {
+      if (err?.code !== 'ENOENT') throw err;
+    }
+  }
+  return onNotFound();
 }
 
 export function normalizeUploadedRequestFiles(req) {

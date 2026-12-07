@@ -94,19 +94,28 @@ export class BaseRepository extends EventEmitter {
   }
 
   async findAndCountAll(options = {}) {
-    const rows = await this.findAll(options);
-    const count = await this.count({ where: options.where || {}, unscoped: options.unscoped, transaction: options.transaction });
+    const countOpts = {
+      where: options.where || {},
+      unscoped: options.unscoped,
+      transaction: options.transaction,
+    };
+    if (options.transaction) {
+      const rows = await this.findAll(options);
+      const count = await this.count(countOpts);
+      return { rows, count };
+    }
+    const [rows, count] = await Promise.all([this.findAll(options), this.count(countOpts)]);
     return { rows, count };
   }
 
   async count(options = {}) {
     const where = this._mergeDefaultScope(options.where || {}, options.unscoped);
-    const { sql: whereSql, params } = buildSelect(this.tableName, { where }).sql.includes(' WHERE ')
-      ? (() => {
-          const built = buildSelect(this.tableName, { where });
-          return { sql: built.sql.replace(/^SELECT \* FROM/, 'SELECT COUNT(*)::int AS cnt FROM'), params: built.params };
-        })()
-      : { sql: `SELECT COUNT(*)::int AS cnt FROM ${quoteIdent(this.tableName)}`, params: [] };
+    const built = buildSelect(this.tableName, { where });
+    const hasWhere = built.sql.includes(' WHERE ');
+    const whereSql = hasWhere
+      ? built.sql.replace(/^SELECT \* FROM/, 'SELECT COUNT(*)::int AS cnt FROM')
+      : `SELECT COUNT(*)::int AS cnt FROM ${quoteIdent(this.tableName)}`;
+    const params = hasWhere ? built.params : [];
     const row = await queryOne(whereSql, params, options.transaction || null);
     return Number(row?.cnt ?? 0);
   }

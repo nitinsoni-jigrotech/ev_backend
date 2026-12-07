@@ -1,10 +1,9 @@
-import fs from 'node:fs';
 import path from 'node:path';
 import express from 'express';
 import { queryOne } from '../db/index.js';
 import { SimpleRateLimiter } from '../utils/rateLimiter.js';
 import { buildCheckAppVersionResult, parsePlatform } from '../utils/validation.js';
-import { asyncHandler } from './routeUtils.js';
+import { asyncHandler, sendFirstExistingHtml } from './routeUtils.js';
 
 export function createHealthRouter(container) {
   const router = express.Router();
@@ -57,20 +56,17 @@ export function createHealthRouter(container) {
   router.get('/health/live', handleLiveness);
   router.get('/health/ready', handleReadiness);
 
-  router.get('/advanced_simulator', (_req, res) => {
-    const possiblePaths = [
-      path.resolve(process.cwd(), 'advanced_simulator.html'),
-      path.resolve(process.cwd(), 'uploads/advanced_simulator.html'),
-      path.resolve(process.cwd(), 'apps/Server/uploads/advanced_simulator.html'),
-    ];
-    for (const filePath of possiblePaths) {
-      if (fs.existsSync(filePath)) {
-        res.type('text/html');
-        return res.send(fs.readFileSync(filePath, 'utf8'));
-      }
-    }
-    return res.status(404).send('Simulator HTML not found');
-  });
+  router.get(
+    '/advanced_simulator',
+    asyncHandler(async (_req, res) => {
+      const possiblePaths = [
+        path.resolve(process.cwd(), 'advanced_simulator.html'),
+        path.resolve(process.cwd(), 'uploads/advanced_simulator.html'),
+        path.resolve(process.cwd(), 'apps/Server/uploads/advanced_simulator.html'),
+      ];
+      return sendFirstExistingHtml(res, possiblePaths, () => res.status(404).send('Simulator HTML not found'));
+    }),
+  );
 
   router.get(
     '/api/Common/CheckAppVersion',

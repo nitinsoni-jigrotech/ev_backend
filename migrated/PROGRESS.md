@@ -21,7 +21,103 @@ Branch: `migration/nodejs-express`
 | websockets | done | OCPP WebSocketNetworkConnection (ws), Socket.IO (/socket.io), EV Live Charging WS |
 | app-entry | done | Express app assembly, startup self-healing, graceful shutdown |
 | infra-native | done | .env.example, ecosystem.config.js (single fork, `APP_NAME=all`), start/stop scripts (`sh`/`ps1`), Nginx WS/Socket.IO config, `create-new-db` (`pg_dump --schema-only` + manual opt-in data copy), `001_schema.sql`, `002_seed_defaults.sql`, `003_optional_data_copy_post.sql`, port & native setup docs in `README.md`, `initDbPool`/graceful shutdown fixes (`tests/infra-native.test.js` 9/9 pass) |
-| parity-verification | done | End-to-end API, AuthV1, EV/PayU/Invoice, Portal, Source Bugs & WS parity suite (`tests/parity/parity-e2e.test.js`, `tests/parity-verification.test.js`), plus `RepositoryStore`, `evRouter /v1/stations` & `ocppRouter` wiring fixes |
+| parity-verification | done | End-to-end mocked suite (`tests/parity/parity-e2e.test.js`, `tests/parity-verification.test.js`) + Phase 4 dual-server parity suite (`tests/parity/dual-server-parity.mjs`) run against cloned DBs (`jakhar_parity_old` vs `jakhar_parity_new`): 131 tested, 65 matches, 66 mismatches (`tests/parity/PARITY_REPORT.md`) |
+
+---
+
+## Phase 4 Optimization Notes
+- `src/db/pool.js`: Added optional `statementTimeoutMs`, `queryTimeoutMs`, and `allowExitOnIdle` pool config fields; combined `BEGIN ISOLATION LEVEL <level>` into a single DB round-trip in `withTransaction`.
+- `src/db/autoHeal.js`: Removed 3 duplicate `Bookings` `ALTER TABLE` statements (`linkedTxDbId`, `finalMeterReceived`, `reversed`).
+- `src/models/BaseRepository.js`: Removed duplicate `buildSelect()` call in `count()`; parallelized `findAll()` and `count()` via `Promise.all` in `findAndCountAll()` when not sharing a transaction client.
+- `src/health/HealthCheckService.js`: Parallelized `_checkCache()` and `_checkDatabase()` via `Promise.all` in `_checkConnections()`.
+- `src/routes/routeUtils.js`, `healthRouter.js`, `payuRouter.js`: Extracted shared async `sendFirstExistingHtml()` using `fs.promises.readFile` for `/advanced_simulator` and `/payment_tester.html`.
+
+---
+
+## Parity Mismatches
+*(Observed verbatim by running `node migrated/tests/parity/dual-server-parity.mjs` against `apps/Server` on port `18080` / DB `jakhar_parity_old` and `migrated` on port `28080` / DB `jakhar_parity_new`, both restored from the same read-only `citrine` dump. Full JSON diffs saved in `tests/parity/PARITY_REPORT.md` & `tests/parity/PARITY_REPORT.json`. Not fixed silently — awaiting instruction.)*
+
+### Summary
+- **Total Endpoints & WebSocket Flows Tested:** 131 (Swagger + Postman + Vitest + WebSocket/Socket.IO)
+- **Matches:** 65
+- **Mismatches:** 66
+- **Untested Swagger Operations:** 129 / 176 (listed in `tests/parity/PARITY_REPORT.md`)
+
+### 1. New-Server 500s / Runtime Errors (3)
+1. `POST /v1/auth/otp/request` — Old `200` (`{ data: { challengeId, expiresIn: 300, resendAvailableIn: 30 } }`) vs New `500` (`Cannot read properties of undefined (reading 'cooldown')`).
+2. `GET /data/ev/invoices` — Old `200` (`{ data: [] }`) vs New `500` (`Cannot read properties of undefined (reading 'findAll')`).
+3. `POST /data/public/queries` — Old `404` (`Route POST:/data/public/queries not found`) vs New `500` (`null value in column "id" of relation "WebsiteQueries" violates not-null constraint`).
+
+### 2. WebSocket & Socket.IO Frame Mismatches (3)
+4. `WS /CP_PARITY_1` (`ws://127.0.0.1:18081` vs `:28081`, OCPP 2.0.1 `BootNotification` + `Heartbeat`) — Old `[3, "boot-parity-1", { status: "Accepted", interval: 60, currentTime }]` vs New `[4, "boot-parity-1", "InternalError", ..., { code: "P0001" }]`.
+5. `WS /socket.io/?EIO=4&transport=websocket` (`/station-screen`) — Old errored (`Invalid WebSocket frame: RSV1 must be clear`) vs New emitted `42/station-screen,["connected",{"status":"ok","stationId":"all"}]`.
+6. `WS /data/ev/charging/cd6705f8-2dc9-4c74-bf66-f852358820df/socket` — Initial telemetry frame differs on `elapsedSecs` (`22` vs `0`) / `elapsedFormatted` (`"00:22"` vs `"00:00"`).
+
+### 3. Routes Missing on New Server (`200` Old vs `404` New) (10)
+7. `GET /data/ocpprouter/systemConfig` — Old `200` vs New `404`.
+8. `GET /data/certificates/systemConfig` — Old `200` vs New `404`.
+9. `GET /data/configuration/boot?ocppConnectionName=CP180&tenantId=1` — Old `200` vs New `404`.
+10. `GET /data/configuration/systemConfig` — Old `200` vs New `404`.
+11. `GET /data/evdriver/systemConfig` — Old `200` vs New `404`.
+12. `GET /data/monitoring/variableAttribute?ocppConnectionName=CP180&tenantId=1` — Old `200` vs New `404`.
+13. `GET /data/monitoring/systemConfig` — Old `200` vs New `404`.
+14. `GET /data/transactions/transaction?ocppConnectionName=CP180&transactionId=TX-MISSING&tenantId=1` — Old `200` vs New `404`.
+15. `GET /data/transactions/systemConfig` — Old `200` vs New `404`.
+16. `GET /data/superadmin/masters/locations` — Old `200 { data: [] }` vs New `404`.
+
+### 4. Status Code, Auth, Middleware & Bug-Preservation Mismatches (10)
+17. `GET /.env` — Both `403`, Old `{ message: "Access Denied" }` vs New `{ success: false, statusCode: 403, message: "Forbidden" }`.
+18. `GET /uploads/stations/nonexistent-parity.png` — Both `302`, Old empty body/`content-type` vs New `text/plain` `Found. Redirecting to ...`.
+19. `GET /api/technician/faults` (unauth) — Both `401`, Old `{ message: "Missing or invalid authorization header" }` vs New `{ success: false, statusCode: 401, message: "Authentication required" }`.
+20. `GET /data/evdriver/localListVersion?ocppConnectionName=CP180&tenantId=1` — Old `500` vs New `200 null`.
+21. `GET /user/bookings` — Old `404` vs New `200` (Express rewrite works; Fastify `onRequest` rewrite runs after route match).
+22. `GET /api/v1/user/bookings` — Old `404` vs New `200`.
+23. `GET /v1/user/bookings` — Old `404` vs New `200`.
+24. `GET /data/ev/bookings/cd6705f8-2dc9-4c74-bf66-f852358820df` — Old `200` vs New `403 Forbidden` (ownership check on another user's booking).
+25. `GET /data/ev/bookings/cd6705f8-2dc9-4c74-bf66-f852358820df/detail` — Old `200` vs New `403 Forbidden`.
+26. `GET /data/public/contact-info` — Old `401 Unauthorized` vs New `200`.
+27. `GET /api/station-owner/stations/requests` — Old `500 { message: "request is not defined" }` (documented source bug) vs New `200 []`.
+
+### 5. OCPP, EV, Admin, SuperAdmin, Owner & Screen Payload / Ordering Diffs (39)
+28. `GET /data/sampleAis/hello` — Old `{ message: "Hello from Sample AIS (CitrineOS core module)", success: true }` vs New `"Hello from SampleAisModule!"`.
+29. `GET /data/ocpprouter/websocket` — Old 2 items (`127.0.0.1:18081/18082`) vs New 4 items (`0.0.0.0:8081/8082` + extra fields).
+30. `POST /ocpp/2.0.1/configuration/triggerMessage?identifier=CP_PARITY_MISSING&tenantId=1` — Old returns array `[{ success: false, payload }]` vs New returns object `{ success: false, payload }`.
+31. `POST /ocpp/1.6/configuration/triggerMessage?identifier=CP_PARITY_MISSING&tenantId=1` — Old array `[...]` vs New object `{...}`.
+32. `POST /ocpp/2.1/configuration/triggerMessage?identifier=CP_PARITY_MISSING&tenantId=1` — Old array `[...]` vs New object `{...}`.
+33. `POST /ocpp/2.0.1/reporting/getBaseReport?identifier=CP_PARITY_MISSING&tenantId=1` — Old array `[...]` vs New object `{...}`.
+34. `POST /ocpp/2.0.1/evdriver/getLocalListVersion?identifier=CP_PARITY_MISSING&tenantId=1` — Old array `[...]` vs New object `{...}`.
+35. `GET /v1/stations?page=1&limit=5` — New adds `Cache-Control: no-store`; `totalItems` (`12` vs `16`) and `availabilityLabel` differ.
+36. `GET /data/ev/stations` — Old `data: { pagination, stations }` + `message: "Stations fetched successfully"` vs New `data: [...]` + `message: "Success"`.
+37. `GET /data/ev/stations/filter?minPower=10` — Old `pageSize: 10, totalItems: 13` vs New `pageSize: 20, totalItems: 16`.
+38. `GET /data/ev/stations/STN-C-SCHEME` — `chargers[]`/`connectors[]` schema fields differ (`availabilityLabel`/`chargerId` vs `available`/`availableSlots`).
+39. `GET /data/ev/stations/STN-C-SCHEME/chargers` — New includes `chargerType: null`, `online: false`.
+40. `GET /data/ev/stations/STN-C-SCHEME/slots` — Old `{ dates: [...] }` (4 slots) vs New `{ chargerId, slots: [...] }` (24 slots).
+41. `POST /data/ev/qr/scan` — Both `400`; Old AJV error (`body must have required property 'payload'` + `errors[]`) vs New `{ message: "No QR payload provided" }`.
+42. `GET /data/ev/home` — `nearbyStations[].availabilityLabel` slot counts differ (`0/1` vs `0/2`, `0/0` vs `0/20`).
+43. `GET /data/ev/bookings` — Old `data: { data: [], pagination: ... }` vs New `data: []`.
+44. `GET /data/ev/sessions/cd6705f8-2dc9-4c74-bf66-f852358820df/completed-summary` — New includes extra `Bookings` fields (`actualAmount`, `adminCommissionAmount`, etc.).
+45. `GET /data/ev/wallet/payment-methods` — Old `{ moreOptions, recommended, upi }` vs New `{ methods: [...] }`.
+46. `GET /data/ev/notifications` — Old `message: "Notifications fetched successfully"` vs New `message: "Success"`.
+47. `GET /data/ev/notifications/unread-count` — Old `message: "Unread count fetched"` vs New `message: "Success"`.
+48. `GET /data/ev/settings` — Old `{ counts: ... }` vs New `{ biometricEnabled, emailNotifications, hasMpin, ... }`.
+49. `GET /data/ev/info/support` — Old includes `data.support: { email, hours, phone }` vs New omits `support`.
+50. `GET /data/ev/info/terms` — Old JSON GlobalResponse body vs New empty body `""`.
+51. `GET /data/ev/info/privacy` — Old JSON GlobalResponse body vs New empty body `""`.
+52. `GET /data/ev/policy` (missing `key`) — Both `400`; Old AJV `{ errors, message: "querystring must have required property 'key'" }` vs New `{ message: "Key parameter is required" }`.
+53. `GET /data/admin/finance/revenue` — Minor IEEE-754 float tail diff (`70422.91583999999` vs `70422.91584000005`, `2941.45` vs `2941.4500000000003`).
+54. `GET /data/admin/finance/settlements` — Row ordering differs (`amount: 987.17` vs `800`).
+55. `GET /data/admin/finance/wallets` — Row ordering differs (`13.94` vs `1315.7`).
+56. `GET /data/admin/finance/refunds` — Row ordering differs (`8.23` vs `1315.7`).
+57. `GET /data/admin/operations/bookings` — Row ordering differs (`113.94` vs `91.77`).
+58. `GET /data/admin/operations/tickets` — Row ordering differs (`assignedTo: TEC_001` vs `null`).
+59. `GET /data/admin/settings/profile` — `profile.avatar` host port (`18080` vs `28080`) and `lastLogin` ms diff.
+60. `GET /data/admin/requests` — New includes explicit `null` columns (`aadhaarCard`, `addressProof`, etc.) omitted in Old.
+61. `GET /data/superadmin/finance/settlements` — Row ordering differs (`987.17` vs `800`).
+62. `GET /data/superadmin/finance/wallets` — Old `{ platformWallet, transactions... }` vs New bare array `[...]`.
+63. `GET /data/superadmin/finance/refunds` — Old `{ data: [...] }` vs New bare array `[...]`.
+64. `GET /api/station-owner/stations` — New includes explicit `null` columns (`aadhaarCard`, etc.) omitted in Old.
+65. `GET /api/station-owner/chargers` — New includes `chargerType: "DC"` omitted in Old.
+66. `GET /api/station-screen/STN-C-SCHEME/full-details` — `bookings[0]` includes extra DB columns on New (`adminCommissionAmount`, `amountReserved`, etc.).
 
 ---
 
