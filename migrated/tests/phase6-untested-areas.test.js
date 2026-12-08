@@ -13,7 +13,7 @@ import jwt from 'jsonwebtoken';
 import forge from 'node-forge';
 import { WebSocket } from 'ws';
 
-import { setDbPool } from '../src/db/index.js';
+import { Op, setDbPool } from '../src/db/index.js';
 import { MemoryCache } from '../src/utils/cache.js';
 import { CryptoUtils } from '../src/utils/crypto.js';
 import { RepositoryStore } from '../src/models/index.js';
@@ -443,9 +443,13 @@ describe('Phase 6 Group C: Previously Untested Areas', () => {
       });
       setDbPool(pool);
 
+      const emittedSessions = [];
       const models = {
         Booking: {
-          findAll: async ({ where }) => (where?.status === 'active' ? activeBookings : upcomingBookings),
+          findAll: async ({ where }) =>
+            (where?.status === 'active' || (Array.isArray(where?.status?.[Op.in]) && where.status[Op.in].includes('active')))
+              ? activeBookings
+              : upcomingBookings,
           findByPk: async (id) => [...activeBookings, ...upcomingBookings].find((b) => b.id === id) || null,
           updateByPk: async (id, patch) => { updates.push({ id, patch }); return { id, ...patch }; },
         },
@@ -466,6 +470,7 @@ describe('Phase 6 Group C: Previously Untested Areas', () => {
         models,
         repos,
         cache: new MemoryCache(),
+        liveSessionEmitter: { emitSessionUpdate: (payload) => emittedSessions.push(payload) },
         evBookingService: { stopCharging: async (id) => { stoppedId = id; } },
         sendPushNotification: async () => ({ sent: true }),
         logger: silentLogger,
@@ -482,9 +487,14 @@ describe('Phase 6 Group C: Previously Untested Areas', () => {
       await cron.runOfferScheduleCron();
       await cron.runNotificationScheduleCron();
 
-      // checkAndCancelExpiredBookings requires READ_ONLY_DB !== 'true'
+      // checkAndCancelExpiredBookings + 5s live-session simulation tick require READ_ONLY_DB !== 'true'
       process.env.READ_ONLY_DB = 'false';
       await cron.checkAndCancelExpiredBookings();
+      const liveTickRes = await cron.runLiveSessionSimulationTick();
+      assert.equal(liveTickRes.checked, 1);
+      assert.equal(liveTickRes.updated, 1);
+      assert.ok(updates.some((u) => u.id === 'bk-stale' && u.patch?.durationMinutes >= 299));
+      assert.ok(emittedSessions.some((e) => e.sessionId === 'bk-stale' && e.duration >= 299));
       process.env.READ_ONLY_DB = 'true';
 
       // Tuesday IST skips when force=false; Monday IST executes cleanly

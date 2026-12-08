@@ -5,6 +5,9 @@ import { MemoryCache } from '../../utils/cache.js';
 import { sendEmailCustom } from '../../utils/email.js';
 import { escapeHtml } from '../../utils/escape.js';
 import { sendPushNotification } from '../../utils/firebase.js';
+import { liveSessionEmitter } from '../../utils/validation.js';
+import { calculateSessionMetrics } from '../jakhar-ev/EvStationService.js';
+import { formatLiveTelemetryPayload } from '../../websockets/evLiveChargingWs.js';
 import {
   calculateSettlementPayoutFees,
   computePartnerSettlementBalance,
@@ -22,8 +25,9 @@ export class CronJobsService {
     this.models = deps.models || createJakharModels(this.logger);
     this.repos = deps.repos || new RepositoryStore(this.logger);
     this.cache = deps.cache || new MemoryCache();
-    this.liveSessionEmitter = deps.liveSessionEmitter || null;
+    this.liveSessionEmitter = deps.liveSessionEmitter || liveSessionEmitter;
     this.evBookingService = deps.evBookingService || null;
+    this.stationOwnerService = deps.stationOwnerService || null;
     this.sendPushNotificationFn = deps.sendPushNotification || sendPushNotification;
     this.sendEmailCustomFn = deps.sendEmailCustom || sendEmailCustom;
     this.sent30MinReminders = new Set();
@@ -452,6 +456,65 @@ export class CronJobsService {
       }
     } catch {
       // silent fallback
+    }
+  }
+
+  /**
+   * 5-second live-session updater matching apps/Server/src/stationOwner/routes.ts:
+   * runs expired no-show cancellation and refreshes Booking.durationMinutes + live telemetry
+   * for active/ongoing/Charging sessions.
+   */
+  async runLiveSessionSimulationTick() {
+    await this.checkAndCancelExpiredBookings();
+    if (process.env.READ_ONLY_DB === 'true') return { checked: 0, updated: 0 };
+
+    const { Booking } = this.models;
+    try {
+      const activeBookings = await Booking.findAll({
+        where: {
+          status: { [Op.in]: ['active', 'ongoing', 'Charging'] },
+        },
+      });
+
+      let updated = 0;
+      for (const b of activeBookings) {
+        if (this.stationOwnerService?.isSessionStopped?.(b.id)) continue;
+
+        const power = Number(b.power || 0);
+        const newEnergy = Number(b.energy || 0);
+        let durationMinutes = b.durationMinutes || 0;
+        if (b.startTime) {
+          const diffMs = Date.now() - new Date(b.startTime).getTime();
+          durationMinutes = Math.max(0, Math.floor(diffMs / 60000));
+        }
+
+        if (Number(b.durationMinutes || 0) !== durationMinutes) {
+          await Booking.updateByPk(b.id, { durationMinutes });
+          updated += 1;
+        }
+
+        const bUpdated = { ...b, durationMinutes };
+        const updatedMetrics = calculateSessionMetrics(bUpdated);
+        const activeChargePercent = updatedMetrics.percentComplete;
+        const liveTelemetry = formatLiveTelemetryPayload(bUpdated, updatedMetrics);
+
+        this.liveSessionEmitter?.emitSessionUpdate?.({
+          sessionId: b.id,
+          energy: Number(newEnergy.toFixed(2)),
+          power,
+          duration: durationMinutes,
+          status: 'charging',
+          chargePercent: activeChargePercent,
+          batteryLevel: activeChargePercent,
+          battery: activeChargePercent,
+          ...liveTelemetry,
+        });
+      }
+
+      return { checked: activeBookings.length, updated };
+    } catch (err) {
+      this.logger.error?.('[LIVE SESSION TICK] Error:', err?.message || err);
+      return { checked: 0, updated: 0, error: err?.message || String(err) };
     }
   }
 
@@ -1260,6 +1323,7 @@ export class CronJobsService {
   startTimers() {
     this.stopTimers();
     this._timers.push(setInterval(() => { this.runFailSafeCron().catch(() => {}); }, 60_000));
+    this._timers.push(setInterval(() => { this.runLiveSessionSimulationTick().catch(() => {}); }, 5_000));
     this._timers.push(setInterval(() => { this.runBookingAutomationCron().catch(() => {}); }, 10_000));
     this._timers.push(setInterval(() => { this.runAutoSettlementCron({ force: false }).catch(() => {}); }, 60_000));
     this._timers.push(setInterval(() => {

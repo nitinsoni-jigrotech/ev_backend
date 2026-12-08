@@ -252,3 +252,12 @@ Branch: `migration/nodejs-express`
 - `SECURITY_REQUIRE_AUTH_PAYMENT_GATEWAYS_ADMIN=false` — `/data/ev/admin/payment-gateways*`
 - `SECURITY_REQUIRE_AUTH_POLICY_WRITE=false` — `PUT /data/ev/policy`
 - `SECURITY_HIDE_PAYU_SALT=false` — `POST /data/ev/payu/initiate` (keep `merchantSalt` omitted only when enabled)
+
+---
+
+## Phase 6 Completion Status
+- **Group A (Run-Ready Local Setup):** Created `.env` (gitignored), [MISSING_CONFIG.md](file:///d:/Node/JAKHAR_JS/migrated/MISSING_CONFIG.md), `infra/scripts/setup.js` (`npm run setup`), and `npm run start:local`. Provisioned `jakhar_ev_new` (schema + PostGIS + data copy from read-only `citrine`) and RabbitMQ vhost `/jakhar_ev_new` with matching table row counts.
+- **Group B (Payment Test-Mode Guard, Payouts & Money Parity):** Added boot refusal guard (`PAYU_MODE=test`, `ALLOW_PROD_PAYMENTS=false`) and `PAYOUT_ENABLED=false` guard; fixed `> ₹5` overshoot wallet debit in `EvBookingChargingService.stopCharging`; verified `7/7` tests in `tests/phase6-payments-and-money.test.js` including exact money math parity against legacy `dist/`.
+- **Group C (Untested Areas + Live OCPP + 15-min Soak):** Fixed AMQP `OcppError` description serialization, `EVDriverModule` positional wiring, and RabbitMQ queue/consumer burst race; verified `tests/phase6-untested-areas.test.js` plus live dual-server OCPP 1.6/2.0.1/2.1/TLS/mTLS, PG `FOR UPDATE`, `autocannon`, and 200-WS soak (`tests/load/LOAD_SOAK_REPORT.md`).
+- **Group D (Deferred Security Hardening):** Gated all 9 deferred security hardening controls (including `SECURITY_REQUIRE_OWNERSHIP_CHECKS` IDOR enforcement across bookings/invoices/vehicles/support/wallet/verify and `SECURITY_HIDE_PAYU_SALT` masking) behind env flags (`false` in `.env`/`.env.example`, `true` in `.env.example.production`). Documented in `SECURITY_FLAGS.md` and verified (`9/9` pass in `tests/phase6-security-flags.test.js`).
+- **Group E (Parity Rerun & Final Report):** Fixed missing 5-second `CronJobsService.runLiveSessionSimulationTick()` durationMinutes loop & added regression test. Re-ran full suite (`121/121` pass across `50` suites) and dual-server parity (`330` tested, `328` matches, `2` documented Intentional Deviations, `0` real mismatches, `0 / 176` Swagger untested). Output [FINAL_REPORT.md](file:///d:/Node/JAKHAR_JS/migrated/FINAL_REPORT.md).

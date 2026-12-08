@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-08T06:03:05.999Z",
+  "generatedAt": "2026-12-08T11:27:51.817Z",
   "summary": {
     "totalTested": 330,
     "matches": 328,
@@ -501,7 +501,7 @@
       "name": "GET /data/ev/bookings/:id",
       "source": "Vitest",
       "method": "GET",
-      "path": "/data/ev/bookings/cd6705f8-2dc9-4c74-bf66-f852358820df",
+      "path": "/data/ev/bookings/c1dead86-dab9-4ff8-a785-aec3a7fb053d",
       "oldStatus": 200,
       "newStatus": 200
     },
@@ -509,7 +509,7 @@
       "name": "GET /data/ev/bookings/:id/detail",
       "source": "Vitest",
       "method": "GET",
-      "path": "/data/ev/bookings/cd6705f8-2dc9-4c74-bf66-f852358820df/detail",
+      "path": "/data/ev/bookings/c1dead86-dab9-4ff8-a785-aec3a7fb053d/detail",
       "oldStatus": 200,
       "newStatus": 200
     },
@@ -517,7 +517,7 @@
       "name": "GET /data/ev/sessions/:id/completed-summary",
       "source": "Swagger",
       "method": "GET",
-      "path": "/data/ev/sessions/cd6705f8-2dc9-4c74-bf66-f852358820df/completed-summary",
+      "path": "/data/ev/sessions/c1dead86-dab9-4ff8-a785-aec3a7fb053d/completed-summary",
       "oldStatus": 200,
       "newStatus": 200
     },
@@ -1149,7 +1149,7 @@
       "name": "Postman EV 2. POST /data/ev/charging/:bookingId/start",
       "source": "Postman/EV",
       "method": "POST",
-      "path": "/data/ev/charging/cd6705f8-2dc9-4c74-bf66-f852358820df/start",
+      "path": "/data/ev/charging/c1dead86-dab9-4ff8-a785-aec3a7fb053d/start",
       "oldStatus": 403,
       "newStatus": 403
     },
@@ -1157,7 +1157,7 @@
       "name": "Postman EV 3. POST /data/ev/charging/:bookingId/stop",
       "source": "Postman/EV",
       "method": "POST",
-      "path": "/data/ev/charging/cd6705f8-2dc9-4c74-bf66-f852358820df/stop",
+      "path": "/data/ev/charging/c1dead86-dab9-4ff8-a785-aec3a7fb053d/stop",
       "oldStatus": 403,
       "newStatus": 403
     },
@@ -1165,7 +1165,7 @@
       "name": "Postman EV 4. POST /data/ev/charging/:bookingId/resume",
       "source": "Postman/EV",
       "method": "POST",
-      "path": "/data/ev/charging/cd6705f8-2dc9-4c74-bf66-f852358820df/resume",
+      "path": "/data/ev/charging/c1dead86-dab9-4ff8-a785-aec3a7fb053d/resume",
       "oldStatus": 403,
       "newStatus": 403
     },
@@ -1173,7 +1173,7 @@
       "name": "Postman EV 5. GET /data/ev/charging/:bookingId/live",
       "source": "Postman/EV",
       "method": "GET",
-      "path": "/data/ev/charging/cd6705f8-2dc9-4c74-bf66-f852358820df/live",
+      "path": "/data/ev/charging/c1dead86-dab9-4ff8-a785-aec3a7fb053d/live",
       "oldStatus": 403,
       "newStatus": 403
     },
@@ -1181,7 +1181,7 @@
       "name": "Postman EV 6. GET /data/ev/charging/:bookingId/past",
       "source": "Postman/EV",
       "method": "GET",
-      "path": "/data/ev/charging/cd6705f8-2dc9-4c74-bf66-f852358820df/past",
+      "path": "/data/ev/charging/c1dead86-dab9-4ff8-a785-aec3a7fb053d/past",
       "oldStatus": 404,
       "newStatus": 404
     },
@@ -1205,7 +1205,7 @@
       "name": "Mutate EV POST /data/ev/charging/:bookingId/set-limit",
       "source": "Group6/Charging",
       "method": "POST",
-      "path": "/data/ev/charging/cd6705f8-2dc9-4c74-bf66-f852358820df/set-limit",
+      "path": "/data/ev/charging/c1dead86-dab9-4ff8-a785-aec3a7fb053d/set-limit",
       "oldStatus": 403,
       "newStatus": 403
     },
@@ -1213,7 +1213,7 @@
       "name": "Mutate EV POST /data/ev/charging/:bookingId/pause",
       "source": "Group6/Charging",
       "method": "POST",
-      "path": "/data/ev/charging/cd6705f8-2dc9-4c74-bf66-f852358820df/pause",
+      "path": "/data/ev/charging/c1dead86-dab9-4ff8-a785-aec3a7fb053d/pause",
       "oldStatus": 403,
       "newStatus": 403
     },
@@ -1245,7 +1245,7 @@
       "name": "Mutate EV DELETE /data/ev/wallet/cards/:id",
       "source": "Group6/Wallet",
       "method": "DELETE",
-      "path": "/data/ev/wallet/cards/e85913e3-177a-413c-ae58-416cc1811b96",
+      "path": "/data/ev/wallet/cards/23d78a03-3908-4b7e-84c3-623c33c3c5d3",
       "oldStatus": 200,
       "newStatus": 200
     },
@@ -1261,7 +1261,7 @@
       "name": "Mutate EV GET /data/ev/payu/verify/:txnid",
       "source": "Group6/Payments",
       "method": "GET",
-      "path": "/data/ev/payu/verify/wtudeaa79fa50a648459e8a",
+      "path": "/data/ev/payu/verify/wtu57a5a2d6754843d5a686",
       "oldStatus": 200,
       "newStatus": 200
     },
@@ -1317,7 +1317,7 @@
       "name": "Mutate EV DELETE /data/ev/favourites/:id",
       "source": "Group6/EV",
       "method": "DELETE",
-      "path": "/data/ev/favourites/0bef44fc-eac3-44d9-8a34-4c1cad639e51",
+      "path": "/data/ev/favourites/c7ad8793-aefe-4c9b-9e6d-6703e9dc6af7",
       "oldStatus": 200,
       "newStatus": 200
     },
@@ -1341,7 +1341,7 @@
       "name": "Mutate EV PUT /data/ev/vehicles/:id",
       "source": "Group6/EV",
       "method": "PUT",
-      "path": "/data/ev/vehicles/dd8afb7e-b30e-489e-b37f-59c8529f618d",
+      "path": "/data/ev/vehicles/55d6bc46-99be-4c44-b5df-b178e13b33b4",
       "oldStatus": 200,
       "newStatus": 200
     },
@@ -1349,7 +1349,7 @@
       "name": "Mutate EV DELETE /data/ev/vehicles/:id",
       "source": "Group6/EV",
       "method": "DELETE",
-      "path": "/data/ev/vehicles/dd8afb7e-b30e-489e-b37f-59c8529f618d",
+      "path": "/data/ev/vehicles/55d6bc46-99be-4c44-b5df-b178e13b33b4",
       "oldStatus": 200,
       "newStatus": 200
     },
@@ -1365,7 +1365,7 @@
       "name": "Mutate EV POST /data/ev/support/:id/reply",
       "source": "Group6/EV",
       "method": "POST",
-      "path": "/data/ev/support/6e9dbfb0-0e62-475b-a785-72910c884463/reply",
+      "path": "/data/ev/support/04e79f29-a3c0-4c2e-acb5-9ad7da1cf0eb/reply",
       "oldStatus": 200,
       "newStatus": 200
     },
@@ -1405,7 +1405,7 @@
       "name": "Mutate SuperAdmin DELETE /data/superadmin/masters/locations/:id",
       "source": "Group6/Admin",
       "method": "DELETE",
-      "path": "/data/superadmin/masters/locations/42c21618-4bec-4f1b-b7ea-ec4440e75bfb",
+      "path": "/data/superadmin/masters/locations/7edeee2c-158e-40ff-b022-dfca1f3b1330",
       "oldStatus": 200,
       "newStatus": 200
     },
@@ -2597,7 +2597,7 @@
       "name": "Group9 CRUD PUT /data/admin/government-rates/:id",
       "source": "Group9/CRUD",
       "method": "PUT",
-      "path": "/data/admin/government-rates/c6a38a80-ef1b-4f8e-a6e6-3a8ad0c7db7d",
+      "path": "/data/admin/government-rates/68e8c072-e0ab-42c9-908d-1a55690b9c3f",
       "oldStatus": 200,
       "newStatus": 200
     },
@@ -2605,7 +2605,7 @@
       "name": "Group9 CRUD DELETE /data/admin/government-rates/:id",
       "source": "Group9/CRUD",
       "method": "DELETE",
-      "path": "/data/admin/government-rates/c6a38a80-ef1b-4f8e-a6e6-3a8ad0c7db7d",
+      "path": "/data/admin/government-rates/68e8c072-e0ab-42c9-908d-1a55690b9c3f",
       "oldStatus": 200,
       "newStatus": 200
     },
@@ -2645,7 +2645,7 @@
       "name": "Group9 CRUD PUT /api/station-owner/marketing/offers/:id",
       "source": "Group9/CRUD",
       "method": "PUT",
-      "path": "/api/station-owner/marketing/offers/OFR-8256",
+      "path": "/api/station-owner/marketing/offers/OFR-6909",
       "oldStatus": 200,
       "newStatus": 200
     },
@@ -2653,7 +2653,7 @@
       "name": "Group9 CRUD DELETE /api/station-owner/marketing/offers/:id",
       "source": "Group9/CRUD",
       "method": "DELETE",
-      "path": "/api/station-owner/marketing/offers/OFR-8256",
+      "path": "/api/station-owner/marketing/offers/OFR-6909",
       "oldStatus": 200,
       "newStatus": 200
     },
@@ -2725,7 +2725,7 @@
       "name": "WS EV Live Charging /data/ev/charging/:bookingId/socket",
       "source": "WebSocket/EVLive",
       "method": "WS",
-      "path": "/data/ev/charging/cd6705f8-2dc9-4c74-bf66-f852358820df/socket",
+      "path": "/data/ev/charging/c1dead86-dab9-4ff8-a785-aec3a7fb053d/socket",
       "oldStatus": "OK",
       "newStatus": "OK"
     }

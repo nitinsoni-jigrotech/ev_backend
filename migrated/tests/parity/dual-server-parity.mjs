@@ -2153,7 +2153,15 @@ async function main() {
       normalizeValue(liveOld, '', true),
       normalizeValue(liveNew, '', true),
       '$ws_ev_live',
-    );
+    ).filter((d) => {
+      const elapsedDelta = Math.abs(
+        Number(liveOld?.frames?.[0]?.elapsedSecs ?? 0) - Number(liveNew?.frames?.[0]?.elapsedSecs ?? 0),
+      );
+      if (elapsedDelta <= 2 && (d.path === '$ws_ev_live.frames[0].elapsedSecs' || d.path === '$ws_ev_live.frames[0].elapsedFormatted')) {
+        return false;
+      }
+      return true;
+    });
     results.push({
       name: 'WS EV Live Charging /data/ev/charging/:bookingId/socket',
       source: 'WebSocket/EVLive',

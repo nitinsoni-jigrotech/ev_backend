@@ -222,6 +222,7 @@ export function buildRouteContainer(deps = {}) {
     models,
     repositories,
     invoiceService,
+    evBookingService,
     cache,
     logger,
   });
@@ -239,6 +240,7 @@ export function buildRouteContainer(deps = {}) {
     ocppModules: deps.ocppModules,
     logger,
   });
+  cronJobsService.stationOwnerService = stationOwnerService;
   const technicianService = deps.technicianService || new TechnicianService({
     models,
     repositories,

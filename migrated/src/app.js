@@ -112,7 +112,10 @@ export async function ensureStartupSchemaAndCrons({
     intervals.push(bookingTimer);
 
     const expiredLoopTimer = setInterval(() => {
-      container?.cronJobsService?.checkAndCancelExpiredBookings?.().catch((err) =>
+      const fn =
+        container?.cronJobsService?.runLiveSessionSimulationTick ||
+        container?.cronJobsService?.checkAndCancelExpiredBookings;
+      fn?.call(container.cronJobsService)?.catch((err) =>
         logger.error?.('[EXPIRED BOOKING LOOP] error:', err?.message || err),
       );
     }, 5_000);
