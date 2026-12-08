@@ -1,0 +1,154 @@
+# Jakhar EV Backend — Local Run Guide (`migrated/`)
+
+Is guide mein simple Hinglish mein step-by-step bataya gaya hai ki naye migrated backend (`Node.js ESM + Express 4 + PostgreSQL`) ko bina Docker ke apne Windows/Linux machine par kaise setup, start, verify, aur cleanly stop karna hai.
+
+> **Important:** Yeh setup sirf naye database (`jakhar_ev_new`) aur Isolated RabbitMQ vhost (`/jakhar_ev_new`) par chalta hai. Purana `citrine` DB aur `apps/Server/` code kabhi touch nahi hota.
+
+---
+
+## 1. Prerequisites (Kya-Kya Install Hona Chahiye)
+
+Start karne se pehle check karein ki aapke system par yeh services installed aur running hain:
+
+- **Node.js (>= 20 LTS, Node 24+ recommended):**
+  ```powershell
+  node -v
+  npm -v
+  ```
+- **PostgreSQL 16+ with PostGIS 3.5+:**
+  - Windows par `C:\Program Files\PostgreSQL\16\bin` aapke `PATH` mein hona chahiye taaki `psql` aur `pg_dump` chal sakein.
+  - Check service: `Get-Service postgresql*` (status `Running` hona chahiye).
+- **RabbitMQ 3.12+:**
+  - AMQP port `5672` aur Management UI `http://127.0.0.1:15672` running hona chahiye.
+- **Redis 7+ *(Optional)*:**
+  - Local `.env` mein `REDIS_HOST` aur `REDIS_URL` blank hain, toh server bina Redis ke automatically in-memory `MemoryCache` use karega.
+- **PM2 *(Optional)*:**
+  - Agar background daemon ki tarah chalana ho: `npm install -g pm2`.
+
+---
+
+## 2. First-Time Setup (Pehli Baar Kaise Ready Karein)
+
+1. Naye folder mein jaayein aur dependencies check karein (agar `node_modules` missing ho toh `npm install` chalayein):
+   ```powershell
+   cd d:\Node\JAKHAR_JS\migrated
+   npm install
+   ```
+2. Check karein ki [`.env`](file:///d:/Node/JAKHAR_JS/migrated/.env) file maujood hai (`DB_NAME=jakhar_ev_new`, `PORT=8080`, `WS_PORT_0=8081`, `WS_PORT_1=8082`).
+   - Local testing ke liye `.env` pehle se configured hai.
+   - Staging/Production par jaane se pehle [MISSING_CONFIG.md](file:///d:/Node/JAKHAR_JS/migrated/MISSING_CONFIG.md) dekh kar placeholder secrets (`JWT_SECRET`, `OTP_HMAC_SECRET`, `AUTH_V1_OTP_PEPPER`, `DB_PASS`, PayU Payout keys, etc.) replace karein.
+3. Setup script chalayein:
+   ```powershell
+   npm run setup
+   ```
+   **`npm run setup` ([infra/scripts/setup.js](file:///d:/Node/JAKHAR_JS/migrated/infra/scripts/setup.js)) kya karta hai?**
+   - `logs/` (4 sub-folders ke saath: `system`, `charging`, `charger-logs`, `payment`), `uploads/`, aur `data/` directories create karta hai.
+   - PostgreSQL mein `jakhar_ev_new` DB + `postgis` + `pgcrypto` extensions check/provision karta hai (legacy `citrine` DB ko kabhi modify nahi karta).
+   - RabbitMQ par isolated vhost `/jakhar_ev_new` aur user permissions ensure karta hai.
+
+---
+
+## 3. Server Start Kaise Karein
+
+> **Port Requirement:** Server start karne se pehle ensure karein ki ports `8080` (HTTP + Socket.IO + EV Live WS), `8081` (OCPP WS), aur `8082` (OCPP Auth WS) kisi aur app (jaise purana `apps/Server` ya `dist/index.js`) ne pakad na rakhe hon.
+
+### Option A: Direct Local Start (Sabse Aasaan)
+```powershell
+cd d:\Node\JAKHAR_JS\migrated
+npm run start:local
+```
+- Development auto-reload ke liye `npm run dev` (`node --watch src/server.js`) bhi use kar sakte hain.
+- Success par console mein yeh line dikhegi:
+  `Server listening on http://0.0.0.0:8080 (tenant=1, ocpp=ocpp2.0.1)`
+
+### Option B: Windows PowerShell Script (`PM2` ya `Node`)
+- Direct Node mode:
+  ```powershell
+  .\infra\scripts\start.ps1 -Mode node
+  ```
+- PM2 single-process mode ([ecosystem.config.js](file:///d:/Node/JAKHAR_JS/migrated/ecosystem.config.js), `APP_NAME=all`, `PORT=8080`):
+  ```powershell
+  .\infra\scripts\start.ps1
+  ```
+
+### Option C: Linux / macOS Script
+```bash
+./infra/scripts/start.sh --mode node
+# ya PM2 ke saath:
+./infra/scripts/start.sh
+```
+
+---
+
+## 4. Server Cleanly Stop Kaise Karein
+
+- **Direct `npm run start:local` chal raha hai toh:**
+  Usi terminal mein **`Ctrl + C`** (`SIGINT`) dabayein. Force kill (`Stop-Process` / Task Manager End Task) avoid karein taaki open WebSocket connections, RabbitMQ channels, aur PostgreSQL pool cleanly close hon.
+  Logs mein yeh lines aayengi:
+  - `Graceful shutdown initiated`
+  - `Shutdown complete`
+- **PM2 mode mein stop karne ke liye:**
+  - Windows: `.\infra\scripts\stop.ps1` (aur process list se hatane ke liye `.\infra\scripts\stop.ps1 -Delete`)
+  - Linux: `./infra/scripts/stop.sh`
+
+---
+
+## 5. Logs Kahan Milenge
+
+Console ke alawa daily log files **`migrated/logs/`** ke andar 4 alag folders mein likhi jaati hain:
+
+| Folder | Kya Log Hota Hai |
+|---|---|
+| `migrated/logs/system/` | Server boot, DB/RabbitMQ connect, startup auto-heal, cron jobs, graceful shutdown, warnings/errors |
+| `migrated/logs/charging/` | EV booking create/start/stop/cancel, charging telemetry, auto-stop aur reconciliation |
+| `migrated/logs/charger-logs/` | Raw inbound/outbound OCPP frames (`BootNotification`, `Heartbeat`, `MeterValues`, `TransactionEvent`) |
+| `migrated/logs/payment/` | PayU/JigroPay checkout initiate, webhooks, checksum verification, wallet credit, settlements/payouts |
+
+PM2 use karne par combined logs `migrated/logs/pm2-out.log` aur `migrated/logs/pm2-error.log` mein milte hain.
+
+---
+
+## 6. Server Sahi Chal Raha Hai Ya Nahi — Verification Checklist
+
+Server start hone ke baad neeche diye checks run karke confirm karein:
+
+1. **Health Probes (`200 OK`, `"status": "pass"`):**
+   - `http://127.0.0.1:8080/health`
+   - `http://127.0.0.1:8080/health/live`
+   - `http://127.0.0.1:8080/health/ready` *(confirms PostgreSQL, Cache/Redis, RabbitMQ, aur WebSocket `8081`/`8082` sab `pass` hain)*
+2. **Swagger API Docs:**
+   - `http://127.0.0.1:8080/docs`
+3. **OCPP WebSocket Ports:**
+   - `ws://127.0.0.1:8081/<CHARGER_ID>` (Security Profile `0`, plain WS; subprotocols `ocpp1.6`, `ocpp2.0.1`, `ocpp2.1`)
+   - `ws://127.0.0.1:8082/<CHARGER_ID>` (Security Profile `1`, Basic Auth)
+   - Optional TLS/mTLS (`WS_TLS_ENABLED=true` / `WS_MTLS_ENABLED=true`): `8443` / `8444`
+4. **Socket.IO Namespaces (`http://127.0.0.1:8080/socket.io/`):**
+   - `/` (root), `/live-sessions`, `/overview`, `/station-screen`
+5. **Quick API Smoke Calls:**
+   - App version: `GET http://127.0.0.1:8080/api/Common/CheckAppVersion?platform=android&version=1.0.0`
+   - Test OTP login (`/v1/auth` with test number configured in `.env` `AUTH_V1_TEST_NUMBERS`, e.g. `6350481444` + OTP `123456`): `POST http://127.0.0.1:8080/v1/auth/otp/request` -> `POST /v1/auth/otp/verify`
+   - Stations list: `GET http://127.0.0.1:8080/data/ev/stations` (with `Authorization: Bearer <token>`)
+   - Booking quote: `POST http://127.0.0.1:8080/data/ev/bookings/quote`
+   - Wallet balance: `GET http://127.0.0.1:8080/data/ev/wallet`
+   - Station screen status: `GET http://127.0.0.1:8080/api/station-screen/STN-C-SCHEME/full-details`
+
+---
+
+## 7. Payment Test Mode & Payout Safety Note
+
+- Local `.env` mein **`PAYU_MODE=test`**, **`ALLOW_PROD_PAYMENTS=false`**, aur **`PAYOUT_ENABLED=false`** set hai.
+- **Boot Guard:** Agar `.env` ya `PaymentGatewayConfigs` DB table mein koi bhi production config (`PAYU_MODE=production`, non-empty `PAYU_MERCHANT_KEY_PROD`/`PAYU_MERCHANT_SALT_PROD`, ya `secure.payu.in`) detect hota hai jab `ALLOW_PROD_PAYMENTS=false` ho, toh server **boot hone se mana kar dega** taaki galti se real paise na kat sakein.
+- **Payout Disabled:** `PAYOUT_ENABLED=false` par koi outbound bank payout API call nahi jaati; server legacy compatible `TEST_SIM_*` off-state response deta hai. Production go-live ke waqt hi real credentials add karke explicit flags `true` karein.
+- Production hardening flags ke baare mein jaankari ke liye [SECURITY_FLAGS.md](file:///d:/Node/JAKHAR_JS/migrated/SECURITY_FLAGS.md) aur [`.env.example.production`](file:///d:/Node/JAKHAR_JS/migrated/.env.example.production) dekhein.
+
+---
+
+## 8. Troubleshooting (Common Errors & Fixes)
+
+| Issue / Error | Kaaran (Reason) | Fix |
+|---|---|---|
+| `Error: listen EADDRINUSE: address already in use 0.0.0.0:8080 / 8081 / 8082` | Purana Fastify server ya koi aur `node.exe` process pehle se in ports par chal raha hai | Check karein: `netstat -ano \| Select-String ':8080\|:8081\|:8082'`. Purana server stop karein, fir `npm run start:local` chalayein. |
+| `ECONNREFUSED 127.0.0.1:5432` ya DB auth fail | PostgreSQL service band hai ya `.env` ka `DB_PASS`/`DB_USER` galat hai | `Start-Service postgresql*` chalayein aur `.env` mein `DB_NAME=jakhar_ev_new`, `DB_USER`, `DB_PASS` check karein. Fir `npm run setup` run karein. |
+| RabbitMQ connect warning / `404` vhost | RabbitMQ service band hai ya `/jakhar_ev_new` vhost nahi bana | RabbitMQ service start karein (`http://127.0.0.1:15672` khulna chahiye), fir `npm run setup` dobara run karein. |
+| Server boot refuses: `Production payment config detected...` | `ALLOW_PROD_PAYMENTS=false` ke bawajood production PayU key/URL ya DB row active hai | Local mein `.env` par `PAYU_MODE=test` aur `PAYU_MERCHANT_KEY_PROD=` blank rakhein (`PaymentGatewayConfigs` table mein bhi `mode='test'` hona chahiye). |
+| `401 Unauthorized` / `403 Forbidden` on uploads, CRM, invoices, or wallet | Koi `SECURITY_REQUIRE_*` flag `true` ho gaya hai bina client token bheje | Local legacy app compatibility ke liye `.env` mein sab `SECURITY_*` flags `false` rakhein. Production rollout steps [SECURITY_FLAGS.md](file:///d:/Node/JAKHAR_JS/migrated/SECURITY_FLAGS.md) mein hain. |
