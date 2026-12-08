@@ -94,17 +94,20 @@ export function isExcludedRoute(rawUrl, method, securityFlags = getSecurityFlags
   if (upperMethod === 'GET' && pathOnly === '/data/ev/policy') return true;
 
   // Deferred Security Hardening routes (public when flag is false, protected when flag is true)
-  if (!securityFlags.requireAuthUpload) {
-    const uploadPaths = [
-      '/upload',
-      '/api/upload*',
-      '/data/upload*',
-      '/data/superadmin/upload',
-      '/data/admin/upload',
-      '/api/station-owner/upload',
-      '/api/technician/upload',
-    ];
-    if (uploadPaths.some((p) => wildcardMatch(pathOnly, p))) return true;
+  const uploadPaths = [
+    '/upload',
+    '/api/upload*',
+    '/data/upload*',
+    '/data/superadmin/upload',
+    '/data/admin/upload',
+    '/api/station-owner/upload',
+    '/api/technician/upload',
+    '/data/crm/upload',
+    '/api/crm/upload',
+  ];
+  const isUploadRoute = uploadPaths.some((p) => wildcardMatch(pathOnly, p));
+  if (isUploadRoute) {
+    return !securityFlags.requireAuthUpload;
   }
 
   if (!securityFlags.requireAuthCrm) {

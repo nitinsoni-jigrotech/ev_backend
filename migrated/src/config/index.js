@@ -32,8 +32,30 @@ export function getSecurityFlags(env = process.env) {
     requireAuthWallet: env.SECURITY_REQUIRE_AUTH_WALLET === 'true',
     requireAuthPaymentGatewaysAdmin: env.SECURITY_REQUIRE_AUTH_PAYMENT_GATEWAYS_ADMIN === 'true',
     requireAuthPolicyWrite: env.SECURITY_REQUIRE_AUTH_POLICY_WRITE === 'true',
+    requireOwnershipChecks:
+      env.SECURITY_REQUIRE_OWNERSHIP_CHECKS === 'true' ||
+      env.SECURITY_REQUIRE_BOOKING_OWNERSHIP === 'true',
+    hidePayuSalt: env.SECURITY_HIDE_PAYU_SALT === 'true',
     disableLegacyBiometricLogin: env.AUTH_DISABLE_LEGACY_BIOMETRIC_LOGIN === 'true',
   };
+}
+
+export function isOwnershipChecksEnabled(env = process.env) {
+  return (
+    env.SECURITY_REQUIRE_OWNERSHIP_CHECKS === 'true' ||
+    env.SECURITY_REQUIRE_BOOKING_OWNERSHIP === 'true'
+  );
+}
+
+export function isElevatedRole(userOrReq) {
+  const user = userOrReq?.user || userOrReq;
+  const rawRoles = [
+    user?.role,
+    ...(Array.isArray(user?.roles) ? user.roles : []),
+  ].filter(Boolean);
+  return rawRoles.some((r) =>
+    ['SUPER_ADMIN', 'SUPERADMIN', 'ADMIN'].includes(String(r).toUpperCase()),
+  );
 }
 
 export async function loadSystemConfig(bootstrapConfig, defaultConfig, env = process.env) {

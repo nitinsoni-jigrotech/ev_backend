@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
 import express from 'express';
-import { OCPP_CallAction, OCPPVersion } from '../config/index.js';
+import { OCPP_CallAction, OCPPVersion, isElevatedRole, isOwnershipChecksEnabled } from '../config/index.js';
 import { Op, queryAll } from '../db/index.js';
 import { ReverseGeocoder, OCCUPYING_STATUSES, getChargingStationsMap, selectStationsPage, toStationCard } from '../services/jakhar-ev/index.js';
 import { GlobalResponse } from '../utils/validation.js';
@@ -227,8 +227,8 @@ export function createEvRouter(container) {
   router.get('/data/ev/bookings/item/:id', asyncHandler(async (req, res) => res.json(await evBookingService.getBookingById(req.params.id, resolveCallerUserId(req), req))));
   router.get('/data/ev/bookings/:id/detail', asyncHandler(async (req, res) => res.json(await evBookingService.getBookingDetail(req.params.id, resolveCallerUserId(req), req))));
   router.get('/data/ev/bookings/:id/review', asyncHandler(async (req, res) => res.json(await evBookingService.getBookingDetail(req.params.id, resolveCallerUserId(req), req))));
-  router.get('/data/ev/bookings/:id/summary', asyncHandler(async (req, res) => res.json(await evBookingService.getBookingSummary(req.params.id))));
-  router.get('/data/ev/bookings/:id/refund', asyncHandler(async (req, res) => res.json(await evWalletService.getBookingRefund(req.params.id))));
+  router.get('/data/ev/bookings/:id/summary', asyncHandler(async (req, res) => res.json(await evBookingService.getBookingSummary(req.params.id, resolveCallerUserId(req), req))));
+  router.get('/data/ev/bookings/:id/refund', asyncHandler(async (req, res) => res.json(await evWalletService.getBookingRefund(req.params.id, resolveCallerUserId(req), req))));
   router.get('/data/ev/bookings/:id', asyncHandler(async (req, res) => res.json(await evBookingService.getBookingById(req.params.id, resolveCallerUserId(req), req))));
   router.get('/data/ev/bookings', asyncHandler(async (req, res) => res.json(await evBookingService.listBookings(requireUserId(req), req.query, req))));
   router.post('/data/ev/bookings', asyncHandler(async (req, res) => res.json(await evBookingService.createBooking(requireUserId(req), req.body || {}, req))));
@@ -238,7 +238,7 @@ export function createEvRouter(container) {
   router.post('/data/ev/bookings/:id/pay', asyncHandler(async (req, res) => res.json(await evBookingService.payBooking(requireUserId(req), req.params.id, req.body || {}, req))));
 
   // Sessions & Live Charging
-  router.get('/data/ev/sessions/:id/completed-summary', asyncHandler(async (req, res) => res.json(await evBookingService.getSessionCompletedSummary(req.params.id))));
+  router.get('/data/ev/sessions/:id/completed-summary', asyncHandler(async (req, res) => res.json(await evBookingService.getSessionCompletedSummary(req.params.id, resolveCallerUserId(req), req))));
   router.get('/data/ev/sessions/:id', asyncHandler(async (req, res) => res.json(await evBookingService.getBookingDetail(req.params.id, resolveCallerUserId(req), req))));
 
   router.post(
@@ -311,12 +311,12 @@ export function createEvRouter(container) {
   router.delete('/data/ev/wallet/cards/:id', asyncHandler(async (req, res) => res.json(await evWalletService.deleteCard(requireUserId(req), req.params.id))));
   router.post('/data/ev/wallet/topup/initiate', asyncHandler(async (req, res) => res.json(await evWalletService.initiateTopUp(requireUserId(req), req.body || {}))));
   router.get('/data/ev/wallet/topups', asyncHandler(async (req, res) => res.json(await evWalletService.getTopUpHistory(requireUserId(req), req.query))));
-  router.get('/data/ev/wallet/topup/:id', asyncHandler(async (req, res) => res.json(await evWalletService.getTopUpStatus(req.params.id))));
-  router.put('/data/ev/wallet/topup/:id/status', asyncHandler(async (req, res) => res.json(await evWalletService.updateTopUpStatus(req.params.id, req.body?.status))));
-  router.post('/data/ev/wallet/topup/:id/confirm', asyncHandler(async (req, res) => res.json(await evWalletService.confirmTopUp(req.params.id, req.body || {}))));
+  router.get('/data/ev/wallet/topup/:id', asyncHandler(async (req, res) => res.json(await evWalletService.getTopUpStatus(req.params.id, resolveCallerUserId(req), req))));
+  router.put('/data/ev/wallet/topup/:id/status', asyncHandler(async (req, res) => res.json(await evWalletService.updateTopUpStatus(req.params.id, req.body?.status, resolveCallerUserId(req), req))));
+  router.post('/data/ev/wallet/topup/:id/confirm', asyncHandler(async (req, res) => res.json(await evWalletService.confirmTopUp(req.params.id, req.body || {}, resolveCallerUserId(req), req))));
   router.get('/data/ev/wallet', asyncHandler(async (req, res) => res.json(await evWalletService.getWallet(requireUserId(req), req.query))));
-  router.post('/data/ev/wallet/add', asyncHandler(async (req, res) => res.json(await evWalletService.addToWallet(requireUserId(req), req.body || {}))));
-  router.get('/data/ev/refunds/item/:id', asyncHandler(async (req, res) => res.json(await evWalletService.getRefundById(req.params.id))));
+  router.post('/data/ev/wallet/add', asyncHandler(async (req, res) => res.json(await evWalletService.addToWallet(requireUserId(req), req.body || {}, req))));
+  router.get('/data/ev/refunds/item/:id', asyncHandler(async (req, res) => res.json(await evWalletService.getRefundById(req.params.id, resolveCallerUserId(req), req))));
   router.get('/data/ev/refunds', asyncHandler(async (req, res) => res.json(await evWalletService.getUserRefunds(requireUserId(req)))));
 
   // =========================================================================
@@ -325,10 +325,10 @@ export function createEvRouter(container) {
   router.get('/data/ev/offers', asyncHandler(async (_req, res) => res.json(await evConsumerService.getActiveOffers())));
   router.post('/data/ev/offers/apply', asyncHandler(async (req, res) => res.json(await evConsumerService.applyOffer(req.body?.code))));
 
-  router.get('/data/ev/support/item/:id', asyncHandler(async (req, res) => res.json(await evConsumerService.getTicketById(req.params.id))));
-  router.post('/data/ev/support/:id/reply', asyncHandler(async (req, res) => res.json(await evConsumerService.replyTicket(req.params.id, requireUserId(req), req.body || {}))));
-  router.put('/data/ev/support/:id/status', asyncHandler(async (req, res) => res.json(await evConsumerService.updateTicketStatus(req.params.id, req.body?.status))));
-  router.put('/data/ev/support/:id/resolve', asyncHandler(async (req, res) => res.json(await evConsumerService.resolveTicket(req.params.id))));
+  router.get('/data/ev/support/item/:id', asyncHandler(async (req, res) => res.json(await evConsumerService.getTicketById(req.params.id, resolveCallerUserId(req), req))));
+  router.post('/data/ev/support/:id/reply', asyncHandler(async (req, res) => res.json(await evConsumerService.replyTicket(req.params.id, requireUserId(req), req.body || {}, req))));
+  router.put('/data/ev/support/:id/status', asyncHandler(async (req, res) => res.json(await evConsumerService.updateTicketStatus(req.params.id, req.body?.status, resolveCallerUserId(req), req))));
+  router.put('/data/ev/support/:id/resolve', asyncHandler(async (req, res) => res.json(await evConsumerService.resolveTicket(req.params.id, resolveCallerUserId(req), req))));
   router.get('/data/ev/support', asyncHandler(async (req, res) => res.json(await evConsumerService.getUserTickets(requireUserId(req)))));
   router.post(
     '/data/ev/support',
@@ -353,11 +353,22 @@ export function createEvRouter(container) {
     asyncHandler(async (req, res) => res.json(await evConsumerService.createTicket(requireUserId(req), req.body || {}))),
   );
 
-  router.get('/data/ev/vehicles/item/:id', asyncHandler(async (req, res) => res.json(await evConsumerService.getVehicleById(req.params.id, req))));
-  router.put('/data/ev/vehicles/:id/active', asyncHandler(async (req, res) => res.json(await evConsumerService.setActiveVehicle(req.params.id))));
-  router.get('/data/ev/vehicles/:userId', asyncHandler(async (req, res) => res.json(await evConsumerService.getVehicles(req.params.userId, req))));
-  router.put('/data/ev/vehicles/:id', asyncHandler(async (req, res) => res.json(await evConsumerService.updateVehicle(req.params.id, req.body || {}))));
-  router.delete('/data/ev/vehicles/:id', asyncHandler(async (req, res) => res.json(await evConsumerService.deleteVehicle(req.params.id))));
+  router.get('/data/ev/vehicles/item/:id', asyncHandler(async (req, res) => res.json(await evConsumerService.getVehicleById(req.params.id, req, resolveCallerUserId(req)))));
+  router.put('/data/ev/vehicles/:id/active', asyncHandler(async (req, res) => res.json(await evConsumerService.setActiveVehicle(req.params.id, resolveCallerUserId(req), req))));
+  router.get('/data/ev/vehicles/:userId', asyncHandler(async (req, res) => {
+    const caller = resolveCallerUserId(req);
+    if (
+      isOwnershipChecksEnabled() &&
+      caller &&
+      String(req.params.userId) !== String(caller) &&
+      !isElevatedRole(req)
+    ) {
+      return res.status(403).json(GlobalResponse.error('Forbidden', 403));
+    }
+    return res.json(await evConsumerService.getVehicles(req.params.userId, req));
+  }));
+  router.put('/data/ev/vehicles/:id', asyncHandler(async (req, res) => res.json(await evConsumerService.updateVehicle(req.params.id, req.body || {}, resolveCallerUserId(req), req))));
+  router.delete('/data/ev/vehicles/:id', asyncHandler(async (req, res) => res.json(await evConsumerService.deleteVehicle(req.params.id, resolveCallerUserId(req), req))));
   router.get('/data/ev/vehicles', asyncHandler(async (req, res) => res.json(await evConsumerService.getVehicles(requireUserId(req), req))));
   router.post('/data/ev/vehicles', asyncHandler(async (req, res) => res.json(await evConsumerService.saveVehicle(requireUserId(req), req.body || {}))));
 
@@ -412,7 +423,18 @@ export function createEvRouter(container) {
   router.get('/data/ev/invoices/view/:bookingId', viewInvoiceHandler);
 
   const getUserInvoicesHandler = asyncHandler(async (req, res) => {
-    const userId = req.params.userId || req.query?.userId || requireUserId(req);
+    const caller = resolveCallerUserId(req);
+    const requestedUserId = req.params.userId || req.query?.userId;
+    if (
+      isOwnershipChecksEnabled() &&
+      caller &&
+      requestedUserId &&
+      String(requestedUserId) !== String(caller) &&
+      !isElevatedRole(req)
+    ) {
+      return res.status(403).json(GlobalResponse.error('Forbidden', 403));
+    }
+    const userId = requestedUserId || requireUserId(req);
     const invoices = userId
       ? await models.Invoice.findAll({ where: { userId }, orderBy: [['createdAt', 'DESC']] })
       : [];
@@ -430,7 +452,7 @@ export function createEvRouter(container) {
         },
       });
       if (singleInv) {
-        const result = await invoiceService.getBookingInvoice(singleInv.bookingId || p, req.user || { id: resolveCallerUserId(req) });
+        const result = await invoiceService.getBookingInvoice(singleInv.bookingId || p, req.user || { id: caller });
         return res.json(result);
       }
     }

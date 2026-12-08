@@ -56,7 +56,12 @@ export function resolveCallerUserId(req) {
       try {
         const decoded = verifyJwtToken(token);
         const uid = decoded?.sub || decoded?.id || decoded?.userId;
-        if (uid) return String(uid);
+        if (uid) {
+          if (!req.user) {
+            req.user = { ...decoded, id: String(uid), sub: String(uid) };
+          }
+          return String(uid);
+        }
       } catch {
         // invalid or expired token
       }

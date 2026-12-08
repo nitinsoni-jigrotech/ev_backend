@@ -1,5 +1,6 @@
 import path from 'node:path';
 import express from 'express';
+import { isElevatedRole, isOwnershipChecksEnabled } from '../config/index.js';
 import { validateSchema } from '../middleware/validate.js';
 import { asyncHandler, resolveCallerUserId, sendFirstExistingHtml } from './routeUtils.js';
 
@@ -7,7 +8,20 @@ export function createPayuRouter(container) {
   const router = express.Router();
   const { payuFinanceService, models } = container;
 
-  const requireUserId = (req) => resolveCallerUserId(req) || req.body?.userId || null;
+  const requireUserId = (req) => {
+    const caller = resolveCallerUserId(req);
+    const enforceStrict = isOwnershipChecksEnabled() || process.env.SECURITY_REQUIRE_AUTH_WALLET === 'true';
+    if (enforceStrict) {
+      if (!caller) return null;
+      if (req.body?.userId && String(req.body.userId) !== String(caller) && !isElevatedRole(req)) {
+        const err = new Error('Forbidden');
+        err.statusCode = 403;
+        throw err;
+      }
+      return caller;
+    }
+    return caller || req.body?.userId || null;
+  };
 
   router.post(
     '/data/ev/payu/initiate',
@@ -48,6 +62,13 @@ export function createPayuRouter(container) {
   router.get(
     '/data/ev/payu/verify/:txnid',
     asyncHandler(async (req, res) => {
+      if (isOwnershipChecksEnabled()) {
+        const topUp = await models.WalletTopUp.findByPk(req.params.txnid).catch(() => null);
+        const caller = resolveCallerUserId(req);
+        if (topUp && caller && topUp.userId && String(topUp.userId) !== String(caller) && !isElevatedRole(req)) {
+          return res.status(403).json({ success: false, message: 'Forbidden' });
+        }
+      }
       const out = await payuFinanceService.verifyPayUTopUp(req.params.txnid);
       return res.json(out);
     }),
@@ -157,6 +178,12 @@ export function createPayuRouter(container) {
     const topUp = await models.WalletTopUp.findByPk(txnid);
     if (!topUp) {
       return res.status(404).json({ success: false, error: `Transaction ${txnid} not found` });
+    }
+    if (isOwnershipChecksEnabled()) {
+      const caller = resolveCallerUserId(req);
+      if (caller && topUp.userId && String(topUp.userId) !== String(caller) && !isElevatedRole(req)) {
+        return res.status(403).json({ success: false, message: 'Forbidden' });
+      }
     }
     const out = await payuFinanceService.verifyJigroPayTopUp(txnid);
     return res.json(out);

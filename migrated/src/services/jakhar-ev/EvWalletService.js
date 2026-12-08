@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import { isElevatedRole, isOwnershipChecksEnabled } from '../../config/index.js';
 import { Op, query, queryAll, queryOne, withTransaction } from '../../db/index.js';
 import { createJakharModels } from '../../models/index.js';
 import { sendEmailCustom } from '../../utils/email.js';
@@ -166,13 +167,22 @@ export class EvWalletService {
     };
   }
 
-  async addToWallet(userId, body = {}) {
+  async addToWallet(userId, body = {}, req = null) {
     const amountNum = Number(body.amount);
     if (body.amount == null || Number.isNaN(amountNum)) {
       throw new EvWalletError('Invalid amount format', 400, 'INVALID_AMOUNT');
     }
     if (amountNum <= 0) {
       throw new EvWalletError('Amount must be positive', 400, 'INVALID_AMOUNT');
+    }
+    if (
+      (isOwnershipChecksEnabled() || process.env.SECURITY_REQUIRE_AUTH_WALLET === 'true') &&
+      body.userId &&
+      userId &&
+      String(body.userId) !== String(userId) &&
+      !isElevatedRole(req)
+    ) {
+      throw new EvWalletError('Forbidden', 403, 'FORBIDDEN');
     }
     const targetUserId = body.userId || userId;
     const txnId = crypto.randomUUID();
@@ -340,31 +350,58 @@ export class EvWalletService {
     return GlobalResponse.success('Processing Payment', { status: WalletTopUpStatus.Processing, topUp });
   }
 
-  async getTopUpStatus(id) {
+  async getTopUpStatus(id, requestingUserId = null, req = null) {
     const topUp = await this.models.WalletTopUp.findByPk(id);
     if (!topUp) throw new EvWalletError('Top-up not found', 404, 'TOPUP_NOT_FOUND');
+    if (
+      isOwnershipChecksEnabled() &&
+      requestingUserId &&
+      topUp.userId &&
+      String(topUp.userId) !== String(requestingUserId) &&
+      !isElevatedRole(req)
+    ) {
+      throw new EvWalletError('Forbidden', 403, 'FORBIDDEN');
+    }
     return { topUp, ...topUpResultCopy(topUp.status) };
   }
 
-  async updateTopUpStatus(id, status) {
+  async updateTopUpStatus(id, status, requestingUserId = null, req = null) {
     if (status === 'completed' || status === 'success') {
-      return this.confirmTopUp(id, { result: 'success' });
+      return this.confirmTopUp(id, { result: 'success' }, requestingUserId, req);
     }
     if (status === 'rejected' || status === 'failed') {
-      return this.confirmTopUp(id, { result: 'failed', failureReason: 'Status updated to rejected' });
+      return this.confirmTopUp(id, { result: 'failed', failureReason: 'Status updated to rejected' }, requestingUserId, req);
     }
     const topUp = await this.models.WalletTopUp.findByPk(id);
     if (!topUp) throw new EvWalletError('Top-up not found', 404, 'TOPUP_NOT_FOUND');
+    if (
+      isOwnershipChecksEnabled() &&
+      requestingUserId &&
+      topUp.userId &&
+      String(topUp.userId) !== String(requestingUserId) &&
+      !isElevatedRole(req)
+    ) {
+      throw new EvWalletError('Forbidden', 403, 'FORBIDDEN');
+    }
     const updated = await this.models.WalletTopUp.updateByPk(id, { status, updatedAt: new Date() });
     return { topUp: updated };
   }
 
-  async confirmTopUp(id, body = {}) {
+  async confirmTopUp(id, body = {}, requestingUserId = null, req = null) {
     const { result, gatewayRef, failureReason } = body;
 
     return withTransaction(async (tx) => {
       const topUp = await queryOne(`SELECT * FROM "WalletTopUps" WHERE "id" = $1 FOR UPDATE`, [id], tx);
       if (!topUp) throw new EvWalletError('Top-up not found', 404, 'TOPUP_NOT_FOUND');
+      if (
+        isOwnershipChecksEnabled() &&
+        requestingUserId &&
+        topUp.userId &&
+        String(topUp.userId) !== String(requestingUserId) &&
+        !isElevatedRole(req)
+      ) {
+        throw new EvWalletError('Forbidden', 403, 'FORBIDDEN');
+      }
 
       if (topUp.status === WalletTopUpStatus.Success) {
         const u = await queryOne(`SELECT "walletBalance" FROM "Users" WHERE "id" = $1`, [topUp.userId], tx);
@@ -490,9 +527,18 @@ export class EvWalletService {
     };
   }
 
-  async getBookingRefund(bookingId) {
+  async getBookingRefund(bookingId, requestingUserId = null, req = null) {
     const booking = await this.models.Booking.findByPk(bookingId);
     if (!booking) throw new EvWalletError('Booking not found', 404, 'BOOKING_NOT_FOUND');
+    if (
+      isOwnershipChecksEnabled() &&
+      requestingUserId &&
+      booking.userId &&
+      String(booking.userId) !== String(requestingUserId) &&
+      !isElevatedRole(req)
+    ) {
+      throw new EvWalletError('Forbidden', 403, 'FORBIDDEN');
+    }
     const refund = await queryOne(
       `SELECT * FROM "Refunds" WHERE "bookingId" = $1 ORDER BY "createdAt" DESC LIMIT 1`,
       [bookingId],
@@ -513,9 +559,18 @@ export class EvWalletService {
     return refunds.map((r) => toRefundDetail(r, bookingMap.get(r.bookingId)));
   }
 
-  async getRefundById(id) {
+  async getRefundById(id, requestingUserId = null, req = null) {
     const refund = await this.models.Refund.findByPk(id);
     if (!refund) throw new EvWalletError('Refund not found', 404, 'REFUND_NOT_FOUND');
+    if (
+      isOwnershipChecksEnabled() &&
+      requestingUserId &&
+      refund.userId &&
+      String(refund.userId) !== String(requestingUserId) &&
+      !isElevatedRole(req)
+    ) {
+      throw new EvWalletError('Forbidden', 403, 'FORBIDDEN');
+    }
     const booking = refund.bookingId ? await this.models.Booking.findByPk(refund.bookingId) : null;
     return toRefundDetail(refund, booking);
   }

@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import { isElevatedRole, isOwnershipChecksEnabled } from '../../config/index.js';
 import { Op, query, queryAll, queryOne } from '../../db/index.js';
 import { createJakharModels } from '../../models/index.js';
 import { sendEmailCustom } from '../../utils/email.js';
@@ -200,9 +201,18 @@ export class EvConsumerService {
     return GlobalResponse.success('Support ticket created', { ticket });
   }
 
-  async replyTicket(id, _userId, body = {}) {
+  async replyTicket(id, userId, body = {}, req = null) {
     const ticket = await this.models.SupportTicket.findByPk(id);
     if (!ticket) throw new EvConsumerError('Ticket not found', 404, 'TICKET_NOT_FOUND');
+    if (
+      isOwnershipChecksEnabled() &&
+      userId &&
+      ticket.userId &&
+      String(ticket.userId) !== String(userId) &&
+      !isElevatedRole(req)
+    ) {
+      throw new EvConsumerError('Forbidden', 403, 'FORBIDDEN');
+    }
     const messages = Array.isArray(ticket.messages) ? [...ticket.messages] : [];
     messages.push({
       sender: body.sender || 'user',
@@ -213,20 +223,38 @@ export class EvConsumerService {
     return GlobalResponse.success('Reply added', { ticket: updated });
   }
 
-  async getTicketById(id) {
+  async getTicketById(id, requestingUserId = null, req = null) {
     const ticket = await this.models.SupportTicket.findByPk(id);
     if (!ticket) throw new EvConsumerError('Ticket not found', 404, 'TICKET_NOT_FOUND');
+    if (
+      isOwnershipChecksEnabled() &&
+      requestingUserId &&
+      ticket.userId &&
+      String(ticket.userId) !== String(requestingUserId) &&
+      !isElevatedRole(req)
+    ) {
+      throw new EvConsumerError('Forbidden', 403, 'FORBIDDEN');
+    }
     return ticket;
   }
 
-  async updateTicketStatus(id, status) {
+  async updateTicketStatus(id, status, requestingUserId = null, req = null) {
     const ticket = await this.models.SupportTicket.findByPk(id);
     if (!ticket) throw new EvConsumerError('Ticket not found', 404, 'TICKET_NOT_FOUND');
+    if (
+      isOwnershipChecksEnabled() &&
+      requestingUserId &&
+      ticket.userId &&
+      String(ticket.userId) !== String(requestingUserId) &&
+      !isElevatedRole(req)
+    ) {
+      throw new EvConsumerError('Forbidden', 403, 'FORBIDDEN');
+    }
     return this.models.SupportTicket.updateByPk(id, { status, updatedAt: new Date() });
   }
 
-  async resolveTicket(id) {
-    return this.updateTicketStatus(id, 'resolved');
+  async resolveTicket(id, requestingUserId = null, req = null) {
+    return this.updateTicketStatus(id, 'resolved', requestingUserId, req);
   }
 
   // ── Vehicles ──────────────────────────────────────────────────────────────
@@ -272,15 +300,33 @@ export class EvConsumerService {
     return vehicles.map((v) => ({ ...v, ...(v.image ? { image: resolveImageUrl(v.image, req) } : {}) }));
   }
 
-  async getVehicleById(id, req = null) {
+  async getVehicleById(id, req = null, requestingUserId = null) {
     const v = await this.models.Vehicle.findByPk(id);
     if (!v) throw new EvConsumerError('Vehicle not found', 404, 'VEHICLE_NOT_FOUND');
+    if (
+      isOwnershipChecksEnabled() &&
+      requestingUserId &&
+      v.userId &&
+      String(v.userId) !== String(requestingUserId) &&
+      !isElevatedRole(req)
+    ) {
+      throw new EvConsumerError('Forbidden', 403, 'FORBIDDEN');
+    }
     return { ...v, ...(v.image ? { image: resolveImageUrl(v.image, req) } : {}) };
   }
 
-  async updateVehicle(id, updates = {}) {
+  async updateVehicle(id, updates = {}, requestingUserId = null, req = null) {
     const vehicle = await this.models.Vehicle.findByPk(id);
     if (!vehicle) throw new EvConsumerError('Vehicle not found', 404, 'VEHICLE_NOT_FOUND');
+    if (
+      isOwnershipChecksEnabled() &&
+      requestingUserId &&
+      vehicle.userId &&
+      String(vehicle.userId) !== String(requestingUserId) &&
+      !isElevatedRole(req)
+    ) {
+      throw new EvConsumerError('Forbidden', 403, 'FORBIDDEN');
+    }
 
     const patch = { ...updates, updatedAt: new Date() };
     Object.keys(patch).forEach((k) => patch[k] === undefined && delete patch[k]);
@@ -298,9 +344,18 @@ export class EvConsumerService {
     return this.models.Vehicle.updateByPk(id, patch);
   }
 
-  async deleteVehicle(id) {
+  async deleteVehicle(id, requestingUserId = null, req = null) {
     const vehicle = await this.models.Vehicle.findByPk(id);
     if (!vehicle) throw new EvConsumerError('Vehicle not found', 404, 'VEHICLE_NOT_FOUND');
+    if (
+      isOwnershipChecksEnabled() &&
+      requestingUserId &&
+      vehicle.userId &&
+      String(vehicle.userId) !== String(requestingUserId) &&
+      !isElevatedRole(req)
+    ) {
+      throw new EvConsumerError('Forbidden', 403, 'FORBIDDEN');
+    }
 
     const activeBooking = await queryOne(
       `SELECT "id" FROM "Bookings"
@@ -323,9 +378,18 @@ export class EvConsumerService {
     return GlobalResponse.success('Vehicle deleted successfully');
   }
 
-  async setActiveVehicle(id) {
+  async setActiveVehicle(id, requestingUserId = null, req = null) {
     const vehicle = await this.models.Vehicle.findByPk(id);
     if (!vehicle) throw new EvConsumerError('Vehicle not found', 404, 'VEHICLE_NOT_FOUND');
+    if (
+      isOwnershipChecksEnabled() &&
+      requestingUserId &&
+      vehicle.userId &&
+      String(vehicle.userId) !== String(requestingUserId) &&
+      !isElevatedRole(req)
+    ) {
+      throw new EvConsumerError('Forbidden', 403, 'FORBIDDEN');
+    }
     await query(`UPDATE "Vehicles" SET "status" = 'Inactive', "updatedAt" = NOW() WHERE "userId" = $1`, [vehicle.userId]);
     const updated = await this.models.Vehicle.updateByPk(id, { status: 'Active', updatedAt: new Date() });
     return { vehicle: updated };

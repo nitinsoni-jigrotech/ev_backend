@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import { OCPP_CallAction, OCPPVersion } from '../../config/constants.js';
+import { isElevatedRole, isOwnershipChecksEnabled } from '../../config/index.js';
 import { query, queryAll, queryOne, withTransaction } from '../../db/index.js';
 import { createJakharModels } from '../../models/index.js';
 import { sendPushNotification } from '../../utils/firebase.js';
@@ -368,14 +369,15 @@ export class EvBookingChargingService {
     };
   }
 
-  async getBookingById(id, requestingUserId = null, _req = null) {
+  async getBookingById(id, requestingUserId = null, req = null) {
     const b = await this.models.Booking.findByPk(id);
     if (!b) throw new EvBookingError('Booking not found', 404, 'BOOKING_NOT_FOUND');
     if (
-      process.env.SECURITY_REQUIRE_BOOKING_OWNERSHIP === 'true' &&
+      isOwnershipChecksEnabled() &&
       requestingUserId &&
       b.userId &&
-      b.userId !== requestingUserId
+      String(b.userId) !== String(requestingUserId) &&
+      !isElevatedRole(req)
     ) {
       throw new EvBookingError('Forbidden', 403, 'FORBIDDEN');
     }
@@ -398,10 +400,11 @@ export class EvBookingChargingService {
     const b = await this.models.Booking.findByPk(id);
     if (!b) throw new EvBookingError('Booking not found', 404, 'BOOKING_NOT_FOUND');
     if (
-      process.env.SECURITY_REQUIRE_BOOKING_OWNERSHIP === 'true' &&
+      isOwnershipChecksEnabled() &&
       requestingUserId &&
       b.userId &&
-      b.userId !== requestingUserId
+      String(b.userId) !== String(requestingUserId) &&
+      !isElevatedRole(req)
     ) {
       throw new EvBookingError('Forbidden', 403, 'FORBIDDEN');
     }
@@ -1073,6 +1076,15 @@ export class EvBookingChargingService {
   async rebookBooking(userId, id, body = {}, req = null) {
     const oldBooking = await this.models.Booking.findByPk(id);
     if (!oldBooking) throw new EvBookingError('Booking not found', 404, 'BOOKING_NOT_FOUND');
+    if (
+      isOwnershipChecksEnabled() &&
+      userId &&
+      oldBooking.userId &&
+      String(oldBooking.userId) !== String(userId) &&
+      !isElevatedRole(req)
+    ) {
+      throw new EvBookingError('Forbidden', 403, 'FORBIDDEN');
+    }
     return this.createBooking(
       userId,
       {
@@ -1172,9 +1184,18 @@ export class EvBookingChargingService {
     };
   }
 
-  async getSessionCompletedSummary(id) {
+  async getSessionCompletedSummary(id, requestingUserId = null, req = null) {
     const b = await this.models.Booking.findByPk(id);
     if (!b) throw new EvBookingError('Session not found', 404, 'NOT_FOUND');
+    if (
+      isOwnershipChecksEnabled() &&
+      requestingUserId &&
+      b.userId &&
+      String(b.userId) !== String(requestingUserId) &&
+      !isElevatedRole(req)
+    ) {
+      throw new EvBookingError('Forbidden', 403, 'FORBIDDEN');
+    }
     const s = b.stationId ? await this.models.Station.findByPk(b.stationId).catch(() => null) : null;
 
     const startDt = b.startTime || b.createdAt;
@@ -1230,9 +1251,18 @@ export class EvBookingChargingService {
     };
   }
 
-  async getBookingSummary(id) {
+  async getBookingSummary(id, requestingUserId = null, req = null) {
     const b = await this.models.Booking.findByPk(id);
     if (!b) throw new EvBookingError('Session not found', 404, 'NOT_FOUND');
+    if (
+      isOwnershipChecksEnabled() &&
+      requestingUserId &&
+      b.userId &&
+      String(b.userId) !== String(requestingUserId) &&
+      !isElevatedRole(req)
+    ) {
+      throw new EvBookingError('Forbidden', 403, 'FORBIDDEN');
+    }
     const [s, v] = await Promise.all([
       b.stationId ? this.models.Station.findByPk(b.stationId).catch(() => null) : null,
       b.vehicleId ? this.models.Vehicle.findByPk(b.vehicleId).catch(() => null) : null,

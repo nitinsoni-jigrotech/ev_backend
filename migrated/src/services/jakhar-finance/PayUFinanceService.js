@@ -941,7 +941,24 @@ export class PayUFinanceService {
   }
 
   async listAdminGateways() {
-    return this.models.PaymentGatewayConfig.findAll({ orderBy: [['displayOrder', 'ASC']] });
+    const rows = await this.models.PaymentGatewayConfig.findAll({ orderBy: [['displayOrder', 'ASC']] });
+    if (process.env.SECURITY_HIDE_PAYU_SALT !== 'true') {
+      return rows;
+    }
+    const maskCreds = (cred) => {
+      if (!cred || typeof cred !== 'object') return cred;
+      const clone = { ...cred };
+      for (const secretField of ['salt', 'merchantSalt', 'secretKey', 'SECRET_KEY']) {
+        if (clone[secretField]) clone[secretField] = '***';
+      }
+      return clone;
+    };
+    return rows.map((row) => ({
+      ...row,
+      ...(row.credentials ? { credentials: maskCreds(row.credentials) } : {}),
+      ...(row.testCredentials ? { testCredentials: maskCreds(row.testCredentials) } : {}),
+      ...(row.productionCredentials ? { productionCredentials: maskCreds(row.productionCredentials) } : {}),
+    }));
   }
 
   async updateAdminGateway(id, body = {}) {
