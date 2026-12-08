@@ -1,12 +1,12 @@
 {
-  "generatedAt": "2026-12-07T17:45:15.524Z",
+  "generatedAt": "2026-12-08T05:22:46.456Z",
   "summary": {
-    "totalTested": 173,
-    "matches": 171,
+    "totalTested": 271,
+    "matches": 269,
     "mismatches": 2,
     "swaggerTotalOperations": 176,
-    "swaggerTested": 55,
-    "swaggerUntested": 121
+    "swaggerTested": 153,
+    "swaggerUntested": 23
   },
   "mismatches": [
     {
@@ -1245,7 +1245,7 @@
       "name": "Mutate EV DELETE /data/ev/wallet/cards/:id",
       "source": "Group6/Wallet",
       "method": "DELETE",
-      "path": "/data/ev/wallet/cards/3b89d619-8da8-4ec2-ae04-530564ad3e98",
+      "path": "/data/ev/wallet/cards/7f97cb03-5351-4088-b8b2-4a43ff2edcc7",
       "oldStatus": 200,
       "newStatus": 200
     },
@@ -1261,9 +1261,9 @@
       "name": "Mutate EV GET /data/ev/payu/verify/:txnid",
       "source": "Group6/Payments",
       "method": "GET",
-      "path": "/data/ev/payu/verify/wtue2060edf514e4ba795b1",
-      "oldStatus": 502,
-      "newStatus": 502
+      "path": "/data/ev/payu/verify/wtubadfb0abc0604ea9bc89",
+      "oldStatus": 200,
+      "newStatus": 200
     },
     {
       "name": "Mutate EV POST /data/ev/payu/sdk/hash",
@@ -1317,7 +1317,7 @@
       "name": "Mutate EV DELETE /data/ev/favourites/:id",
       "source": "Group6/EV",
       "method": "DELETE",
-      "path": "/data/ev/favourites/176792bf-3f9b-4bc1-ac73-d1ccfc6a3c07",
+      "path": "/data/ev/favourites/4372646c-2c1d-4297-b0e2-2d6cec8962b3",
       "oldStatus": 200,
       "newStatus": 200
     },
@@ -1341,7 +1341,7 @@
       "name": "Mutate EV PUT /data/ev/vehicles/:id",
       "source": "Group6/EV",
       "method": "PUT",
-      "path": "/data/ev/vehicles/e98e04fb-2fb3-4c9b-8e9d-46be79a0b851",
+      "path": "/data/ev/vehicles/b07ee868-58f1-4b69-a704-c6bca17a7e61",
       "oldStatus": 200,
       "newStatus": 200
     },
@@ -1349,7 +1349,7 @@
       "name": "Mutate EV DELETE /data/ev/vehicles/:id",
       "source": "Group6/EV",
       "method": "DELETE",
-      "path": "/data/ev/vehicles/e98e04fb-2fb3-4c9b-8e9d-46be79a0b851",
+      "path": "/data/ev/vehicles/b07ee868-58f1-4b69-a704-c6bca17a7e61",
       "oldStatus": 200,
       "newStatus": 200
     },
@@ -1365,7 +1365,7 @@
       "name": "Mutate EV POST /data/ev/support/:id/reply",
       "source": "Group6/EV",
       "method": "POST",
-      "path": "/data/ev/support/82daf26c-e613-4cbf-b4c0-330d138a21ae/reply",
+      "path": "/data/ev/support/b7bb2443-6eb8-4d6c-87d9-0b6f36381be8/reply",
       "oldStatus": 200,
       "newStatus": 200
     },
@@ -1405,7 +1405,7 @@
       "name": "Mutate SuperAdmin DELETE /data/superadmin/masters/locations/:id",
       "source": "Group6/Admin",
       "method": "DELETE",
-      "path": "/data/superadmin/masters/locations/1e8d070f-9e6b-41c6-b343-01d29e8b9a7c",
+      "path": "/data/superadmin/masters/locations/e4ef04a0-26e1-45e9-a2e5-5c9dc21324cb",
       "oldStatus": 200,
       "newStatus": 200
     },
@@ -1458,6 +1458,790 @@
       "newStatus": 400
     },
     {
+      "name": "OCPP 1.6 POST /ocpp/1.6/configuration/changeAvailability",
+      "source": "Group7/OCPP",
+      "method": "POST",
+      "path": "/ocpp/1.6/configuration/changeAvailability?identifier=CP_PARITY_MISSING&tenantId=1",
+      "oldStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "name": "OCPP 1.6 POST /ocpp/1.6/configuration/changeConfiguration",
+      "source": "Group7/OCPP",
+      "method": "POST",
+      "path": "/ocpp/1.6/configuration/changeConfiguration?identifier=CP_PARITY_MISSING&tenantId=1",
+      "oldStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "name": "OCPP 1.6 POST /ocpp/1.6/configuration/dataTransfer",
+      "source": "Group7/OCPP",
+      "method": "POST",
+      "path": "/ocpp/1.6/configuration/dataTransfer?identifier=CP_PARITY_MISSING&tenantId=1",
+      "oldStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "name": "OCPP 1.6 POST /ocpp/1.6/configuration/getConfiguration",
+      "source": "Group7/OCPP",
+      "method": "POST",
+      "path": "/ocpp/1.6/configuration/getConfiguration?identifier=CP_PARITY_MISSING&tenantId=1",
+      "oldStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "name": "OCPP 1.6 POST /ocpp/1.6/configuration/reset",
+      "source": "Group7/OCPP",
+      "method": "POST",
+      "path": "/ocpp/1.6/configuration/reset?identifier=CP_PARITY_MISSING&tenantId=1",
+      "oldStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "name": "OCPP 1.6 POST /ocpp/1.6/configuration/signedUpdateFirmware",
+      "source": "Group7/OCPP",
+      "method": "POST",
+      "path": "/ocpp/1.6/configuration/signedUpdateFirmware?identifier=CP_PARITY_MISSING&tenantId=1",
+      "oldStatus": 500,
+      "newStatus": 500
+    },
+    {
+      "name": "OCPP 1.6 POST /ocpp/1.6/configuration/updateFirmware",
+      "source": "Group7/OCPP",
+      "method": "POST",
+      "path": "/ocpp/1.6/configuration/updateFirmware?identifier=CP_PARITY_MISSING&tenantId=1",
+      "oldStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "name": "OCPP 1.6 POST /ocpp/1.6/evdriver/cancelReservation",
+      "source": "Group7/OCPP",
+      "method": "POST",
+      "path": "/ocpp/1.6/evdriver/cancelReservation?identifier=CP_PARITY_MISSING&tenantId=1",
+      "oldStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "name": "OCPP 1.6 POST /ocpp/1.6/evdriver/clearCache",
+      "source": "Group7/OCPP",
+      "method": "POST",
+      "path": "/ocpp/1.6/evdriver/clearCache?identifier=CP_PARITY_MISSING&tenantId=1",
+      "oldStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "name": "OCPP 1.6 POST /ocpp/1.6/evdriver/getLocalListVersion",
+      "source": "Group7/OCPP",
+      "method": "POST",
+      "path": "/ocpp/1.6/evdriver/getLocalListVersion?identifier=CP_PARITY_MISSING&tenantId=1",
+      "oldStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "name": "OCPP 1.6 POST /ocpp/1.6/evdriver/remoteStartTransaction",
+      "source": "Group7/OCPP",
+      "method": "POST",
+      "path": "/ocpp/1.6/evdriver/remoteStartTransaction?identifier=CP_PARITY_MISSING&tenantId=1",
+      "oldStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "name": "OCPP 1.6 POST /ocpp/1.6/evdriver/remoteStopTransaction",
+      "source": "Group7/OCPP",
+      "method": "POST",
+      "path": "/ocpp/1.6/evdriver/remoteStopTransaction?identifier=CP_PARITY_MISSING&tenantId=1",
+      "oldStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "name": "OCPP 1.6 POST /ocpp/1.6/evdriver/reserveNow",
+      "source": "Group7/OCPP",
+      "method": "POST",
+      "path": "/ocpp/1.6/evdriver/reserveNow?identifier=CP_PARITY_MISSING&tenantId=1",
+      "oldStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "name": "OCPP 1.6 POST /ocpp/1.6/evdriver/sendLocalList",
+      "source": "Group7/OCPP",
+      "method": "POST",
+      "path": "/ocpp/1.6/evdriver/sendLocalList?identifier=CP_PARITY_MISSING&tenantId=1",
+      "oldStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "name": "OCPP 1.6 POST /ocpp/1.6/evdriver/unlockConnector",
+      "source": "Group7/OCPP",
+      "method": "POST",
+      "path": "/ocpp/1.6/evdriver/unlockConnector?identifier=CP_PARITY_MISSING&tenantId=1",
+      "oldStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "name": "OCPP 1.6 POST /ocpp/1.6/reporting/getDiagnostics",
+      "source": "Group7/OCPP",
+      "method": "POST",
+      "path": "/ocpp/1.6/reporting/getDiagnostics?identifier=CP_PARITY_MISSING&tenantId=1",
+      "oldStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "name": "OCPP 1.6 POST /ocpp/1.6/smartcharging/clearChargingProfile",
+      "source": "Group7/OCPP",
+      "method": "POST",
+      "path": "/ocpp/1.6/smartcharging/clearChargingProfile?identifier=CP_PARITY_MISSING&tenantId=1",
+      "oldStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "name": "OCPP 1.6 POST /ocpp/1.6/smartcharging/getCompositeSchedule",
+      "source": "Group7/OCPP",
+      "method": "POST",
+      "path": "/ocpp/1.6/smartcharging/getCompositeSchedule?identifier=CP_PARITY_MISSING&tenantId=1",
+      "oldStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "name": "OCPP 1.6 POST /ocpp/1.6/smartcharging/setChargingProfile",
+      "source": "Group7/OCPP",
+      "method": "POST",
+      "path": "/ocpp/1.6/smartcharging/setChargingProfile?identifier=CP_PARITY_MISSING&tenantId=1",
+      "oldStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "name": "OCPP 2.0.1 POST /ocpp/2.0.1/certificates/certificateSigned",
+      "source": "Group7/OCPP",
+      "method": "POST",
+      "path": "/ocpp/2.0.1/certificates/certificateSigned?identifier=CP_PARITY_MISSING&tenantId=1",
+      "oldStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "name": "OCPP 2.0.1 POST /ocpp/2.0.1/certificates/deleteCertificate",
+      "source": "Group7/OCPP",
+      "method": "POST",
+      "path": "/ocpp/2.0.1/certificates/deleteCertificate?identifier=CP_PARITY_MISSING&tenantId=1",
+      "oldStatus": 500,
+      "newStatus": 500
+    },
+    {
+      "name": "OCPP 2.0.1 POST /ocpp/2.0.1/certificates/getInstalledCertificateIds",
+      "source": "Group7/OCPP",
+      "method": "POST",
+      "path": "/ocpp/2.0.1/certificates/getInstalledCertificateIds?identifier=CP_PARITY_MISSING&tenantId=1",
+      "oldStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "name": "OCPP 2.0.1 POST /ocpp/2.0.1/certificates/installCertificate",
+      "source": "Group7/OCPP",
+      "method": "POST",
+      "path": "/ocpp/2.0.1/certificates/installCertificate?identifier=CP_PARITY_MISSING&tenantId=1",
+      "oldStatus": 500,
+      "newStatus": 500
+    },
+    {
+      "name": "OCPP 2.0.1 POST /ocpp/2.0.1/configuration/changeAvailability",
+      "source": "Group7/OCPP",
+      "method": "POST",
+      "path": "/ocpp/2.0.1/configuration/changeAvailability?identifier=CP_PARITY_MISSING&tenantId=1",
+      "oldStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "name": "OCPP 2.0.1 POST /ocpp/2.0.1/configuration/clearDisplayMessage",
+      "source": "Group7/OCPP",
+      "method": "POST",
+      "path": "/ocpp/2.0.1/configuration/clearDisplayMessage?identifier=CP_PARITY_MISSING&tenantId=1",
+      "oldStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "name": "OCPP 2.0.1 POST /ocpp/2.0.1/configuration/dataTransfer",
+      "source": "Group7/OCPP",
+      "method": "POST",
+      "path": "/ocpp/2.0.1/configuration/dataTransfer?identifier=CP_PARITY_MISSING&tenantId=1",
+      "oldStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "name": "OCPP 2.0.1 POST /ocpp/2.0.1/configuration/getDisplayMessages",
+      "source": "Group7/OCPP",
+      "method": "POST",
+      "path": "/ocpp/2.0.1/configuration/getDisplayMessages?identifier=CP_PARITY_MISSING&tenantId=1",
+      "oldStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "name": "OCPP 2.0.1 POST /ocpp/2.0.1/configuration/publishFirmware",
+      "source": "Group7/OCPP",
+      "method": "POST",
+      "path": "/ocpp/2.0.1/configuration/publishFirmware?identifier=CP_PARITY_MISSING&tenantId=1",
+      "oldStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "name": "OCPP 2.0.1 POST /ocpp/2.0.1/configuration/reset",
+      "source": "Group7/OCPP",
+      "method": "POST",
+      "path": "/ocpp/2.0.1/configuration/reset?identifier=CP_PARITY_MISSING&tenantId=1",
+      "oldStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "name": "OCPP 2.0.1 POST /ocpp/2.0.1/configuration/setDisplayMessage",
+      "source": "Group7/OCPP",
+      "method": "POST",
+      "path": "/ocpp/2.0.1/configuration/setDisplayMessage?identifier=CP_PARITY_MISSING&tenantId=1",
+      "oldStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "name": "OCPP 2.0.1 POST /ocpp/2.0.1/configuration/setNetworkProfile",
+      "source": "Group7/OCPP",
+      "method": "POST",
+      "path": "/ocpp/2.0.1/configuration/setNetworkProfile?identifier=CP_PARITY_MISSING&tenantId=1",
+      "oldStatus": 500,
+      "newStatus": 500
+    },
+    {
+      "name": "OCPP 2.0.1 POST /ocpp/2.0.1/configuration/unpublishFirmware",
+      "source": "Group7/OCPP",
+      "method": "POST",
+      "path": "/ocpp/2.0.1/configuration/unpublishFirmware?identifier=CP_PARITY_MISSING&tenantId=1",
+      "oldStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "name": "OCPP 2.0.1 POST /ocpp/2.0.1/configuration/updateFirmware",
+      "source": "Group7/OCPP",
+      "method": "POST",
+      "path": "/ocpp/2.0.1/configuration/updateFirmware?identifier=CP_PARITY_MISSING&tenantId=1",
+      "oldStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "name": "OCPP 2.0.1 POST /ocpp/2.0.1/evdriver/cancelReservation",
+      "source": "Group7/OCPP",
+      "method": "POST",
+      "path": "/ocpp/2.0.1/evdriver/cancelReservation?identifier=CP_PARITY_MISSING&tenantId=1",
+      "oldStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "name": "OCPP 2.0.1 POST /ocpp/2.0.1/evdriver/clearCache",
+      "source": "Group7/OCPP",
+      "method": "POST",
+      "path": "/ocpp/2.0.1/evdriver/clearCache?identifier=CP_PARITY_MISSING&tenantId=1",
+      "oldStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "name": "OCPP 2.0.1 POST /ocpp/2.0.1/evdriver/requestStartTransaction",
+      "source": "Group7/OCPP",
+      "method": "POST",
+      "path": "/ocpp/2.0.1/evdriver/requestStartTransaction?identifier=CP_PARITY_MISSING&tenantId=1",
+      "oldStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "name": "OCPP 2.0.1 POST /ocpp/2.0.1/evdriver/requestStopTransaction",
+      "source": "Group7/OCPP",
+      "method": "POST",
+      "path": "/ocpp/2.0.1/evdriver/requestStopTransaction?identifier=CP_PARITY_MISSING&tenantId=1",
+      "oldStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "name": "OCPP 2.0.1 POST /ocpp/2.0.1/evdriver/reserveNow",
+      "source": "Group7/OCPP",
+      "method": "POST",
+      "path": "/ocpp/2.0.1/evdriver/reserveNow?identifier=CP_PARITY_MISSING&tenantId=1",
+      "oldStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "name": "OCPP 2.0.1 POST /ocpp/2.0.1/evdriver/sendLocalList",
+      "source": "Group7/OCPP",
+      "method": "POST",
+      "path": "/ocpp/2.0.1/evdriver/sendLocalList?identifier=CP_PARITY_MISSING&tenantId=1",
+      "oldStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "name": "OCPP 2.0.1 POST /ocpp/2.0.1/evdriver/unlockConnector",
+      "source": "Group7/OCPP",
+      "method": "POST",
+      "path": "/ocpp/2.0.1/evdriver/unlockConnector?identifier=CP_PARITY_MISSING&tenantId=1",
+      "oldStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "name": "OCPP 2.0.1 POST /ocpp/2.0.1/monitoring/clearVariableMonitoring",
+      "source": "Group7/OCPP",
+      "method": "POST",
+      "path": "/ocpp/2.0.1/monitoring/clearVariableMonitoring?identifier=CP_PARITY_MISSING&tenantId=1",
+      "oldStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "name": "OCPP 2.0.1 POST /ocpp/2.0.1/monitoring/getVariables",
+      "source": "Group7/OCPP",
+      "method": "POST",
+      "path": "/ocpp/2.0.1/monitoring/getVariables?identifier=CP_PARITY_MISSING&tenantId=1",
+      "oldStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "name": "OCPP 2.0.1 POST /ocpp/2.0.1/monitoring/setMonitoringBase",
+      "source": "Group7/OCPP",
+      "method": "POST",
+      "path": "/ocpp/2.0.1/monitoring/setMonitoringBase?identifier=CP_PARITY_MISSING&tenantId=1",
+      "oldStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "name": "OCPP 2.0.1 POST /ocpp/2.0.1/monitoring/setMonitoringLevel",
+      "source": "Group7/OCPP",
+      "method": "POST",
+      "path": "/ocpp/2.0.1/monitoring/setMonitoringLevel?identifier=CP_PARITY_MISSING&tenantId=1",
+      "oldStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "name": "OCPP 2.0.1 POST /ocpp/2.0.1/monitoring/setVariableMonitoring",
+      "source": "Group7/OCPP",
+      "method": "POST",
+      "path": "/ocpp/2.0.1/monitoring/setVariableMonitoring?identifier=CP_PARITY_MISSING&tenantId=1",
+      "oldStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "name": "OCPP 2.0.1 POST /ocpp/2.0.1/monitoring/setVariables",
+      "source": "Group7/OCPP",
+      "method": "POST",
+      "path": "/ocpp/2.0.1/monitoring/setVariables?identifier=CP_PARITY_MISSING&tenantId=1",
+      "oldStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "name": "OCPP 2.0.1 POST /ocpp/2.0.1/reporting/customerInformation",
+      "source": "Group7/OCPP",
+      "method": "POST",
+      "path": "/ocpp/2.0.1/reporting/customerInformation?identifier=CP_PARITY_MISSING&tenantId=1",
+      "oldStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "name": "OCPP 2.0.1 POST /ocpp/2.0.1/reporting/getLog",
+      "source": "Group7/OCPP",
+      "method": "POST",
+      "path": "/ocpp/2.0.1/reporting/getLog?identifier=CP_PARITY_MISSING&tenantId=1",
+      "oldStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "name": "OCPP 2.0.1 POST /ocpp/2.0.1/reporting/getMonitoringReport",
+      "source": "Group7/OCPP",
+      "method": "POST",
+      "path": "/ocpp/2.0.1/reporting/getMonitoringReport?identifier=CP_PARITY_MISSING&tenantId=1",
+      "oldStatus": 500,
+      "newStatus": 500
+    },
+    {
+      "name": "OCPP 2.0.1 POST /ocpp/2.0.1/reporting/getReport",
+      "source": "Group7/OCPP",
+      "method": "POST",
+      "path": "/ocpp/2.0.1/reporting/getReport?identifier=CP_PARITY_MISSING&tenantId=1",
+      "oldStatus": 500,
+      "newStatus": 500
+    },
+    {
+      "name": "OCPP 2.0.1 POST /ocpp/2.0.1/smartcharging/clearChargingProfile",
+      "source": "Group7/OCPP",
+      "method": "POST",
+      "path": "/ocpp/2.0.1/smartcharging/clearChargingProfile?identifier=CP_PARITY_MISSING&tenantId=1",
+      "oldStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "name": "OCPP 2.0.1 POST /ocpp/2.0.1/smartcharging/clearedChargingLimit",
+      "source": "Group7/OCPP",
+      "method": "POST",
+      "path": "/ocpp/2.0.1/smartcharging/clearedChargingLimit?identifier=CP_PARITY_MISSING&tenantId=1",
+      "oldStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "name": "OCPP 2.0.1 POST /ocpp/2.0.1/smartcharging/getChargingProfiles",
+      "source": "Group7/OCPP",
+      "method": "POST",
+      "path": "/ocpp/2.0.1/smartcharging/getChargingProfiles?identifier=CP_PARITY_MISSING&tenantId=1",
+      "oldStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "name": "OCPP 2.0.1 POST /ocpp/2.0.1/smartcharging/getCompositeSchedule",
+      "source": "Group7/OCPP",
+      "method": "POST",
+      "path": "/ocpp/2.0.1/smartcharging/getCompositeSchedule?identifier=CP_PARITY_MISSING&tenantId=1",
+      "oldStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "name": "OCPP 2.0.1 POST /ocpp/2.0.1/smartcharging/setChargingProfile",
+      "source": "Group7/OCPP",
+      "method": "POST",
+      "path": "/ocpp/2.0.1/smartcharging/setChargingProfile?identifier=CP_PARITY_MISSING&tenantId=1",
+      "oldStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "name": "OCPP 2.0.1 POST /ocpp/2.0.1/transactions/costUpdated",
+      "source": "Group7/OCPP",
+      "method": "POST",
+      "path": "/ocpp/2.0.1/transactions/costUpdated?identifier=CP_PARITY_MISSING&tenantId=1",
+      "oldStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "name": "OCPP 2.0.1 POST /ocpp/2.0.1/transactions/getTransactionStatus",
+      "source": "Group7/OCPP",
+      "method": "POST",
+      "path": "/ocpp/2.0.1/transactions/getTransactionStatus?identifier=CP_PARITY_MISSING&tenantId=1",
+      "oldStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "name": "OCPP 2.1 POST /ocpp/2.1/certificates/certificateSigned",
+      "source": "Group7/OCPP",
+      "method": "POST",
+      "path": "/ocpp/2.1/certificates/certificateSigned?identifier=CP_PARITY_MISSING&tenantId=1",
+      "oldStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "name": "OCPP 2.1 POST /ocpp/2.1/certificates/deleteCertificate",
+      "source": "Group7/OCPP",
+      "method": "POST",
+      "path": "/ocpp/2.1/certificates/deleteCertificate?identifier=CP_PARITY_MISSING&tenantId=1",
+      "oldStatus": 500,
+      "newStatus": 500
+    },
+    {
+      "name": "OCPP 2.1 POST /ocpp/2.1/certificates/getInstalledCertificateIds",
+      "source": "Group7/OCPP",
+      "method": "POST",
+      "path": "/ocpp/2.1/certificates/getInstalledCertificateIds?identifier=CP_PARITY_MISSING&tenantId=1",
+      "oldStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "name": "OCPP 2.1 POST /ocpp/2.1/certificates/installCertificate",
+      "source": "Group7/OCPP",
+      "method": "POST",
+      "path": "/ocpp/2.1/certificates/installCertificate?identifier=CP_PARITY_MISSING&tenantId=1",
+      "oldStatus": 500,
+      "newStatus": 500
+    },
+    {
+      "name": "OCPP 2.1 POST /ocpp/2.1/configuration/changeAvailability",
+      "source": "Group7/OCPP",
+      "method": "POST",
+      "path": "/ocpp/2.1/configuration/changeAvailability?identifier=CP_PARITY_MISSING&tenantId=1",
+      "oldStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "name": "OCPP 2.1 POST /ocpp/2.1/configuration/clearDisplayMessage",
+      "source": "Group7/OCPP",
+      "method": "POST",
+      "path": "/ocpp/2.1/configuration/clearDisplayMessage?identifier=CP_PARITY_MISSING&tenantId=1",
+      "oldStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "name": "OCPP 2.1 POST /ocpp/2.1/configuration/dataTransfer",
+      "source": "Group7/OCPP",
+      "method": "POST",
+      "path": "/ocpp/2.1/configuration/dataTransfer?identifier=CP_PARITY_MISSING&tenantId=1",
+      "oldStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "name": "OCPP 2.1 POST /ocpp/2.1/configuration/getDisplayMessages",
+      "source": "Group7/OCPP",
+      "method": "POST",
+      "path": "/ocpp/2.1/configuration/getDisplayMessages?identifier=CP_PARITY_MISSING&tenantId=1",
+      "oldStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "name": "OCPP 2.1 POST /ocpp/2.1/configuration/publishFirmware",
+      "source": "Group7/OCPP",
+      "method": "POST",
+      "path": "/ocpp/2.1/configuration/publishFirmware?identifier=CP_PARITY_MISSING&tenantId=1",
+      "oldStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "name": "OCPP 2.1 POST /ocpp/2.1/configuration/reset",
+      "source": "Group7/OCPP",
+      "method": "POST",
+      "path": "/ocpp/2.1/configuration/reset?identifier=CP_PARITY_MISSING&tenantId=1",
+      "oldStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "name": "OCPP 2.1 POST /ocpp/2.1/configuration/setDisplayMessage",
+      "source": "Group7/OCPP",
+      "method": "POST",
+      "path": "/ocpp/2.1/configuration/setDisplayMessage?identifier=CP_PARITY_MISSING&tenantId=1",
+      "oldStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "name": "OCPP 2.1 POST /ocpp/2.1/configuration/setNetworkProfile",
+      "source": "Group7/OCPP",
+      "method": "POST",
+      "path": "/ocpp/2.1/configuration/setNetworkProfile?identifier=CP_PARITY_MISSING&tenantId=1",
+      "oldStatus": 500,
+      "newStatus": 500
+    },
+    {
+      "name": "OCPP 2.1 POST /ocpp/2.1/configuration/unpublishFirmware",
+      "source": "Group7/OCPP",
+      "method": "POST",
+      "path": "/ocpp/2.1/configuration/unpublishFirmware?identifier=CP_PARITY_MISSING&tenantId=1",
+      "oldStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "name": "OCPP 2.1 POST /ocpp/2.1/configuration/updateFirmware",
+      "source": "Group7/OCPP",
+      "method": "POST",
+      "path": "/ocpp/2.1/configuration/updateFirmware?identifier=CP_PARITY_MISSING&tenantId=1",
+      "oldStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "name": "OCPP 2.1 POST /ocpp/2.1/evdriver/cancelReservation",
+      "source": "Group7/OCPP",
+      "method": "POST",
+      "path": "/ocpp/2.1/evdriver/cancelReservation?identifier=CP_PARITY_MISSING&tenantId=1",
+      "oldStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "name": "OCPP 2.1 POST /ocpp/2.1/evdriver/clearCache",
+      "source": "Group7/OCPP",
+      "method": "POST",
+      "path": "/ocpp/2.1/evdriver/clearCache?identifier=CP_PARITY_MISSING&tenantId=1",
+      "oldStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "name": "OCPP 2.1 POST /ocpp/2.1/evdriver/getLocalListVersion",
+      "source": "Group7/OCPP",
+      "method": "POST",
+      "path": "/ocpp/2.1/evdriver/getLocalListVersion?identifier=CP_PARITY_MISSING&tenantId=1",
+      "oldStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "name": "OCPP 2.1 POST /ocpp/2.1/evdriver/requestStartTransaction",
+      "source": "Group7/OCPP",
+      "method": "POST",
+      "path": "/ocpp/2.1/evdriver/requestStartTransaction?identifier=CP_PARITY_MISSING&tenantId=1",
+      "oldStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "name": "OCPP 2.1 POST /ocpp/2.1/evdriver/requestStopTransaction",
+      "source": "Group7/OCPP",
+      "method": "POST",
+      "path": "/ocpp/2.1/evdriver/requestStopTransaction?identifier=CP_PARITY_MISSING&tenantId=1",
+      "oldStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "name": "OCPP 2.1 POST /ocpp/2.1/evdriver/reserveNow",
+      "source": "Group7/OCPP",
+      "method": "POST",
+      "path": "/ocpp/2.1/evdriver/reserveNow?identifier=CP_PARITY_MISSING&tenantId=1",
+      "oldStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "name": "OCPP 2.1 POST /ocpp/2.1/evdriver/sendLocalList",
+      "source": "Group7/OCPP",
+      "method": "POST",
+      "path": "/ocpp/2.1/evdriver/sendLocalList?identifier=CP_PARITY_MISSING&tenantId=1",
+      "oldStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "name": "OCPP 2.1 POST /ocpp/2.1/evdriver/unlockConnector",
+      "source": "Group7/OCPP",
+      "method": "POST",
+      "path": "/ocpp/2.1/evdriver/unlockConnector?identifier=CP_PARITY_MISSING&tenantId=1",
+      "oldStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "name": "OCPP 2.1 POST /ocpp/2.1/monitoring/clearVariableMonitoring",
+      "source": "Group7/OCPP",
+      "method": "POST",
+      "path": "/ocpp/2.1/monitoring/clearVariableMonitoring?identifier=CP_PARITY_MISSING&tenantId=1",
+      "oldStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "name": "OCPP 2.1 POST /ocpp/2.1/monitoring/getVariables",
+      "source": "Group7/OCPP",
+      "method": "POST",
+      "path": "/ocpp/2.1/monitoring/getVariables?identifier=CP_PARITY_MISSING&tenantId=1",
+      "oldStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "name": "OCPP 2.1 POST /ocpp/2.1/monitoring/setMonitoringBase",
+      "source": "Group7/OCPP",
+      "method": "POST",
+      "path": "/ocpp/2.1/monitoring/setMonitoringBase?identifier=CP_PARITY_MISSING&tenantId=1",
+      "oldStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "name": "OCPP 2.1 POST /ocpp/2.1/monitoring/setMonitoringLevel",
+      "source": "Group7/OCPP",
+      "method": "POST",
+      "path": "/ocpp/2.1/monitoring/setMonitoringLevel?identifier=CP_PARITY_MISSING&tenantId=1",
+      "oldStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "name": "OCPP 2.1 POST /ocpp/2.1/monitoring/setVariableMonitoring",
+      "source": "Group7/OCPP",
+      "method": "POST",
+      "path": "/ocpp/2.1/monitoring/setVariableMonitoring?identifier=CP_PARITY_MISSING&tenantId=1",
+      "oldStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "name": "OCPP 2.1 POST /ocpp/2.1/monitoring/setVariables",
+      "source": "Group7/OCPP",
+      "method": "POST",
+      "path": "/ocpp/2.1/monitoring/setVariables?identifier=CP_PARITY_MISSING&tenantId=1",
+      "oldStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "name": "OCPP 2.1 POST /ocpp/2.1/reporting/customerInformation",
+      "source": "Group7/OCPP",
+      "method": "POST",
+      "path": "/ocpp/2.1/reporting/customerInformation?identifier=CP_PARITY_MISSING&tenantId=1",
+      "oldStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "name": "OCPP 2.1 POST /ocpp/2.1/reporting/getBaseReport",
+      "source": "Group7/OCPP",
+      "method": "POST",
+      "path": "/ocpp/2.1/reporting/getBaseReport?identifier=CP_PARITY_MISSING&tenantId=1",
+      "oldStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "name": "OCPP 2.1 POST /ocpp/2.1/reporting/getLog",
+      "source": "Group7/OCPP",
+      "method": "POST",
+      "path": "/ocpp/2.1/reporting/getLog?identifier=CP_PARITY_MISSING&tenantId=1",
+      "oldStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "name": "OCPP 2.1 POST /ocpp/2.1/reporting/getMonitoringReport",
+      "source": "Group7/OCPP",
+      "method": "POST",
+      "path": "/ocpp/2.1/reporting/getMonitoringReport?identifier=CP_PARITY_MISSING&tenantId=1",
+      "oldStatus": 500,
+      "newStatus": 500
+    },
+    {
+      "name": "OCPP 2.1 POST /ocpp/2.1/reporting/getReport",
+      "source": "Group7/OCPP",
+      "method": "POST",
+      "path": "/ocpp/2.1/reporting/getReport?identifier=CP_PARITY_MISSING&tenantId=1",
+      "oldStatus": 500,
+      "newStatus": 500
+    },
+    {
+      "name": "OCPP 2.1 POST /ocpp/2.1/smartcharging/clearChargingProfile",
+      "source": "Group7/OCPP",
+      "method": "POST",
+      "path": "/ocpp/2.1/smartcharging/clearChargingProfile?identifier=CP_PARITY_MISSING&tenantId=1",
+      "oldStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "name": "OCPP 2.1 POST /ocpp/2.1/smartcharging/clearedChargingLimit",
+      "source": "Group7/OCPP",
+      "method": "POST",
+      "path": "/ocpp/2.1/smartcharging/clearedChargingLimit?identifier=CP_PARITY_MISSING&tenantId=1",
+      "oldStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "name": "OCPP 2.1 POST /ocpp/2.1/smartcharging/getChargingProfiles",
+      "source": "Group7/OCPP",
+      "method": "POST",
+      "path": "/ocpp/2.1/smartcharging/getChargingProfiles?identifier=CP_PARITY_MISSING&tenantId=1",
+      "oldStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "name": "OCPP 2.1 POST /ocpp/2.1/smartcharging/getCompositeSchedule",
+      "source": "Group7/OCPP",
+      "method": "POST",
+      "path": "/ocpp/2.1/smartcharging/getCompositeSchedule?identifier=CP_PARITY_MISSING&tenantId=1",
+      "oldStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "name": "OCPP 2.1 POST /ocpp/2.1/smartcharging/setChargingProfile",
+      "source": "Group7/OCPP",
+      "method": "POST",
+      "path": "/ocpp/2.1/smartcharging/setChargingProfile?identifier=CP_PARITY_MISSING&tenantId=1",
+      "oldStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "name": "OCPP 2.1 POST /ocpp/2.1/transactions/costUpdated",
+      "source": "Group7/OCPP",
+      "method": "POST",
+      "path": "/ocpp/2.1/transactions/costUpdated?identifier=CP_PARITY_MISSING&tenantId=1",
+      "oldStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "name": "OCPP 2.1 POST /ocpp/2.1/transactions/getTransactionStatus",
+      "source": "Group7/OCPP",
+      "method": "POST",
+      "path": "/ocpp/2.1/transactions/getTransactionStatus?identifier=CP_PARITY_MISSING&tenantId=1",
+      "oldStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "name": "OCPP 2.1 POST /ocpp/2.1/transactions/setDefaultTariff",
+      "source": "Group7/OCPP",
+      "method": "POST",
+      "path": "/ocpp/2.1/transactions/setDefaultTariff?identifier=CP_PARITY_MISSING&tenantId=1",
+      "oldStatus": 400,
+      "newStatus": 400
+    },
+    {
       "name": "WS OCPP 2.0.1 BootNotification + Heartbeat (CHG-A2)",
       "source": "WebSocket/OCPP",
       "method": "WS",
@@ -1484,116 +2268,18 @@
     "DELETE /data/ocpprouter/websocketMapping",
     "DELETE /data/ocpprouter/connection",
     "PUT /data/ocpprouter/systemConfig",
-    "POST /ocpp/2.0.1/certificates/certificateSigned",
-    "POST /ocpp/2.0.1/certificates/installCertificate",
-    "POST /ocpp/2.0.1/certificates/getInstalledCertificateIds",
-    "POST /ocpp/2.0.1/certificates/deleteCertificate",
-    "POST /ocpp/2.1/certificates/certificateSigned",
-    "POST /ocpp/2.1/certificates/installCertificate",
-    "POST /ocpp/2.1/certificates/getInstalledCertificateIds",
-    "POST /ocpp/2.1/certificates/deleteCertificate",
     "POST /data/certificates/certificateChain",
     "PUT /data/certificates/rootCertificate",
     "POST /data/certificates/uploadExistingCertificate",
     "POST /data/certificates/regenerateExistingCertificate",
     "PUT /data/certificates/systemConfig",
-    "POST /ocpp/2.0.1/configuration/setNetworkProfile",
-    "POST /ocpp/2.0.1/configuration/clearDisplayMessage",
-    "POST /ocpp/2.0.1/configuration/getDisplayMessages",
-    "POST /ocpp/2.0.1/configuration/publishFirmware",
-    "POST /ocpp/2.0.1/configuration/setDisplayMessage",
-    "POST /ocpp/2.0.1/configuration/unpublishFirmware",
-    "POST /ocpp/2.0.1/configuration/updateFirmware",
-    "POST /ocpp/2.0.1/configuration/reset",
-    "POST /ocpp/2.0.1/configuration/changeAvailability",
-    "POST /ocpp/2.0.1/configuration/dataTransfer",
-    "POST /ocpp/2.1/configuration/setNetworkProfile",
-    "POST /ocpp/2.1/configuration/clearDisplayMessage",
-    "POST /ocpp/2.1/configuration/getDisplayMessages",
-    "POST /ocpp/2.1/configuration/publishFirmware",
-    "POST /ocpp/2.1/configuration/setDisplayMessage",
-    "POST /ocpp/2.1/configuration/unpublishFirmware",
-    "POST /ocpp/2.1/configuration/updateFirmware",
-    "POST /ocpp/2.1/configuration/reset",
-    "POST /ocpp/2.1/configuration/changeAvailability",
-    "POST /ocpp/2.1/configuration/dataTransfer",
-    "POST /ocpp/1.6/configuration/changeConfiguration",
-    "POST /ocpp/1.6/configuration/getConfiguration",
-    "POST /ocpp/1.6/configuration/reset",
-    "POST /ocpp/1.6/configuration/changeAvailability",
-    "POST /ocpp/1.6/configuration/updateFirmware",
-    "POST /ocpp/1.6/configuration/signedUpdateFirmware",
-    "POST /ocpp/1.6/configuration/dataTransfer",
     "POST /data/configuration/password",
     "DELETE /data/configuration/serverNetworkProfile",
     "PUT /data/configuration/systemConfig",
-    "POST /ocpp/2.0.1/evdriver/requestStartTransaction",
-    "POST /ocpp/2.0.1/evdriver/requestStopTransaction",
-    "POST /ocpp/2.0.1/evdriver/cancelReservation",
-    "POST /ocpp/2.0.1/evdriver/reserveNow",
-    "POST /ocpp/2.0.1/evdriver/unlockConnector",
-    "POST /ocpp/2.0.1/evdriver/clearCache",
-    "POST /ocpp/2.0.1/evdriver/sendLocalList",
-    "POST /ocpp/2.1/evdriver/requestStartTransaction",
-    "POST /ocpp/2.1/evdriver/requestStopTransaction",
-    "POST /ocpp/2.1/evdriver/cancelReservation",
-    "POST /ocpp/2.1/evdriver/reserveNow",
-    "POST /ocpp/2.1/evdriver/unlockConnector",
-    "POST /ocpp/2.1/evdriver/clearCache",
-    "POST /ocpp/2.1/evdriver/sendLocalList",
-    "POST /ocpp/2.1/evdriver/getLocalListVersion",
-    "POST /ocpp/1.6/evdriver/remoteStartTransaction",
-    "POST /ocpp/1.6/evdriver/remoteStopTransaction",
-    "POST /ocpp/1.6/evdriver/unlockConnector",
-    "POST /ocpp/1.6/evdriver/clearCache",
-    "POST /ocpp/1.6/evdriver/cancelReservation",
-    "POST /ocpp/1.6/evdriver/reserveNow",
-    "POST /ocpp/1.6/evdriver/sendLocalList",
-    "POST /ocpp/1.6/evdriver/getLocalListVersion",
     "PUT /data/evdriver/systemConfig",
-    "POST /ocpp/2.0.1/monitoring/setVariableMonitoring",
-    "POST /ocpp/2.0.1/monitoring/clearVariableMonitoring",
-    "POST /ocpp/2.0.1/monitoring/setMonitoringLevel",
-    "POST /ocpp/2.0.1/monitoring/setMonitoringBase",
-    "POST /ocpp/2.0.1/monitoring/setVariables",
-    "POST /ocpp/2.0.1/monitoring/getVariables",
-    "POST /ocpp/2.1/monitoring/setVariableMonitoring",
-    "POST /ocpp/2.1/monitoring/clearVariableMonitoring",
-    "POST /ocpp/2.1/monitoring/setMonitoringLevel",
-    "POST /ocpp/2.1/monitoring/setMonitoringBase",
-    "POST /ocpp/2.1/monitoring/setVariables",
-    "POST /ocpp/2.1/monitoring/getVariables",
     "PUT /data/monitoring/variableAttribute",
     "DELETE /data/monitoring/variableAttribute",
     "PUT /data/monitoring/systemConfig",
-    "POST /ocpp/2.0.1/reporting/getReport",
-    "POST /ocpp/2.0.1/reporting/getMonitoringReport",
-    "POST /ocpp/2.0.1/reporting/getLog",
-    "POST /ocpp/2.0.1/reporting/customerInformation",
-    "POST /ocpp/2.1/reporting/getBaseReport",
-    "POST /ocpp/2.1/reporting/getReport",
-    "POST /ocpp/2.1/reporting/getMonitoringReport",
-    "POST /ocpp/2.1/reporting/getLog",
-    "POST /ocpp/2.1/reporting/customerInformation",
-    "POST /ocpp/1.6/reporting/getDiagnostics",
-    "POST /ocpp/2.0.1/smartcharging/clearChargingProfile",
-    "POST /ocpp/2.0.1/smartcharging/getChargingProfiles",
-    "POST /ocpp/2.0.1/smartcharging/setChargingProfile",
-    "POST /ocpp/2.0.1/smartcharging/clearedChargingLimit",
-    "POST /ocpp/2.0.1/smartcharging/getCompositeSchedule",
-    "POST /ocpp/2.1/smartcharging/clearChargingProfile",
-    "POST /ocpp/2.1/smartcharging/getChargingProfiles",
-    "POST /ocpp/2.1/smartcharging/setChargingProfile",
-    "POST /ocpp/2.1/smartcharging/clearedChargingLimit",
-    "POST /ocpp/2.1/smartcharging/getCompositeSchedule",
-    "POST /ocpp/1.6/smartcharging/setChargingProfile",
-    "POST /ocpp/1.6/smartcharging/clearChargingProfile",
-    "POST /ocpp/1.6/smartcharging/getCompositeSchedule",
-    "POST /ocpp/2.0.1/transactions/costUpdated",
-    "POST /ocpp/2.0.1/transactions/getTransactionStatus",
-    "POST /ocpp/2.1/transactions/costUpdated",
-    "POST /ocpp/2.1/transactions/getTransactionStatus",
-    "POST /ocpp/2.1/transactions/setDefaultTariff",
     "PUT /data/transactions/systemConfig",
     "PUT /data/admin/website/queries/:id/resolve"
   ]

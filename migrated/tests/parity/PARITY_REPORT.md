@@ -1,14 +1,14 @@
 # Phase 4 Dual-Server Parity Report
 
-Generated: 2026-12-07T17:45:15.524Z
+Generated: 2026-12-08T05:22:46.456Z
 Old Server: Fastify (`apps/Server`, port `18080`, DB `jakhar_parity_old`)
 New Server: Express (`migrated`, port `28080`, DB `jakhar_parity_new`)
 
 ## Summary
-- **Total Endpoints & WS Flows Tested:** 173
-- **Matches:** 171
+- **Total Endpoints & WS Flows Tested:** 271
+- **Matches:** 269
 - **Mismatches:** 2
-- **Swagger Untested Operations:** 121 / 176
+- **Swagger Untested Operations:** 23 / 176
 
 ## Mismatches (Exact Diffs)
 
@@ -107,115 +107,17 @@ New Server: Express (`migrated`, port `28080`, DB `jakhar_parity_new`)
 - `DELETE /data/ocpprouter/websocketMapping`
 - `DELETE /data/ocpprouter/connection`
 - `PUT /data/ocpprouter/systemConfig`
-- `POST /ocpp/2.0.1/certificates/certificateSigned`
-- `POST /ocpp/2.0.1/certificates/installCertificate`
-- `POST /ocpp/2.0.1/certificates/getInstalledCertificateIds`
-- `POST /ocpp/2.0.1/certificates/deleteCertificate`
-- `POST /ocpp/2.1/certificates/certificateSigned`
-- `POST /ocpp/2.1/certificates/installCertificate`
-- `POST /ocpp/2.1/certificates/getInstalledCertificateIds`
-- `POST /ocpp/2.1/certificates/deleteCertificate`
 - `POST /data/certificates/certificateChain`
 - `PUT /data/certificates/rootCertificate`
 - `POST /data/certificates/uploadExistingCertificate`
 - `POST /data/certificates/regenerateExistingCertificate`
 - `PUT /data/certificates/systemConfig`
-- `POST /ocpp/2.0.1/configuration/setNetworkProfile`
-- `POST /ocpp/2.0.1/configuration/clearDisplayMessage`
-- `POST /ocpp/2.0.1/configuration/getDisplayMessages`
-- `POST /ocpp/2.0.1/configuration/publishFirmware`
-- `POST /ocpp/2.0.1/configuration/setDisplayMessage`
-- `POST /ocpp/2.0.1/configuration/unpublishFirmware`
-- `POST /ocpp/2.0.1/configuration/updateFirmware`
-- `POST /ocpp/2.0.1/configuration/reset`
-- `POST /ocpp/2.0.1/configuration/changeAvailability`
-- `POST /ocpp/2.0.1/configuration/dataTransfer`
-- `POST /ocpp/2.1/configuration/setNetworkProfile`
-- `POST /ocpp/2.1/configuration/clearDisplayMessage`
-- `POST /ocpp/2.1/configuration/getDisplayMessages`
-- `POST /ocpp/2.1/configuration/publishFirmware`
-- `POST /ocpp/2.1/configuration/setDisplayMessage`
-- `POST /ocpp/2.1/configuration/unpublishFirmware`
-- `POST /ocpp/2.1/configuration/updateFirmware`
-- `POST /ocpp/2.1/configuration/reset`
-- `POST /ocpp/2.1/configuration/changeAvailability`
-- `POST /ocpp/2.1/configuration/dataTransfer`
-- `POST /ocpp/1.6/configuration/changeConfiguration`
-- `POST /ocpp/1.6/configuration/getConfiguration`
-- `POST /ocpp/1.6/configuration/reset`
-- `POST /ocpp/1.6/configuration/changeAvailability`
-- `POST /ocpp/1.6/configuration/updateFirmware`
-- `POST /ocpp/1.6/configuration/signedUpdateFirmware`
-- `POST /ocpp/1.6/configuration/dataTransfer`
 - `POST /data/configuration/password`
 - `DELETE /data/configuration/serverNetworkProfile`
 - `PUT /data/configuration/systemConfig`
-- `POST /ocpp/2.0.1/evdriver/requestStartTransaction`
-- `POST /ocpp/2.0.1/evdriver/requestStopTransaction`
-- `POST /ocpp/2.0.1/evdriver/cancelReservation`
-- `POST /ocpp/2.0.1/evdriver/reserveNow`
-- `POST /ocpp/2.0.1/evdriver/unlockConnector`
-- `POST /ocpp/2.0.1/evdriver/clearCache`
-- `POST /ocpp/2.0.1/evdriver/sendLocalList`
-- `POST /ocpp/2.1/evdriver/requestStartTransaction`
-- `POST /ocpp/2.1/evdriver/requestStopTransaction`
-- `POST /ocpp/2.1/evdriver/cancelReservation`
-- `POST /ocpp/2.1/evdriver/reserveNow`
-- `POST /ocpp/2.1/evdriver/unlockConnector`
-- `POST /ocpp/2.1/evdriver/clearCache`
-- `POST /ocpp/2.1/evdriver/sendLocalList`
-- `POST /ocpp/2.1/evdriver/getLocalListVersion`
-- `POST /ocpp/1.6/evdriver/remoteStartTransaction`
-- `POST /ocpp/1.6/evdriver/remoteStopTransaction`
-- `POST /ocpp/1.6/evdriver/unlockConnector`
-- `POST /ocpp/1.6/evdriver/clearCache`
-- `POST /ocpp/1.6/evdriver/cancelReservation`
-- `POST /ocpp/1.6/evdriver/reserveNow`
-- `POST /ocpp/1.6/evdriver/sendLocalList`
-- `POST /ocpp/1.6/evdriver/getLocalListVersion`
 - `PUT /data/evdriver/systemConfig`
-- `POST /ocpp/2.0.1/monitoring/setVariableMonitoring`
-- `POST /ocpp/2.0.1/monitoring/clearVariableMonitoring`
-- `POST /ocpp/2.0.1/monitoring/setMonitoringLevel`
-- `POST /ocpp/2.0.1/monitoring/setMonitoringBase`
-- `POST /ocpp/2.0.1/monitoring/setVariables`
-- `POST /ocpp/2.0.1/monitoring/getVariables`
-- `POST /ocpp/2.1/monitoring/setVariableMonitoring`
-- `POST /ocpp/2.1/monitoring/clearVariableMonitoring`
-- `POST /ocpp/2.1/monitoring/setMonitoringLevel`
-- `POST /ocpp/2.1/monitoring/setMonitoringBase`
-- `POST /ocpp/2.1/monitoring/setVariables`
-- `POST /ocpp/2.1/monitoring/getVariables`
 - `PUT /data/monitoring/variableAttribute`
 - `DELETE /data/monitoring/variableAttribute`
 - `PUT /data/monitoring/systemConfig`
-- `POST /ocpp/2.0.1/reporting/getReport`
-- `POST /ocpp/2.0.1/reporting/getMonitoringReport`
-- `POST /ocpp/2.0.1/reporting/getLog`
-- `POST /ocpp/2.0.1/reporting/customerInformation`
-- `POST /ocpp/2.1/reporting/getBaseReport`
-- `POST /ocpp/2.1/reporting/getReport`
-- `POST /ocpp/2.1/reporting/getMonitoringReport`
-- `POST /ocpp/2.1/reporting/getLog`
-- `POST /ocpp/2.1/reporting/customerInformation`
-- `POST /ocpp/1.6/reporting/getDiagnostics`
-- `POST /ocpp/2.0.1/smartcharging/clearChargingProfile`
-- `POST /ocpp/2.0.1/smartcharging/getChargingProfiles`
-- `POST /ocpp/2.0.1/smartcharging/setChargingProfile`
-- `POST /ocpp/2.0.1/smartcharging/clearedChargingLimit`
-- `POST /ocpp/2.0.1/smartcharging/getCompositeSchedule`
-- `POST /ocpp/2.1/smartcharging/clearChargingProfile`
-- `POST /ocpp/2.1/smartcharging/getChargingProfiles`
-- `POST /ocpp/2.1/smartcharging/setChargingProfile`
-- `POST /ocpp/2.1/smartcharging/clearedChargingLimit`
-- `POST /ocpp/2.1/smartcharging/getCompositeSchedule`
-- `POST /ocpp/1.6/smartcharging/setChargingProfile`
-- `POST /ocpp/1.6/smartcharging/clearChargingProfile`
-- `POST /ocpp/1.6/smartcharging/getCompositeSchedule`
-- `POST /ocpp/2.0.1/transactions/costUpdated`
-- `POST /ocpp/2.0.1/transactions/getTransactionStatus`
-- `POST /ocpp/2.1/transactions/costUpdated`
-- `POST /ocpp/2.1/transactions/getTransactionStatus`
-- `POST /ocpp/2.1/transactions/setDefaultTariff`
 - `PUT /data/transactions/systemConfig`
 - `PUT /data/admin/website/queries/:id/resolve`

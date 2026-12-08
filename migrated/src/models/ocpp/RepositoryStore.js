@@ -77,6 +77,13 @@ export class RepositoryStore {
     this.variableMonitoringRepository = new VariableMonitoringRepository(logger);
     this.tenantRepository = new TenantRepository(logger);
     this.serverNetworkProfileRepository = new ServerNetworkProfileRepository(logger);
+    this.setNetworkProfileRepository = new BaseRepository({
+      tableName: 'SetNetworkProfiles',
+      primaryKey: 'id',
+      hasTenantId: true,
+      resolveStationId: true,
+      logger,
+    });
     this.otpVerificationRepository = new OtpVerificationRepository(logger);
     this.asyncJobStatusRepository = new BaseRepository({
       tableName: 'AsyncJobStatuses',

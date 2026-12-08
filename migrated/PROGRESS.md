@@ -76,6 +76,13 @@ Branch: `migration/nodejs-express`
     - `src/routes/payuRouter.js`, `src/services/jakhar-finance/PaymentGateways.js`, & `src/services/jakhar-finance/PayUFinanceService.js`: Matched `POST /data/ev/payu/initiate` `{ success: true, data: result }` wrapper, gated `merchantSalt` omission behind `SECURITY_HIDE_PAYU_SALT === 'true'`, and added `FinanceError(..., details)` `502` handling on `verifyPayUTopUp`.
     - `src/routes/stationOwnerRouter.js`: Matched `400`/`401`/`403` `{ message }` error shape for `/api/settlements/request` and `/api/station-owner/settlements/request`.
   - **Final Parity after Group 6:** `173` endpoints & WS flows tested, `171` matches, `2` old-source-quirk diffs (`POST /data/public/queries` Old `404` vs New `200`, `Socket.IO /station-screen` Old RSV1 frame error vs New `OK`), `0` real mismatches (`npm test`: `99/99` pass).
+- **Group 7 (Done):**
+  - Covered all remaining `98` OCPP `1.6`, `2.0.1`, and `2.1` Swagger action endpoints in `tests/parity/dual-server-parity.mjs` (bringing total Swagger untested from `121` down to `23`) using `@citrineos/base` schema-synthesized request bodies and `tests/parity/_externalStubs.mjs` (deterministic stubbing for PayU Verify/Payout, JigroPay, SMS, Google Maps/Nominatim, Nodemailer, and Firebase Messaging across `_oldServerWorker.mjs` and `_newServerWorker.mjs`).
+  - **OCPP Action Fixes (`migrated/src/`):**
+    - `src/middleware/validate.js` & `src/routes/ocppRouter.js` & `tests/routes.test.js`: Added OCPP keyword registration (`addOcppKeywords`), cached schema compilation, and request-body schema validation (`400 FST_ERR_VALIDATION`) on all `/ocpp/*` routes.
+    - `src/routes/ocppActionDispatch.js` & `src/models/ocpp/RepositoryStore.js`: Implemented Old `MessageApi.ts` controller pre/post-call checks, batching, DB persistence, and preserved source quirks (`1.6` `changeConfiguration`/`getConfiguration`/`signedUpdateFirmware`, `2.0.1`/`2.1` `installCertificate`, `deleteCertificate`, `setNetworkProfile`, `cancelReservation`, `reserveNow`, `sendLocalList`, `setVariables`, `clearVariableMonitoring`, `getVariables`, `setVariableMonitoring`, `getReport`, `getMonitoringReport`, `clearChargingProfile`, `getChargingProfiles`, `setChargingProfile`).
+    - `src/models/ocpp/DeviceModelRepository.js`: Removed erroneous `hasTimestamps: false` on `ComponentVariables` so `createdAt`/`updatedAt` auto-populate on `createOrUpdateDeviceModelByStationId`.
+  - **Parity after Group 7:** `271` tested, `269` matches, `2` Intentional Deviation / Old Quirk diffs (`0` real mismatches; `npm test`: `99/99` pass; `23/176` Swagger ops remaining).
 
 ---
 
@@ -195,6 +202,17 @@ Branch: `migration/nodejs-express`
 4. `packages/core/src/modules/Jakhar/src/module/EvAppDataApi.ts:13828` — Invoice PDF generator hardcodes intra-state `CGST`/`SGST` split instead of using `financialUtils.calculateGSTSplit` for inter-state `IGST`.
 5. `packages/core/src/modules/Reporting/src/module/2/MessageApi.ts` — `getReport` expects single `identifier: string` while `_addMessageRoute` passes `string[]`.
 6. `apps/Server/src/stationOwner/routes.ts:6385` — `checkAndCancelExpiredBookings` references `Refund` model which is not imported in that file (caught silently by `.catch(() => {})`).
+7. `packages/base/src/interfaces/modules/OCPPValidator.ts` — `OCPP1_6_CALL_SCHEMA_RECORD` omits `SignedUpdateFirmware`, causing `sendCall` on `/ocpp/1.6/configuration/signedUpdateFirmware` to throw `Invalid message format` (`500`).
+8. `packages/core/src/dal/layers/sequelize/repository/LocalAuthList.ts:39` — `SequelizeLocalAuthListRepository` passes `Authorization.MODEL_NAME` instead of `LocalListVersion.MODEL_NAME`, causing `LocalListAuthorization is not associated to Authorization!` on `POST /ocpp/{2.0.1,2.1}/evdriver/sendLocalList`.
+9. `packages/core/src/modules/Reporting/src/module/2/MessageApi.ts:105,178` — `getCustomReport` and `getMonitoringReport` dereference optional arrays (`.length`) without null checks (`500` when omitted) and return a single `IMessageConfirmation` object instead of an array.
+10. `packages/base/src/ocpp/persistence/querySchema.ts:63` — `MessageConfirmationSchema` types `payload` as `'string'`, so `POST /ocpp/1.6/configuration/getConfiguration` coerces `{ batch, message, ocppConnectionName }` to `"[object Object]"`.
+11. `packages/core/src/modules/EVDriver/src/module/2/MessageApi.ts:315` — `reserveNow` hardcodes `OCPPVersion.OCPP2_0_1` even when mounted for OCPP 2.1.
+
+## Intentional Deviation / Old Quirk
+*(Verified differences where New Express behaves cleanly per specification and Old Fastify cannot due to Old runtime quirks)*
+
+1. `POST /data/public/queries` (`Old 404` vs `New 200`): Old `JakharDataApi` inherits `EventGroup.Tenant` rather than mounting `/data/public/queries`, even though `swagger_output.json` specifies `POST /data/public/queries`. New Express serves the route cleanly (`200`).
+2. `WS /socket.io/?EIO=4&transport=websocket (/station-screen)` (`Old ERROR: Invalid WebSocket frame: RSV1 must be clear` vs `New OK`): Old Fastify dual-WebSocket upgrade handling corrupts raw Engine.IO compressed/extended frames; New Express emits `42/station-screen,["connected",{"status":"ok","stationId":"all"}]` cleanly.
 
 ---
 

@@ -2,6 +2,8 @@ import express from 'express';
 import { ConfigStoreFactory, OCPP_CallAction, OCPPVersion } from '../config/index.js';
 import { asyncHandler, parseOcppIdentifiers } from './routeUtils.js';
 import { validateSchema } from '../middleware/validate.js';
+import { getOcppSchema } from '../utils/ocppValidator.js';
+import { dispatchOcppAction } from './ocppActionDispatch.js';
 
 export function createOcppRouter(container) {
   const router = express.Router();
@@ -46,12 +48,19 @@ export function createOcppRouter(container) {
         });
       }
 
-      const results = [];
-      for (const id of identifiers) {
-        const result = await mod.sendCall(id, tenantId, protocol, action, req.body || {}, callbackUrl);
-        results.push(result);
-      }
-      return res.json(results);
+      const result = await dispatchOcppAction({
+        repos,
+        modules,
+        moduleKey,
+        protocol,
+        action,
+        identifiers,
+        tenantId,
+        body: req.body || {},
+        query: req.query || {},
+        callbackUrl,
+      });
+      return res.json(result);
     });
 
   // =========================================================================
@@ -455,8 +464,16 @@ export function createOcppRouter(container) {
     ['smartcharging', 'smartcharging', 'getCompositeSchedule', OCPP_CallAction.GetCompositeSchedule],
   ];
 
+  const ocppBodyMw = (protocol, action) => {
+    const raw = getOcppSchema(protocol, action, 'Request');
+    if (!raw) return (_req, _res, next) => next();
+    const cloned = structuredClone(raw);
+    cloned.$id = `http-req-${protocol}-${action}`;
+    return validateSchema({ body: cloned });
+  };
+
   for (const [modKey, prefix, pathSlug, action] of ocpp16Routes) {
-    router.post(`/ocpp/1.6/${prefix}/${pathSlug}`, dispatchOcppCall(modKey, v16, action));
+    router.post(`/ocpp/1.6/${prefix}/${pathSlug}`, ocppBodyMw(v16, action), dispatchOcppCall(modKey, v16, action));
   }
 
   // =========================================================================
@@ -510,21 +527,24 @@ export function createOcppRouter(container) {
 
   for (const [verStr, protoEnum] of [['2.0.1', OCPPVersion.OCPP2_0_1], ['2.1', OCPPVersion.OCPP2_1]]) {
     for (const [modKey, prefix, pathSlug, action] of ocpp2BaseRoutes) {
-      router.post(`/ocpp/${verStr}/${prefix}/${pathSlug}`, dispatchOcppCall(modKey, protoEnum, action));
+      router.post(`/ocpp/${verStr}/${prefix}/${pathSlug}`, ocppBodyMw(protoEnum, action), dispatchOcppCall(modKey, protoEnum, action));
     }
   }
 
   // OCPP 2.1-only endpoints
   router.post(
     '/ocpp/2.1/evdriver/notifyWebPaymentStarted',
+    ocppBodyMw(OCPPVersion.OCPP2_1, OCPP_CallAction.NotifyWebPaymentStarted),
     dispatchOcppCall('evdriver', OCPPVersion.OCPP2_1, OCPP_CallAction.NotifyWebPaymentStarted),
   );
   router.post(
     '/ocpp/2.1/evdriver/initiateWebPayment',
+    ocppBodyMw(OCPPVersion.OCPP2_1, OCPP_CallAction.NotifyWebPaymentStarted),
     dispatchOcppCall('evdriver', OCPPVersion.OCPP2_1, OCPP_CallAction.NotifyWebPaymentStarted),
   );
   router.post(
     '/ocpp/2.1/transactions/setDefaultTariff',
+    ocppBodyMw(OCPPVersion.OCPP2_1, OCPP_CallAction.SetDefaultTariff),
     dispatchOcppCall('transactions', OCPPVersion.OCPP2_1, OCPP_CallAction.SetDefaultTariff),
   );
 

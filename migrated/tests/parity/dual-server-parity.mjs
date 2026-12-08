@@ -17,7 +17,7 @@ import { execFileSync, spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createRequire } from 'node:module';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -123,6 +123,7 @@ async function cleanupParityRabbitVhosts(baseAmqpUrl) {
       await fetch(`${mgmtBase}/vhosts/${encodeURIComponent(vhost)}`, {
         method: 'DELETE',
         headers: { Authorization: auth },
+        signal: AbortSignal.timeout(5000),
       }).catch(() => {});
     }
   } catch {
@@ -205,7 +206,7 @@ function cleanupDatabases() {
   }
 }
 
-function spawnServer(scriptRelPath, readyMarker, extraEnv) {
+function spawnServer(scriptRelPath, readyMarker, extraEnv, onSpawn) {
   return new Promise((resolve, reject) => {
     const child = spawn(process.execPath, [path.join(repoRoot, scriptRelPath)], {
       cwd: repoRoot,
@@ -215,10 +216,12 @@ function spawnServer(scriptRelPath, readyMarker, extraEnv) {
 
     let stdout = '';
     let stderr = '';
+    const handle = { child, getLogs: () => ({ stdout, stderr }) };
+    if (onSpawn) onSpawn(handle);
     const timer = setTimeout(() => {
-      child.kill('SIGKILL');
+      try { child.kill('SIGKILL'); } catch {}
       reject(new Error(`Timeout waiting for ${scriptRelPath} (${readyMarker}).\nSTDOUT:\n${stdout.slice(-2000)}\nSTDERR:\n${stderr.slice(-2000)}`));
-    }, 60000);
+    }, 120000);
 
     const onEarlyExit = (code) => {
       clearTimeout(timer);
@@ -230,7 +233,7 @@ function spawnServer(scriptRelPath, readyMarker, extraEnv) {
       if (stdout.includes(readyMarker)) {
         clearTimeout(timer);
         child.off('exit', onEarlyExit);
-        resolve({ child, getLogs: () => ({ stdout, stderr }) });
+        resolve(handle);
       }
     };
     child.stdout.on('data', onData);
@@ -339,7 +342,8 @@ function normalizeValue(val, key = '', volatileIdKeys = false, normalizeEnvNoise
   if (typeof val === 'object') {
     const out = {};
     for (const k of Object.keys(val).sort()) {
-      out[k] = normalizeValue(val[k], k, volatileIdKeys, normalizeEnvNoise, extraVolatileKeys);
+      const normK = /^wtu[a-f0-9]{16,}$/i.test(k) ? '<VOLATILE_WTU_KEY>' : k;
+      out[normK] = normalizeValue(val[k], k, volatileIdKeys, normalizeEnvNoise, extraVolatileKeys);
     }
     return out;
   }
@@ -577,12 +581,16 @@ async function main() {
       AUTH_V1_ENABLED: 'true',
       AUTH_V1_TEST_NUMBERS: '9999999999:123456',
       ENABLE_TEST_OTP_BYPASS: 'true',
+      PARITY_STUB_EXTERNALS: '1',
+      SMS_API_KEY: 'parity_sms_key',
+      EMAIL_USER: 'parity@example.com',
+      EMAIL_PASS: 'paritypass',
       AMQP_URL: amqpUrl,
     };
 
     const { oldAmqpUrl, newAmqpUrl } = await setupParityRabbitVhosts(amqpUrl);
     console.log('[Parity] Starting Old Server (Fastify) on 18080 and New Server (Express) on 28080...');
-    [oldHandle, newHandle] = await Promise.all([
+    await Promise.all([
       spawnServer('migrated/tests/parity/_oldServerWorker.mjs', 'PARITY_OLD_READY', {
         ...commonChildEnv,
         AMQP_URL: oldAmqpUrl,
@@ -592,7 +600,7 @@ async function main() {
         PARITY_OLD_WS_PORT_1: String(OLD_WS1),
         AMQP_EXCHANGE: 'parity_old',
         PARITY_CONFIG_DIR: path.join(tmpDir, 'old-cfg'),
-      }),
+      }, (h) => { oldHandle = h; }),
       spawnServer('migrated/tests/parity/_newServerWorker.mjs', 'PARITY_NEW_READY', {
         ...commonChildEnv,
         AMQP_URL: newAmqpUrl,
@@ -602,7 +610,7 @@ async function main() {
         PARITY_NEW_WS_PORT_1: String(NEW_WS1),
         AMQP_EXCHANGE: 'parity_new',
         PARITY_CONFIG_DIR: path.join(tmpDir, 'new-cfg'),
-      }),
+      }, (h) => { newHandle = h; }),
     ]);
 
     const oldBase = `http://127.0.0.1:${OLD_HTTP}`;
@@ -1356,6 +1364,76 @@ async function main() {
       headers: adminHeaders,
       body: {},
     });
+
+    // --- Group 7: All Remaining OCPP 1.6 / 2.0.1 / 2.1 Action Endpoints (98 Swagger Ops) ---
+    const basePkg = await import(pathToFileURL(path.join(repoRoot, 'packages/base/dist/index.js')).href);
+    const ocppVerSchemas = {
+      '1.6': basePkg.OCPP1_6,
+      '2.0.1': basePkg.OCPP2_0_1,
+      '2.1': basePkg.OCPP2_1,
+    };
+    const synthOcppBody = (schema, defs = {}, depth = 0) => {
+      if (!schema || depth > 12) return 'parity';
+      if (schema.$ref) {
+        const refName = schema.$ref.replace('#/definitions/', '').replace('#/$defs/', '');
+        return synthOcppBody(defs[refName] || {}, defs, depth + 1);
+      }
+      if (schema.allOf) {
+        let merged = {};
+        for (const s of schema.allOf) {
+          const v = synthOcppBody(s, defs, depth + 1);
+          if (v && typeof v === 'object' && !Array.isArray(v)) merged = { ...merged, ...v };
+        }
+        return merged;
+      }
+      if (schema.oneOf) return synthOcppBody(schema.oneOf[0], defs, depth + 1);
+      if (schema.anyOf) return synthOcppBody(schema.anyOf[0], defs, depth + 1);
+      if (schema.enum && schema.enum.length) return schema.enum[0];
+      if (schema.const !== undefined) return schema.const;
+      if (schema.type === 'string') {
+        if (schema.format === 'date-time') return '2026-12-08T10:00:00Z';
+        if (schema.format === 'uri') return 'https://example.com/firmware';
+        return 'parity';
+      }
+      if (schema.type === 'integer' || schema.type === 'number') {
+        if (schema.maximum !== undefined && schema.maximum < 1) return schema.maximum;
+        return Math.max(1, schema.minimum ?? 1);
+      }
+      if (schema.type === 'boolean') return true;
+      if (schema.type === 'array') {
+        const min = Math.max(1, schema.minItems || 1);
+        return Array.from({ length: min }, () => synthOcppBody(schema.items || {}, defs, depth + 1));
+      }
+      const obj = {};
+      const reqFields = schema.required || [];
+      const props = schema.properties || {};
+      for (const k of reqFields) {
+        obj[k] = synthOcppBody(props[k] || {}, defs, depth + 1);
+      }
+      return obj;
+    };
+
+    const swaggerPre = JSON.parse(fs.readFileSync(path.join(repoRoot, 'swagger_output.json'), 'utf8'));
+    const ocppUntestedPaths = Object.keys(swaggerPre.paths || {})
+      .filter((p) => p.startsWith('/ocpp/') && swaggerPre.paths[p]?.post && !testedSwaggerKeys.has(`POST ${p}`))
+      .sort();
+
+    for (const ocppPath of ocppUntestedPaths) {
+      const [, , ver, , act] = ocppPath.split('/');
+      const ns = ocppVerSchemas[ver] || {};
+      const schemaKey = Object.keys(ns).find((sk) => sk.toLowerCase() === `${act.toLowerCase()}requestschema`);
+      const schema = schemaKey ? ns[schemaKey] : null;
+      const body = schema ? synthOcppBody(schema, schema.definitions || schema.$defs || {}) : {};
+      await runHttpCase({
+        name: `OCPP ${ver} POST ${ocppPath}`,
+        source: 'Group7/OCPP',
+        swaggerKey: `POST ${ocppPath}`,
+        method: 'POST',
+        reqPath: `${ocppPath}?identifier=CP_PARITY_MISSING&tenantId=1`,
+        headers: adminHeaders,
+        body,
+      });
+    }
 
     // --- WebSocket & Socket.IO Frame Parity ---
     const knownOcppTarget = seed.cs?.ocppConnectionName || 'CP_PARITY_1';

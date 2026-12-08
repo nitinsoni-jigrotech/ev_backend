@@ -353,7 +353,7 @@ describe('routes module integration suite', () => {
     assert.equal(msgRes.json[0].dispatched.action, 'RemoteStartTransaction');
 
     const v21Res = await requestApp(app, 'POST', '/ocpp/2.1/evdriver/notifyWebPaymentStarted?identifier=CHG-02', {
-      body: { evseId: 1 },
+      body: { evseId: 1, timeout: 60 },
     });
     assert.equal(v21Res.status, 200);
     assert.equal(v21Res.json[0].dispatched.protocol, 'ocpp2.1');

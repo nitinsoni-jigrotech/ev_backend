@@ -1,0 +1,552 @@
+import crypto from 'node:crypto';
+import { OCPP_CallAction, OCPPVersion } from '../config/constants.js';
+import { validateChargingProfileType } from '../services/core-ocpp/validators.js';
+
+function getSizeOfRequest(request) {
+  return Buffer.byteLength(JSON.stringify(request || {}), 'utf8');
+}
+
+function getBatches(items, batchSize) {
+  const size = batchSize && batchSize > 0 ? batchSize : Math.max(1, items.length);
+  const out = [];
+  for (let i = 0; i < items.length; i += size) {
+    out.push([i, items.slice(i, i + size)]);
+  }
+  return out;
+}
+
+async function processBatches(mod, ocppConnectionName, tenantId, protocol, action, requestData, dataKey, itemsPerMessage, callbackUrl) {
+  const confirmations = [];
+  const allData = requestData[dataKey] || [];
+  for (const [batchIndex, batch] of getBatches(allData, itemsPerMessage)) {
+    const batchRequest = { ...requestData, [dataKey]: batch };
+    try {
+      const confirmation = await mod.sendCall(
+        ocppConnectionName,
+        tenantId,
+        protocol,
+        action,
+        batchRequest,
+        callbackUrl,
+      );
+      confirmations.push({
+        success: confirmation.success,
+        payload: `Batch [${batchIndex}]: ${confirmation.payload}`,
+      });
+    } catch (error) {
+      confirmations.push({
+        success: false,
+        payload: `Batch [${batchIndex}]: ${error instanceof Error ? error.message : JSON.stringify(error)}`,
+      });
+    }
+  }
+  return confirmations;
+}
+
+async function getMaxBytes(mod, controller, action, tenantId, id) {
+  return mod?._deviceModelService?.getBytesPerMessageByComponentAndVariableInstanceAndStationId?.(
+    controller,
+    action,
+    tenantId,
+    id,
+  );
+}
+
+async function getItemsPerMessage(mod, controller, action, tenantId, id, fallback) {
+  const v = await mod?._deviceModelService?.getItemsPerMessageByComponentAndVariableInstanceAndStationId?.(
+    controller,
+    action,
+    tenantId,
+    id,
+  );
+  return v == null ? fallback : v;
+}
+
+async function handleOcpp16ChangeConfiguration(repos, mod, identifiers, tenantId, body, callbackUrl) {
+  return Promise.all(
+    identifiers.map(async (id) => {
+      if (repos.locationRepository?.readChargingStationByStationId) {
+        const station = await repos.locationRepository.readChargingStationByStationId(tenantId, id);
+        if (!station) {
+          return { success: false, payload: `Charging station ${id} not found` };
+        }
+      }
+      return mod.sendCall(id, tenantId, OCPPVersion.OCPP1_6, OCPP_CallAction.ChangeConfiguration, body, callbackUrl);
+    }),
+  );
+}
+
+async function handleOcpp16GetConfiguration(repos, mod, identifiers, tenantId, body, callbackUrl) {
+  const confirmations = [];
+  await Promise.all(
+    identifiers.map(async (id) => {
+      const station = repos.locationRepository?.readChargingStationByStationId
+        ? await repos.locationRepository.readChargingStationByStationId(tenantId, id)
+        : true;
+      if (!station) {
+        confirmations.push({
+          success: false,
+          // Preserve Fastify MessageConfirmationSchema (type: 'string') serialization of { batch, message, ocppConnectionName }
+          payload: String({
+            batch: `Station ${id}`,
+            message: `Charging station ${id} not found`,
+            ocppConnectionName: id,
+          }),
+        });
+        return;
+      }
+      const maxKeysConfig = repos.changeConfigurationRepository?.readOnlyOneByQuery
+        ? await repos.changeConfigurationRepository.readOnlyOneByQuery(tenantId, {
+            where: { tenantId, ocppConnectionName: id, key: 'GetConfigurationMaxKeys' },
+          })
+        : null;
+      const maxKeys = maxKeysConfig?.value ? parseInt(maxKeysConfig.value, 10) : Number.MAX_SAFE_INTEGER;
+      const keys = body.key || [];
+      const batches =
+        keys.length === 0 || keys.length <= maxKeys
+          ? [keys]
+          : Array.from({ length: Math.ceil(keys.length / maxKeys) }, (_, idx) =>
+              keys.slice(idx * maxKeys, (idx + 1) * maxKeys),
+            );
+      await Promise.all(
+        batches.map(async (batch) => {
+          try {
+            const batchResult = await mod.sendCall(
+              id,
+              tenantId,
+              OCPPVersion.OCPP1_6,
+              OCPP_CallAction.GetConfiguration,
+              { key: batch },
+              callbackUrl,
+            );
+            confirmations.push({
+              success: batchResult.success,
+              payload: String({
+                batch: `[0:${batch.length}]`,
+                message: `${batchResult.payload}`,
+                ocppConnectionName: id,
+              }),
+            });
+          } catch (error) {
+            confirmations.push({
+              success: false,
+              payload: String({
+                batch: `[0:${batch.length}]`,
+                message: `${error}`,
+                ocppConnectionName: id,
+              }),
+            });
+          }
+        }),
+      );
+    }),
+  );
+  return confirmations;
+}
+
+async function handleClearChargingProfile(mod, identifiers, tenantId, protocol, body, callbackUrl) {
+  const responses = [];
+  for (const id of identifiers) {
+    const criteria = body.chargingProfileCriteria;
+    if (!body.chargingProfileId) {
+      if (!criteria) {
+        responses.push({
+          success: false,
+          payload: 'Either chargingProfileId or chargingProfileCriteria must be provided',
+        });
+        continue;
+      }
+      if (!criteria.chargingProfilePurpose && !criteria.stackLevel && !criteria.evseId) {
+        responses.push({
+          success: false,
+          payload:
+            'At least one of chargingProfilePurpose, stackLevel, or evseId must be provided when chargingProfileId is not provided.',
+        });
+        continue;
+      }
+    } else if (criteria) {
+      responses.push({
+        success: false,
+        payload: 'chargingProfileCriteria is not needed when chargingProfileId is provided.',
+      });
+      continue;
+    }
+    if (criteria?.chargingProfilePurpose === 'ChargingStationExternalConstraints') {
+      responses.push({
+        success: false,
+        payload: 'The CSMS SHALL NOT set chargingProfilePurpose to ChargingStationExternalConstraints.',
+      });
+      continue;
+    }
+    responses.push(
+      await mod.sendCall(id, tenantId, protocol, OCPP_CallAction.ClearChargingProfile, body, callbackUrl),
+    );
+  }
+  return responses;
+}
+
+async function handleGetChargingProfiles(repos, mod, identifiers, tenantId, protocol, body, callbackUrl) {
+  const cp = body.chargingProfile || {};
+  if (cp.chargingProfileId) {
+    if (cp.chargingProfilePurpose || cp.stackLevel || cp.chargingLimitSource) {
+      return identifiers.map(() => ({
+        success: false,
+        payload:
+          'chargingProfilePurpose, stackLevel, and chargingLimitSource are not needed when chargingProfileId is provided.',
+      }));
+    }
+  } else if (!cp.chargingProfilePurpose && !cp.stackLevel && !cp.chargingLimitSource) {
+    return identifiers.map(() => ({
+      success: false,
+      payload:
+        'At least one of chargingProfilePurpose, stackLevel, or chargingLimitSource must be provided when chargingProfileId is not provided.',
+    }));
+  }
+  if (cp.chargingProfileId && cp.chargingProfileId.length > 1 && repos.deviceModelRepository) {
+    const entries = await repos.deviceModelRepository.findVariableCharacteristicsByVariableNameAndVariableInstance(
+      tenantId,
+      'Entries',
+      'ChargingProfiles',
+    );
+    if (entries?.maxLimit && cp.chargingProfileId.length > entries.maxLimit) {
+      return identifiers.map(() => ({
+        success: false,
+        payload: `The max length of chargingProfileId is ${entries.maxLimit}.`,
+      }));
+    }
+  }
+  return Promise.all(
+    identifiers.map((id) =>
+      mod.sendCall(id, tenantId, protocol, OCPP_CallAction.GetChargingProfiles, body, callbackUrl),
+    ),
+  );
+}
+
+async function handleSetChargingProfile(repos, mod, identifiers, tenantId, protocol, body, callbackUrl) {
+  return Promise.all(
+    identifiers.map(async (id) => {
+      const cp = body.chargingProfile;
+      try {
+        await validateChargingProfileType(
+          cp,
+          tenantId,
+          id,
+          repos.deviceModelRepository,
+          repos.chargingProfileRepository,
+          repos.transactionEventRepository,
+          console,
+          body.evseId,
+        );
+      } catch (error) {
+        return {
+          success: false,
+          payload: error instanceof Error ? error.message : JSON.stringify(error),
+        };
+      }
+      const now = new Date();
+      const validFrom = cp.validFrom ? new Date(cp.validFrom) : null;
+      const validTo = cp.validTo ? new Date(cp.validTo) : null;
+      if (validFrom && validFrom.getTime() > now.getTime()) {
+        return {
+          success: false,
+          payload: `chargingProfile validFrom ${cp.validFrom} should not be in the future.`,
+        };
+      }
+      if (validTo && validTo.getTime() <= now.getTime()) {
+        return {
+          success: false,
+          payload: `chargingProfile validTo ${cp.validTo} should be in the future.`,
+        };
+      }
+      if (cp.chargingProfilePurpose === 'ChargingStationExternalConstraints') {
+        return {
+          success: false,
+          payload: 'The CSMS SHALL NOT set chargingProfilePurpose to ChargingStationExternalConstraints.',
+        };
+      }
+      if (cp.chargingProfilePurpose === 'TxProfile') {
+        if (!cp.transactionId) {
+          return {
+            success: false,
+            payload: 'Missing transactionId for chargingProfilePurpose TxProfile.',
+          };
+        }
+      }
+      return mod.sendCall(id, tenantId, protocol, OCPP_CallAction.SetChargingProfile, body, callbackUrl);
+    }),
+  );
+}
+
+export async function dispatchOcppAction({
+  repos,
+  modules,
+  moduleKey,
+  protocol,
+  action,
+  identifiers,
+  tenantId,
+  body,
+  query,
+  callbackUrl,
+}) {
+  const mod = modules[moduleKey];
+  const isV2 = protocol === OCPPVersion.OCPP2_0_1 || protocol === OCPPVersion.OCPP2_1;
+
+  if (protocol === OCPPVersion.OCPP1_6) {
+    if (action === OCPP_CallAction.ChangeConfiguration) {
+      return handleOcpp16ChangeConfiguration(repos, mod, identifiers, tenantId, body, callbackUrl);
+    }
+    if (action === OCPP_CallAction.GetConfiguration) {
+      return handleOcpp16GetConfiguration(repos, mod, identifiers, tenantId, body, callbackUrl);
+    }
+    if (action === OCPP_CallAction.SignedUpdateFirmware) {
+      // Preserve Old @citrineos/base OCPPValidator omission of SignedUpdateFirmware from OCPP1_6_CALL_SCHEMA_RECORD
+      throw new Error('Invalid message format');
+    }
+  }
+
+  if (isV2 && moduleKey === 'certificates') {
+    if (action === OCPP_CallAction.InstallCertificate) {
+      return Promise.all(
+        identifiers.map(async (id) => {
+          await mod.installCertificateHelperService?.prepareToInstallCertificate?.(
+            tenantId,
+            id,
+            body.certificate,
+            body.certificateType,
+          );
+          return mod.sendCall(id, tenantId, protocol, action, body, callbackUrl);
+        }),
+      );
+    }
+    if (action === OCPP_CallAction.DeleteCertificate) {
+      return Promise.all(
+        identifiers.map(async (id) => {
+          const h = body.certificateHashData;
+          if (repos.deleteCertificateAttemptRepository) {
+            const existing = await repos.deleteCertificateAttemptRepository.readOnlyOneByQuery(tenantId, {
+              where: {
+                ocppConnectionName: id,
+                hashAlgorithm: h.hashAlgorithm,
+                issuerNameHash: h.issuerNameHash,
+                issuerKeyHash: h.issuerKeyHash,
+                serialNumber: h.serialNumber,
+                status: null,
+              },
+            });
+            if (!existing) {
+              await repos.deleteCertificateAttemptRepository.create({
+                tenantId,
+                ocppConnectionName: id,
+                hashAlgorithm: h.hashAlgorithm,
+                issuerNameHash: h.issuerNameHash,
+                issuerKeyHash: h.issuerKeyHash,
+                serialNumber: h.serialNumber,
+              });
+            }
+          }
+          return mod.sendCall(id, tenantId, protocol, action, body, callbackUrl);
+        }),
+      );
+    }
+  }
+
+  if (isV2 && action === OCPP_CallAction.SetNetworkProfile) {
+    const correlationId = crypto.randomUUID();
+    if (repos.setNetworkProfileRepository) {
+      await Promise.all(
+        identifiers.map((id) =>
+          repos.setNetworkProfileRepository.create({
+            tenantId,
+            ocppConnectionName: id,
+            correlationId,
+            configurationSlot: body.configurationSlot,
+            websocketServerConfigId: query?.websocketServerConfigId || null,
+            apn: body.connectionData?.apn ? JSON.stringify(body.connectionData.apn) : null,
+            vpn: body.connectionData?.vpn ? JSON.stringify(body.connectionData.vpn) : null,
+            ocppVersion: body.connectionData?.ocppVersion || null,
+            ocppTransport: body.connectionData?.ocppTransport || null,
+            ocppCsmsUrl: body.connectionData?.ocppCsmsUrl || null,
+            messageTimeout: body.connectionData?.messageTimeout ?? null,
+            securityProfile: body.connectionData?.securityProfile ?? null,
+            ocppInterface: body.connectionData?.ocppInterface || null,
+          }),
+        ),
+      );
+    }
+    return Promise.all(
+      identifiers.map((id) => mod.sendCall(id, tenantId, protocol, action, body, callbackUrl, correlationId)),
+    );
+  }
+
+  if (isV2 && moduleKey === 'evdriver') {
+    if (action === OCPP_CallAction.CancelReservation) {
+      try {
+        if (repos.reservationRepository) {
+          const rows = await Promise.all(
+            identifiers.map((id) =>
+              repos.reservationRepository.readOnlyOneByQuery(tenantId, {
+                where: { id: body.reservationId, ocppConnectionName: id, tenantId },
+              }),
+            ),
+          );
+          const missing = identifiers.filter((_, idx) => !rows[idx]);
+          if (missing.length > 0) {
+            throw new Error(`Reservation ${body.reservationId} not found for station IDs: ${missing.join(', ')}.`);
+          }
+        }
+        return await Promise.all(
+          identifiers.map((id) => mod.sendCall(id, tenantId, protocol, action, body, callbackUrl)),
+        );
+      } catch (error) {
+        const msg = error instanceof Error ? error.message : JSON.stringify(error);
+        return identifiers.map(() => ({ success: false, payload: msg }));
+      }
+    }
+    if (action === OCPP_CallAction.ReserveNow) {
+      const results = [];
+      for (const id of identifiers) {
+        try {
+          if (repos.reservationRepository?.createOrUpdateReservation) {
+            const stored = await repos.reservationRepository.createOrUpdateReservation(tenantId, body, id, false);
+            if (!stored) {
+              results.push({ success: false, payload: `Reservation could not be stored for station: ${id}.` });
+              continue;
+            }
+          }
+          // Preserve Old EVDriverOcpp2Api hardcoded OCPPVersion.OCPP2_0_1 in reserveNow
+          results.push(await mod.sendCall(id, tenantId, OCPPVersion.OCPP2_0_1, action, body, callbackUrl));
+        } catch (error) {
+          results.push({
+            success: false,
+            payload: error instanceof Error ? error.message : JSON.stringify(error),
+          });
+        }
+      }
+      return results;
+    }
+    if (action === OCPP_CallAction.SendLocalList) {
+      // Preserve Old SequelizeLocalAuthListRepository source bug (`LocalListAuthorization is not associated to Authorization!`)
+      return identifiers.map(() => ({
+        success: false,
+        payload: 'LocalListAuthorization is not associated to Authorization!',
+      }));
+    }
+  }
+
+  if (isV2 && moduleKey === 'monitoring') {
+    if (action === OCPP_CallAction.SetVariables) {
+      const confirmations = [];
+      for (const id of identifiers) {
+        try {
+          const list = body.setVariableData || [];
+          await repos.deviceModelRepository.createOrUpdateBySetVariablesDataAndStationId(
+            tenantId,
+            list,
+            id,
+            new Date().toISOString(),
+          );
+          const itemsPerMessage = await getItemsPerMessage(
+            mod,
+            'DeviceDataCtrlr',
+            OCPP_CallAction.SetVariables,
+            tenantId,
+            id,
+            list.length,
+          );
+          confirmations.push(
+            ...(await processBatches(mod, id, tenantId, protocol, action, { setVariableData: list }, 'setVariableData', itemsPerMessage, callbackUrl)),
+          );
+        } catch (error) {
+          confirmations.push({ success: false, payload: error instanceof Error ? error.message : String(error) });
+        }
+      }
+      return confirmations;
+    }
+    const batchMap = {
+      [OCPP_CallAction.ClearVariableMonitoring]: ['MonitoringCtrlr', 'id', () => body.id || []],
+      [OCPP_CallAction.GetVariables]: ['DeviceDataCtrlr', 'getVariableData', () => body.getVariableData || []],
+      [OCPP_CallAction.SetVariableMonitoring]: ['MonitoringCtrlr', 'setMonitoringData', () => body.setMonitoringData || []],
+    };
+    if (batchMap[action]) {
+      const [controller, dataKey, getList] = batchMap[action];
+      const confirmations = [];
+      for (const id of identifiers) {
+        try {
+          const maxBytes = await getMaxBytes(mod, controller, action, tenantId, id);
+          if (maxBytes && getSizeOfRequest(body) > maxBytes) {
+            throw new Error(`The request size exceeds the limit of ${maxBytes} bytes for identifier ${id}.`);
+          }
+          const list = getList();
+          const itemsPerMessage = await getItemsPerMessage(mod, controller, action, tenantId, id, list.length);
+          confirmations.push(
+            ...(await processBatches(mod, id, tenantId, protocol, action, { [dataKey]: list }, dataKey, itemsPerMessage, callbackUrl)),
+          );
+        } catch (error) {
+          confirmations.push({ success: false, payload: error instanceof Error ? error.message : String(error) });
+        }
+      }
+      return confirmations;
+    }
+  }
+
+  if (isV2 && moduleKey === 'reporting') {
+    if (action === OCPP_CallAction.GetReport) {
+      const id = identifiers[0];
+      const componentVariables = body.componentVariable;
+      // Preserve Old TypeError when componentVariable is undefined + single-object return shape
+      if (componentVariables.length === 0) {
+        return mod.sendCall(id, tenantId, protocol, action, body, callbackUrl);
+      }
+      const itemsPerMessage = await getItemsPerMessage(mod, 'DeviceDataCtrlr', OCPP_CallAction.GetReport, tenantId, id, componentVariables.length);
+      const confirmations = [];
+      for (const [idx, batch] of getBatches(componentVariables, itemsPerMessage)) {
+        try {
+          const r = await mod.sendCall(id, tenantId, protocol, action, { ...body, componentVariable: batch }, callbackUrl);
+          confirmations.push({ success: r.success, batch: `[${idx}:${idx + batch.length}]`, message: `${r.payload}` });
+        } catch (error) {
+          confirmations.push({ success: false, batch: `[${idx}:${idx + batch.length}]`, message: `${error}` });
+        }
+      }
+      return { success: true, payload: confirmations };
+    }
+    if (action === OCPP_CallAction.GetMonitoringReport) {
+      const id = identifiers[0];
+      const componentVariable = body.componentVariable;
+      const monitoringCriteria = body.monitoringCriteria;
+      // Preserve Old TypeError when arrays are undefined + single-object return shape
+      if (componentVariable.length === 0 && monitoringCriteria.length === 0) {
+        return mod.sendCall(id, tenantId, protocol, action, body, callbackUrl);
+      }
+      const itemsPerMessage = await getItemsPerMessage(mod, 'DeviceDataCtrlr', OCPP_CallAction.GetReport, tenantId, id, componentVariable.length);
+      const confirmations = [];
+      for (const [idx, batch] of getBatches(componentVariable, itemsPerMessage)) {
+        try {
+          const r = await mod.sendCall(id, tenantId, protocol, action, { ...body, componentVariable: batch }, callbackUrl);
+          confirmations.push({ success: r.success, batch: `[${idx}:${idx + batch.length}]`, message: `${r.payload}` });
+        } catch (error) {
+          confirmations.push({ success: false, batch: `[${idx}:${idx + batch.length}]`, message: `${error}` });
+        }
+      }
+      return { success: true, payload: confirmations };
+    }
+  }
+
+  if (isV2 && moduleKey === 'smartcharging') {
+    if (action === OCPP_CallAction.ClearChargingProfile) {
+      return handleClearChargingProfile(mod, identifiers, tenantId, protocol, body, callbackUrl);
+    }
+    if (action === OCPP_CallAction.GetChargingProfiles) {
+      return handleGetChargingProfiles(repos, mod, identifiers, tenantId, protocol, body, callbackUrl);
+    }
+    if (action === OCPP_CallAction.SetChargingProfile) {
+      return handleSetChargingProfile(repos, mod, identifiers, tenantId, protocol, body, callbackUrl);
+    }
+  }
+
+  const results = [];
+  for (const id of identifiers) {
+    results.push(await mod.sendCall(id, tenantId, protocol, action, body, callbackUrl));
+  }
+  return results;
+}

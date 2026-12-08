@@ -17,7 +17,6 @@ export class DeviceModelRepository extends BaseRepository {
       tableName: 'ComponentVariables',
       primaryKey: 'id',
       hasTenantId: true,
-      hasTimestamps: false,
       logger,
     });
     this.evseType = new BaseRepository({

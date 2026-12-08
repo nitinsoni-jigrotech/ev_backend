@@ -1,11 +1,21 @@
 import { OCPPValidator } from '../utils/ocppValidator.js';
 
 const sharedAjv = OCPPValidator.createServerAjvInstance();
+OCPPValidator.addOcppKeywords(sharedAjv);
+
+function compileCached(schema) {
+  if (!schema) return null;
+  if (schema.$id) {
+    const existing = sharedAjv.getSchema(schema.$id);
+    if (existing) return existing;
+  }
+  return sharedAjv.compile(schema);
+}
 
 export function validateSchema({ body, query, params } = {}) {
-  const bodyValidate = body ? sharedAjv.compile(body) : null;
-  const queryValidate = query ? sharedAjv.compile(query) : null;
-  const paramsValidate = params ? sharedAjv.compile(params) : null;
+  const bodyValidate = compileCached(body);
+  const queryValidate = compileCached(query);
+  const paramsValidate = compileCached(params);
 
   return (req, _res, next) => {
     const errors = [];
