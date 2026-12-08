@@ -1103,7 +1103,10 @@ describe('parity-verification end-to-end suite', () => {
       headers: { Authorization: `Bearer ${adminToken}` },
     });
     assert.equal(delWs0.status, 200);
-    assert.equal(delWs0.json.deleted, true);
+    const wsAfter = await requestApp(app, 'GET', '/data/ocpprouter/websocket', {
+      headers: { Authorization: `Bearer ${adminToken}` },
+    });
+    assert.equal(wsAfter.json.length, 2);
   });
 
   it('5. Documented Source Bugs behavioral parity (CostCalculator INR throw, CGST/SGST hardcoding, Expired-Booking Refund swallowed ReferenceError)', async () => {

@@ -8,13 +8,18 @@ export class CertificateRepository extends BaseRepository {
 
   async createOrUpdateCertificate(tenantId, cert) {
     const payload = { ...cert, tenantId };
+    let saved;
     if (payload.serialNumber && payload.issuerName) {
       const existing = await this.readOnlyOneByQuery(tenantId, {
         where: { serialNumber: payload.serialNumber, issuerName: payload.issuerName },
       });
-      if (existing) return this.updateByKey(tenantId, payload, existing.id);
+      if (existing) saved = await this.updateByKey(tenantId, payload, existing.id);
     }
-    return this.create(payload);
+    if (!saved) saved = await this.create(payload);
+    if (saved && saved.serialNumber !== undefined && saved.serialNumber !== null) {
+      saved = { ...saved, serialNumber: String(saved.serialNumber) };
+    }
+    return saved;
   }
 }
 

@@ -1,12 +1,12 @@
 {
-  "generatedAt": "2026-12-08T05:22:46.456Z",
+  "generatedAt": "2026-12-08T05:38:38.588Z",
   "summary": {
-    "totalTested": 271,
-    "matches": 269,
+    "totalTested": 294,
+    "matches": 292,
     "mismatches": 2,
     "swaggerTotalOperations": 176,
-    "swaggerTested": 153,
-    "swaggerUntested": 23
+    "swaggerTested": 176,
+    "swaggerUntested": 0
   },
   "mismatches": [
     {
@@ -1245,7 +1245,7 @@
       "name": "Mutate EV DELETE /data/ev/wallet/cards/:id",
       "source": "Group6/Wallet",
       "method": "DELETE",
-      "path": "/data/ev/wallet/cards/7f97cb03-5351-4088-b8b2-4a43ff2edcc7",
+      "path": "/data/ev/wallet/cards/35ca059e-1f66-4f55-be0a-b72c6bb3afad",
       "oldStatus": 200,
       "newStatus": 200
     },
@@ -1261,7 +1261,7 @@
       "name": "Mutate EV GET /data/ev/payu/verify/:txnid",
       "source": "Group6/Payments",
       "method": "GET",
-      "path": "/data/ev/payu/verify/wtubadfb0abc0604ea9bc89",
+      "path": "/data/ev/payu/verify/wtu2b004f6818e241c2b1e9",
       "oldStatus": 200,
       "newStatus": 200
     },
@@ -1317,7 +1317,7 @@
       "name": "Mutate EV DELETE /data/ev/favourites/:id",
       "source": "Group6/EV",
       "method": "DELETE",
-      "path": "/data/ev/favourites/4372646c-2c1d-4297-b0e2-2d6cec8962b3",
+      "path": "/data/ev/favourites/1bf3973a-d7b8-435f-8084-cc7aac0ad8a6",
       "oldStatus": 200,
       "newStatus": 200
     },
@@ -1341,7 +1341,7 @@
       "name": "Mutate EV PUT /data/ev/vehicles/:id",
       "source": "Group6/EV",
       "method": "PUT",
-      "path": "/data/ev/vehicles/b07ee868-58f1-4b69-a704-c6bca17a7e61",
+      "path": "/data/ev/vehicles/87568d84-e2c0-4a72-a76e-e052408fe772",
       "oldStatus": 200,
       "newStatus": 200
     },
@@ -1349,7 +1349,7 @@
       "name": "Mutate EV DELETE /data/ev/vehicles/:id",
       "source": "Group6/EV",
       "method": "DELETE",
-      "path": "/data/ev/vehicles/b07ee868-58f1-4b69-a704-c6bca17a7e61",
+      "path": "/data/ev/vehicles/87568d84-e2c0-4a72-a76e-e052408fe772",
       "oldStatus": 200,
       "newStatus": 200
     },
@@ -1365,7 +1365,7 @@
       "name": "Mutate EV POST /data/ev/support/:id/reply",
       "source": "Group6/EV",
       "method": "POST",
-      "path": "/data/ev/support/b7bb2443-6eb8-4d6c-87d9-0b6f36381be8/reply",
+      "path": "/data/ev/support/bf1367c9-b135-4bca-9beb-ec43bbc84ba0/reply",
       "oldStatus": 200,
       "newStatus": 200
     },
@@ -1405,7 +1405,7 @@
       "name": "Mutate SuperAdmin DELETE /data/superadmin/masters/locations/:id",
       "source": "Group6/Admin",
       "method": "DELETE",
-      "path": "/data/superadmin/masters/locations/e4ef04a0-26e1-45e9-a2e5-5c9dc21324cb",
+      "path": "/data/superadmin/masters/locations/38919e75-35dd-4c55-835f-c603e585e353",
       "oldStatus": 200,
       "newStatus": 200
     },
@@ -2242,6 +2242,190 @@
       "newStatus": 400
     },
     {
+      "name": "Group8 PUT /data/ocpprouter/systemConfig",
+      "source": "Group8/Swagger",
+      "method": "PUT",
+      "path": "/data/ocpprouter/systemConfig",
+      "oldStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "name": "Group8 PUT /data/certificates/systemConfig",
+      "source": "Group8/Swagger",
+      "method": "PUT",
+      "path": "/data/certificates/systemConfig",
+      "oldStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "name": "Group8 PUT /data/configuration/systemConfig",
+      "source": "Group8/Swagger",
+      "method": "PUT",
+      "path": "/data/configuration/systemConfig",
+      "oldStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "name": "Group8 PUT /data/evdriver/systemConfig",
+      "source": "Group8/Swagger",
+      "method": "PUT",
+      "path": "/data/evdriver/systemConfig",
+      "oldStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "name": "Group8 PUT /data/monitoring/systemConfig",
+      "source": "Group8/Swagger",
+      "method": "PUT",
+      "path": "/data/monitoring/systemConfig",
+      "oldStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "name": "Group8 PUT /data/transactions/systemConfig",
+      "source": "Group8/Swagger",
+      "method": "PUT",
+      "path": "/data/transactions/systemConfig",
+      "oldStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "name": "Group8 POST /evdriver/webpayment/initiate",
+      "source": "Group8/Swagger",
+      "method": "POST",
+      "path": "/evdriver/webpayment/initiate",
+      "oldStatus": 503,
+      "newStatus": 503
+    },
+    {
+      "name": "Group8 POST /data/ocpprouter/subscription",
+      "source": "Group8/Swagger",
+      "method": "POST",
+      "path": "/data/ocpprouter/subscription?tenantId=1",
+      "oldStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "name": "Group8 DELETE /data/ocpprouter/subscription",
+      "source": "Group8/Swagger",
+      "method": "DELETE",
+      "path": "/data/ocpprouter/subscription?id=1&tenantId=1",
+      "oldStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "name": "Group8 POST /data/ocpprouter/websocket",
+      "source": "Group8/Swagger",
+      "method": "POST",
+      "path": "/data/ocpprouter/websocket",
+      "oldStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "name": "Group8 PUT /data/ocpprouter/websocketMapping",
+      "source": "Group8/Swagger",
+      "method": "PUT",
+      "path": "/data/ocpprouter/websocketMapping?id=ws-parity-temp&path=parity-path&tenantId=1",
+      "oldStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "name": "Group8 DELETE /data/ocpprouter/websocketMapping",
+      "source": "Group8/Swagger",
+      "method": "DELETE",
+      "path": "/data/ocpprouter/websocketMapping?id=ws-parity-temp&path=parity-path&tenantId=1",
+      "oldStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "name": "Group8 DELETE /data/ocpprouter/websocket",
+      "source": "Group8/Swagger",
+      "method": "DELETE",
+      "path": "/data/ocpprouter/websocket?id=ws-parity-temp",
+      "oldStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "name": "Group8 DELETE /data/ocpprouter/connection",
+      "source": "Group8/Swagger",
+      "method": "DELETE",
+      "path": "/data/ocpprouter/connection?ocppConnectionName=CP_PARITY_MISSING&tenantId=1",
+      "oldStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "name": "Group8 POST /data/certificates/certificateChain",
+      "source": "Group8/Swagger",
+      "method": "POST",
+      "path": "/data/certificates/certificateChain?tenantId=1",
+      "oldStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "name": "Group8 PUT /data/certificates/rootCertificate",
+      "source": "Group8/Swagger",
+      "method": "PUT",
+      "path": "/data/certificates/rootCertificate",
+      "oldStatus": 500,
+      "newStatus": 500
+    },
+    {
+      "name": "Group8 POST /data/certificates/uploadExistingCertificate",
+      "source": "Group8/Swagger",
+      "method": "POST",
+      "path": "/data/certificates/uploadExistingCertificate?identifier=CP_PARITY_MISSING&tenantId=1",
+      "oldStatus": 500,
+      "newStatus": 500
+    },
+    {
+      "name": "Group8 POST /data/certificates/regenerateExistingCertificate",
+      "source": "Group8/Swagger",
+      "method": "POST",
+      "path": "/data/certificates/regenerateExistingCertificate?identifier=CP_PARITY_MISSING&tenantId=1",
+      "oldStatus": 500,
+      "newStatus": 500
+    },
+    {
+      "name": "Group8 POST /data/configuration/password",
+      "source": "Group8/Swagger",
+      "method": "POST",
+      "path": "/data/configuration/password?tenantId=1",
+      "oldStatus": 400,
+      "newStatus": 400
+    },
+    {
+      "name": "Group8 DELETE /data/configuration/serverNetworkProfile",
+      "source": "Group8/Swagger",
+      "method": "DELETE",
+      "path": "/data/configuration/serverNetworkProfile?ocppConnectionName=CP_PARITY_MISSING&configurationSlot=1&configurationSlot=2&tenantId=1",
+      "oldStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "name": "Group8 PUT /data/monitoring/variableAttribute",
+      "source": "Group8/Swagger",
+      "method": "PUT",
+      "path": "/data/monitoring/variableAttribute?ocppConnectionName=CP_PARITY_MISSING&tenantId=1",
+      "oldStatus": 500,
+      "newStatus": 500
+    },
+    {
+      "name": "Group8 DELETE /data/monitoring/variableAttribute",
+      "source": "Group8/Swagger",
+      "method": "DELETE",
+      "path": "/data/monitoring/variableAttribute?ocppConnectionName=CP_PARITY_MISSING&tenantId=1&component_name=ParityComp&variable_name=ParityVar",
+      "oldStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "name": "Group8 PUT /data/admin/website/queries/:id/resolve",
+      "source": "Group8/Swagger",
+      "method": "PUT",
+      "path": "/data/admin/website/queries/00000000-0000-4000-8000-000000000000/resolve",
+      "oldStatus": 404,
+      "newStatus": 404
+    },
+    {
       "name": "WS OCPP 2.0.1 BootNotification + Heartbeat (CHG-A2)",
       "source": "WebSocket/OCPP",
       "method": "WS",
@@ -2258,29 +2442,5 @@
       "newStatus": "OK"
     }
   ],
-  "untestedSwagger": [
-    "POST /evdriver/webpayment/initiate",
-    "POST /data/ocpprouter/subscription",
-    "DELETE /data/ocpprouter/subscription",
-    "POST /data/ocpprouter/websocket",
-    "DELETE /data/ocpprouter/websocket",
-    "PUT /data/ocpprouter/websocketMapping",
-    "DELETE /data/ocpprouter/websocketMapping",
-    "DELETE /data/ocpprouter/connection",
-    "PUT /data/ocpprouter/systemConfig",
-    "POST /data/certificates/certificateChain",
-    "PUT /data/certificates/rootCertificate",
-    "POST /data/certificates/uploadExistingCertificate",
-    "POST /data/certificates/regenerateExistingCertificate",
-    "PUT /data/certificates/systemConfig",
-    "POST /data/configuration/password",
-    "DELETE /data/configuration/serverNetworkProfile",
-    "PUT /data/configuration/systemConfig",
-    "PUT /data/evdriver/systemConfig",
-    "PUT /data/monitoring/variableAttribute",
-    "DELETE /data/monitoring/variableAttribute",
-    "PUT /data/monitoring/systemConfig",
-    "PUT /data/transactions/systemConfig",
-    "PUT /data/admin/website/queries/:id/resolve"
-  ]
+  "untestedSwagger": []
 }

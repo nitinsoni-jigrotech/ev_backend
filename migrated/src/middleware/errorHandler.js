@@ -53,10 +53,19 @@ export function createErrorHandler(logger = console) {
       });
     }
 
+    const HTTP_ERRORS = {
+      400: 'Bad Request',
+      401: 'Unauthorized',
+      403: 'Forbidden',
+      404: 'Not Found',
+      409: 'Conflict',
+      422: 'Unprocessable Entity',
+      429: 'Too Many Requests',
+    };
     return res.status(statusCode).json({
-      success: false,
+      ...(err?.success !== undefined ? { success: err.success } : {}),
       statusCode,
-      error: err?.name || 'Error',
+      error: HTTP_ERRORS[statusCode] || err?.name || 'Error',
       message: err?.message || 'Internal Server Error',
       ...(err?.details !== undefined ? { details: err.details } : {}),
     });

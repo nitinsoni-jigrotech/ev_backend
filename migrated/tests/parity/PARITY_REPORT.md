@@ -1,14 +1,14 @@
 # Phase 4 Dual-Server Parity Report
 
-Generated: 2026-12-08T05:22:46.456Z
+Generated: 2026-12-08T05:38:38.588Z
 Old Server: Fastify (`apps/Server`, port `18080`, DB `jakhar_parity_old`)
 New Server: Express (`migrated`, port `28080`, DB `jakhar_parity_new`)
 
 ## Summary
-- **Total Endpoints & WS Flows Tested:** 271
-- **Matches:** 269
+- **Total Endpoints & WS Flows Tested:** 294
+- **Matches:** 292
 - **Mismatches:** 2
-- **Swagger Untested Operations:** 23 / 176
+- **Swagger Untested Operations:** 0 / 176
 
 ## Mismatches (Exact Diffs)
 
@@ -98,26 +98,3 @@ New Server: Express (`migrated`, port `28080`, DB `jakhar_parity_new`)
 
 ## Untested Swagger Operations
 
-- `POST /evdriver/webpayment/initiate`
-- `POST /data/ocpprouter/subscription`
-- `DELETE /data/ocpprouter/subscription`
-- `POST /data/ocpprouter/websocket`
-- `DELETE /data/ocpprouter/websocket`
-- `PUT /data/ocpprouter/websocketMapping`
-- `DELETE /data/ocpprouter/websocketMapping`
-- `DELETE /data/ocpprouter/connection`
-- `PUT /data/ocpprouter/systemConfig`
-- `POST /data/certificates/certificateChain`
-- `PUT /data/certificates/rootCertificate`
-- `POST /data/certificates/uploadExistingCertificate`
-- `POST /data/certificates/regenerateExistingCertificate`
-- `PUT /data/certificates/systemConfig`
-- `POST /data/configuration/password`
-- `DELETE /data/configuration/serverNetworkProfile`
-- `PUT /data/configuration/systemConfig`
-- `PUT /data/evdriver/systemConfig`
-- `PUT /data/monitoring/variableAttribute`
-- `DELETE /data/monitoring/variableAttribute`
-- `PUT /data/monitoring/systemConfig`
-- `PUT /data/transactions/systemConfig`
-- `PUT /data/admin/website/queries/:id/resolve`

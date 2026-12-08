@@ -1,5 +1,17 @@
 import express from 'express';
+import crypto from 'node:crypto';
+import jsrsasign from 'jsrsasign';
 import { ConfigStoreFactory, OCPP_CallAction, OCPPVersion } from '../config/index.js';
+import { query } from '../db/index.js';
+import { CacheNamespace } from '../utils/cache.js';
+import { generatePassword, isValidPassword } from '../utils/crypto.js';
+import { TotpUtil } from '../utils/validation.js';
+import {
+  CountryNameEnumType,
+  generateCertificate,
+  SignatureAlgorithmEnumType,
+} from '../services/core-ocpp/certificates/CertificateUtil.js';
+import { PemType } from '../services/core-ocpp/certificates/InstallCertificateHelperService.js';
 import { asyncHandler, parseOcppIdentifiers } from './routeUtils.js';
 import { validateSchema } from '../middleware/validate.js';
 import { getOcppSchema } from '../utils/ocppValidator.js';
@@ -17,8 +29,9 @@ export function createOcppRouter(container) {
     });
     router.put(
       `/data/${modPrefix}/systemConfig`,
+      validateSchema({ body: { type: 'object' } }),
       asyncHandler(async (req, res) => {
-        const nextCfg = req.body || {};
+        const nextCfg = req.body;
         await ConfigStoreFactory.getInstance().saveConfig(nextCfg);
         if (modules[modPrefix]) {
           modules[modPrefix].config = nextCfg;
@@ -70,28 +83,217 @@ export function createOcppRouter(container) {
   // Certificates Data API
   router.post(
     '/data/certificates/certificateChain',
+    validateSchema({
+      query: {
+        type: 'object',
+        required: ['tenantId'],
+        properties: { tenantId: { type: 'integer' } },
+      },
+      body: {
+        type: 'object',
+        required: ['organizationName', 'commonName'],
+        properties: {
+          keyLength: { type: 'integer' },
+          organizationName: { type: 'string' },
+          commonName: { type: 'string' },
+          validBefore: { type: 'string' },
+          countryName: { type: 'string' },
+          signatureAlgorithm: { type: 'string' },
+          isCA: { type: 'boolean' },
+          pathLen: { type: 'integer' },
+          selfSigned: { type: 'boolean' },
+          filePath: { type: 'string' },
+        },
+      },
+    }),
     asyncHandler(async (req, res) => {
       const mod = modules.certificates;
-      if (mod?.certificateAuthorityService?.getCertificateChain) {
-        const { csr, stationId, certificateType } = req.body || {};
-        const chain = await mod.certificateAuthorityService.getCertificateChain(csr, stationId, certificateType);
-        return res.json({ certificateChain: chain });
+      const helper = mod?.installCertificateHelperService;
+      if (!helper) {
+        return res.status(501).json({ message: 'Certificate authority service unavailable' });
       }
-      return res.status(501).json({ message: 'Certificate authority service unavailable' });
+      const { tenantId } = parseOcppIdentifiers(req.query);
+      const certRequest = req.body || {};
+      const defaultValidityDate = new Date();
+      defaultValidityDate.setFullYear(defaultValidityDate.getFullYear() + 1);
+      const baseValidBefore = certRequest.validBefore || defaultValidityDate.toISOString();
+      const baseCert = {
+        serialNumber: Date.now(),
+        keyLength: certRequest.keyLength || 2048,
+        organizationName: certRequest.organizationName,
+        commonName: `${certRequest.commonName} ${PemType.Root}`,
+        validBefore: baseValidBefore,
+        countryName: certRequest.countryName || CountryNameEnumType.US,
+        signatureAlgorithm: certRequest.signatureAlgorithm || SignatureAlgorithmEnumType.ECDSA,
+        isCA: true,
+        pathLen: certRequest.pathLen || 1,
+      };
+      let leafCertPem;
+      let subCACertPem;
+      let leafKeyPem;
+      let subCAKeyPem;
+      let rootCACertPem;
+      let responseBody;
+      if (certRequest.selfSigned) {
+        const [rootCertificatePem, rootPrivateKeyPem] = generateCertificate(baseCert, console);
+        const rootCert = await helper.storeCertificateAndKey(
+          tenantId,
+          baseCert,
+          rootCertificatePem,
+          rootPrivateKeyPem,
+          PemType.Root,
+          certRequest.filePath,
+        );
+        const subCertInput = {
+          serialNumber: Number(rootCert.serialNumber) + 1,
+          keyLength: rootCert.keyLength,
+          organizationName: rootCert.organizationName,
+          commonName: `${certRequest.commonName} ${PemType.SubCA}`,
+          validBefore: rootCert.validBefore,
+          signedBy: rootCert.id,
+          countryName: rootCert.countryName,
+          signatureAlgorithm: rootCert.signatureAlgorithm,
+          isCA: true,
+          pathLen: 0,
+        };
+        const [subCertificatePem, subPrivateKeyPem] = generateCertificate(
+          subCertInput,
+          console,
+          rootPrivateKeyPem,
+          rootCertificatePem,
+        );
+        const subCert = await helper.storeCertificateAndKey(
+          tenantId,
+          subCertInput,
+          subCertificatePem,
+          subPrivateKeyPem,
+          PemType.SubCA,
+          certRequest.filePath,
+        );
+        const leafCertInput = {
+          serialNumber: Number(subCert.serialNumber) + 1,
+          keyLength: subCert.keyLength,
+          organizationName: subCert.organizationName,
+          commonName: certRequest.commonName,
+          validBefore: subCert.validBefore,
+          signedBy: subCert.id,
+          countryName: subCert.countryName,
+          signatureAlgorithm: subCert.signatureAlgorithm,
+          isCA: false,
+          pathLen: null,
+        };
+        const [leafCertificatePem, leafPrivateKeyPem] = generateCertificate(
+          leafCertInput,
+          console,
+          subPrivateKeyPem,
+          subCertificatePem,
+        );
+        const leafCert = await helper.storeCertificateAndKey(
+          tenantId,
+          leafCertInput,
+          leafCertificatePem,
+          leafPrivateKeyPem,
+          PemType.Leaf,
+          certRequest.filePath,
+        );
+        leafCertPem = leafCertificatePem;
+        subCACertPem = subCertificatePem;
+        leafKeyPem = leafPrivateKeyPem;
+        subCAKeyPem = subPrivateKeyPem;
+        rootCACertPem = rootCertificatePem;
+        responseBody = [leafCert, subCert, rootCert];
+      } else {
+        baseCert.commonName = certRequest.commonName;
+        baseCert.pathLen = 0;
+        const [certificatePem, privateKeyPem] = await helper.generateSubCACertificateSignedByCAServer(baseCert);
+        const subCert = await helper.storeCertificateAndKey(
+          tenantId,
+          baseCert,
+          certificatePem,
+          privateKeyPem,
+          PemType.SubCA,
+          certRequest.filePath,
+        );
+        const leafCertInput = {
+          serialNumber: Number(subCert.serialNumber) + 1,
+          keyLength: subCert.keyLength,
+          organizationName: subCert.organizationName,
+          commonName: certRequest.commonName,
+          validBefore: subCert.validBefore,
+          signedBy: subCert.id,
+          countryName: subCert.countryName,
+          signatureAlgorithm: subCert.signatureAlgorithm,
+          isCA: false,
+          pathLen: null,
+        };
+        const [leafCertificatePem, leafPrivateKeyPem] = generateCertificate(
+          leafCertInput,
+          console,
+          privateKeyPem,
+          certificatePem,
+        );
+        const leafCert = await helper.storeCertificateAndKey(
+          tenantId,
+          leafCertInput,
+          leafCertificatePem,
+          leafPrivateKeyPem,
+          PemType.Leaf,
+          certRequest.filePath,
+        );
+        leafCertPem = leafCertificatePem;
+        subCACertPem = certificatePem;
+        leafKeyPem = leafPrivateKeyPem;
+        subCAKeyPem = privateKeyPem;
+        responseBody = [leafCert, subCert];
+      }
+      await helper.saveCertificatesToServerConfigs(
+        container.systemConfig?.util?.networkConnection?.websocketServers || [],
+        leafCertPem + subCACertPem,
+        leafKeyPem,
+        subCAKeyPem,
+        rootCACertPem,
+      );
+      return res.json(responseBody);
     }),
   );
 
   router.put(
     '/data/certificates/rootCertificate',
+    validateSchema({
+      body: {
+        type: 'object',
+        required: ['certificateType', 'ocppConnectionName'],
+        properties: {
+          certificateType: { type: 'string' },
+          ocppConnectionName: { type: 'string' },
+          tenantId: { type: 'integer' },
+          callbackUrl: { type: 'string' },
+          fileId: { type: 'string' },
+        },
+      },
+    }),
     asyncHandler(async (req, res) => {
       const mod = modules.certificates;
-      if (mod?.installCertificateHelperService?.handleUploadExistingCertificate) {
-        const result = await mod.installCertificateHelperService.handleUploadExistingCertificate(
-          Number(req.query?.tenantId || 1),
-          req.query?.stationId,
-          req.body,
+      const installReq = req.body || {};
+      const fileStorage = mod?._fileStorage;
+      let rootCAPem;
+      if (installReq.fileId) {
+        rootCAPem = (await fileStorage.getFile(installReq.fileId)).toString();
+      } else {
+        rootCAPem = await mod.certificateAuthorityService.getRootCACertificateFromExternalCA(
+          installReq.certificateType,
         );
-        return res.json(result || { success: true });
+      }
+      const confirmation = await mod.sendCall(
+        installReq.ocppConnectionName,
+        installReq.tenantId ?? 1,
+        OCPPVersion.OCPP2_0_1,
+        OCPP_CallAction.InstallCertificate,
+        { certificateType: installReq.certificateType, certificate: rootCAPem },
+        installReq.callbackUrl,
+      );
+      if (!confirmation.success) {
+        throw new Error(`Send InstallCertificateRequest failed: ${confirmation.payload}`);
       }
       return res.json({ success: true });
     }),
@@ -99,23 +301,120 @@ export function createOcppRouter(container) {
 
   router.post(
     '/data/certificates/uploadExistingCertificate',
+    validateSchema({
+      query: {
+        type: 'object',
+        required: ['identifier'],
+        properties: {
+          tenantId: { type: 'integer' },
+          identifier: { anyOf: [{ type: 'string' }, { type: 'array', items: { type: 'string' } }] },
+        },
+      },
+      body: {
+        type: 'object',
+        required: ['certificateType', 'certificate'],
+        properties: {
+          certificateType: { type: 'string' },
+          certificate: { type: 'string' },
+          filePath: { type: 'string' },
+        },
+      },
+    }),
     asyncHandler(async (req, res) => {
       const mod = modules.certificates;
+      const { identifiers, tenantId } = parseOcppIdentifiers(req.query);
       if (mod?.installCertificateHelperService?.handleUploadExistingCertificate) {
-        const result = await mod.installCertificateHelperService.handleUploadExistingCertificate(
-          Number(req.query?.tenantId || 1),
-          req.query?.stationId,
-          req.body,
+        const results = await Promise.all(
+          identifiers.map((id) =>
+            mod.installCertificateHelperService.handleUploadExistingCertificate(
+              tenantId,
+              id,
+              req.body,
+              req.body?.filePath,
+            ),
+          ),
         );
-        return res.json(result || { success: true });
+        return res.json(results);
       }
-      return res.json({ success: true });
+      return res.json([]);
     }),
   );
 
   router.post(
     '/data/certificates/regenerateExistingCertificate',
-    asyncHandler(async (_req, res) => res.json({ success: true })),
+    validateSchema({
+      query: {
+        type: 'object',
+        required: ['identifier'],
+        properties: { tenantId: { type: 'integer' }, identifier: { type: 'string' } },
+      },
+      body: {
+        type: 'object',
+        required: ['installedCertificateId', 'validBefore'],
+        properties: {
+          installedCertificateId: { type: 'integer' },
+          validBefore: { type: 'string' },
+          filePath: { type: 'string' },
+        },
+      },
+    }),
+    asyncHandler(async (req, res) => {
+      const mod = modules.certificates;
+      const { tenantId } = parseOcppIdentifiers(req.query);
+      const ocppConnectionName = String(req.query.identifier);
+      const { installedCertificateId, validBefore } = req.body || {};
+      const existingInstalled = await repos.installedCertificateRepository?.readOnlyOneByQuery?.(tenantId, {
+        where: { id: installedCertificateId, ocppConnectionName },
+      });
+      if (!existingInstalled) {
+        throw new Error('Installed certificate not found');
+      }
+      const existingCert = await repos.certificateRepository?.readOnlyOneByQuery?.(tenantId, {
+        where: { id: existingInstalled.certificateId },
+      });
+      if (!existingCert) throw new Error('Certificate not found');
+      if (!existingCert.certificateFileId) throw new Error('Certificate file not found');
+      if (!existingCert.privateKeyFileId) throw new Error('Certificate privateKeyFileId not found');
+      const fileStorage = mod?._fileStorage;
+      const certBuf = await fileStorage?.getFile?.(existingCert.certificateFileId);
+      const keyBuf = await fileStorage?.getFile?.(existingCert.privateKeyFileId);
+      if (!certBuf || !keyBuf) throw new Error('Certificate files not found');
+      const certStr = certBuf.toString();
+      const keyStr = keyBuf.toString();
+      const x509 = new jsrsasign.X509();
+      x509.readCertPEM(certStr);
+      const newCertInput = {
+        serialNumber: Date.now(),
+        issuerName: x509.getSubjectString(),
+        organizationName: existingCert.organizationName,
+        commonName: existingCert.commonName,
+        keyLength: existingCert.keyLength,
+        validBefore,
+        signatureAlgorithm: existingCert.signatureAlgorithm,
+        countryName: existingCert.countryName,
+        isCA: existingCert.isCA,
+        pathLen: existingCert.pathLen,
+        signedBy: existingCert.id,
+        tenantId,
+      };
+      const [newCertPem, newKeyPem] = generateCertificate(newCertInput, console, keyStr, certStr);
+      newCertInput.certificateFileHash = mod.installCertificateHelperService.getCertificateHash(newCertPem);
+      newCertInput.certificateFileId = await fileStorage.saveFile(
+        `Regenerated_Cert_${newCertInput.serialNumber}.pem`,
+        Buffer.from(newCertPem),
+      );
+      newCertInput.privateKeyFileId = await fileStorage.saveFile(
+        `Regenerated_Key_${newCertInput.serialNumber}.pem`,
+        Buffer.from(newKeyPem),
+      );
+      const savedCert = await repos.certificateRepository.create(newCertInput);
+      const updated = await repos.installedCertificateRepository.updateByKey(
+        tenantId,
+        { certificateId: savedCert.id },
+        existingInstalled.id,
+      );
+      return res.json(updated);
+    }),
   );
 
   // Configuration Data API
@@ -151,15 +450,84 @@ export function createOcppRouter(container) {
 
   router.post(
     ['/data/configuration/password', '/data/configuration/passwordType'],
+    validateSchema({
+      query: {
+        type: 'object',
+        required: ['tenantId'],
+        properties: { tenantId: { type: 'integer' }, callbackUrl: { type: 'string' } },
+      },
+      body: {
+        type: 'object',
+        required: ['ocppConnectionName'],
+        properties: {
+          ocppConnectionName: { type: 'string' },
+          password: { type: 'string', minLength: 16, maxLength: 40, pattern: '^[a-zA-Z0-9*\\-_=:+|@.]{16,40}$' },
+          setOnCharger: { type: 'boolean' },
+        },
+      },
+    }),
     asyncHandler(async (req, res) => {
       const body = req.body || {};
-      const stationId = String(
-        req.query?.ocppConnectionName || req.query?.stationId || body.ocppConnectionName || body.stationId || '',
-      );
-      if (repos.securityEventRepository && stationId) {
-        return res.json({ updated: true, stationId });
+      const { tenantId, callbackUrl } = parseOcppIdentifiers(req.query);
+      const ocppConnectionName = body.ocppConnectionName;
+      if (body.setOnCharger && !body.password) {
+        return res.json({ success: false, payload: 'Password is required when setOnCharger is true' });
       }
-      return res.json({ updated: true, stationId });
+      if (body.password && !isValidPassword(body.password)) {
+        return res.json({ success: false, payload: 'Invalid password' });
+      }
+      const password = body.password || generatePassword();
+      if (!body.setOnCharger) {
+        const mod = modules.configuration;
+        try {
+          const correlationId = crypto.randomUUID();
+          const cachePromise = container.cache?.onChange?.(
+            correlationId,
+            container.systemConfig?.maxCachingSeconds || 30,
+            ocppConnectionName,
+          );
+          const conf = await mod.sendCall(
+            ocppConnectionName,
+            tenantId,
+            OCPPVersion.OCPP2_0_1,
+            OCPP_CallAction.SetVariables,
+            {
+              setVariableData: [
+                {
+                  variable: { name: 'BasicAuthPassword' },
+                  attributeValue: password,
+                  attributeType: 'Actual',
+                  component: { name: 'SecurityCtrlr' },
+                },
+              ],
+            },
+            callbackUrl,
+            correlationId,
+          );
+          if (!conf.success) throw new Error('Failed sending request');
+          const resJson = cachePromise ? await cachePromise : null;
+          if (!resJson) throw new Error('Timeout');
+        } catch {
+          return res.json({ success: false, payload: `Failed updating password on ${ocppConnectionName} station` });
+        }
+      }
+      const timestamp = new Date().toISOString();
+      const variableAttributes =
+        await repos.deviceModelRepository.createOrUpdateDeviceModelByStationId(
+          tenantId,
+          {
+            component: { name: 'SecurityCtrlr' },
+            variable: { name: 'BasicAuthPassword' },
+            variableAttribute: [{ type: 'Actual', value: password, mutability: 'WriteOnly' }],
+            variableCharacteristics: { dataType: 'passwordString', supportsMonitoring: false },
+          },
+          ocppConnectionName,
+          timestamp,
+        );
+      return res.json({
+        success: true,
+        payload: `Updated ${variableAttributes.length} attributes`,
+      });
     }),
   );
 
@@ -174,10 +542,30 @@ export function createOcppRouter(container) {
 
   router.delete(
     '/data/configuration/serverNetworkProfile',
+    validateSchema({
+      query: {
+        type: 'object',
+        required: ['ocppConnectionName', 'configurationSlot', 'tenantId'],
+        properties: {
+          ocppConnectionName: { type: 'string' },
+          configurationSlot: { type: 'array', items: { type: 'integer' } },
+          tenantId: { type: 'integer' },
+        },
+      },
+    }),
     asyncHandler(async (req, res) => {
-      const id = String(req.query?.id || '');
-      const result = await repos.serverNetworkProfileRepository?.deleteByKey?.(id);
-      return res.json(result || { deleted: true });
+      const { tenantId } = parseOcppIdentifiers(req.query);
+      const ocppConnectionName = String(req.query.ocppConnectionName);
+      const rawSlots = Array.isArray(req.query.configurationSlot)
+        ? req.query.configurationSlot
+        : [req.query.configurationSlot];
+      const slots = rawSlots.map((x) => Number(x));
+      const { rowCount } = await query(
+        `DELETE FROM "ChargingStationNetworkProfiles"
+         WHERE "ocppConnectionName" = $1 AND "tenantId" = $2 AND "configurationSlot" = ANY($3::int[])`,
+        [ocppConnectionName, tenantId, slots],
+      );
+      return res.json({ success: true, payload: `${rowCount || 0} rows successfully destroyed` });
     }),
   );
 
@@ -238,7 +626,8 @@ export function createOcppRouter(container) {
     asyncHandler(async (req, res) => {
       const { tenantId } = parseOcppIdentifiers(req.query);
       const result = await repos.deviceModelRepository?.deleteAllByQuerystring?.(tenantId, req.query || {});
-      return res.json(result || { deleted: true });
+      const label = result == null ? '0' : result.toString();
+      return res.type('text/plain').send(`${label} rows successfully deleted from VariableAttribute`);
     }),
   );
 
@@ -265,10 +654,36 @@ export function createOcppRouter(container) {
 
   router.post(
     '/data/ocpprouter/subscription',
+    validateSchema({
+      query: {
+        type: 'object',
+        required: ['tenantId'],
+        properties: { tenantId: { type: 'integer' } },
+      },
+      body: {
+        type: 'object',
+        required: ['ocppConnectionName', 'url'],
+        properties: {
+          ocppConnectionName: { type: 'string' },
+          url: { type: 'string' },
+          messageRegexFilter: { type: 'string' },
+          onClose: { type: 'boolean' },
+          onConnect: { type: 'boolean' },
+          onMessage: { type: 'boolean' },
+          sentMessage: { type: 'boolean' },
+        },
+      },
+    }),
     asyncHandler(async (req, res) => {
       const { tenantId } = parseOcppIdentifiers(req.query);
-      const created = await repos.subscriptionRepository?.create?.(tenantId, req.body || {});
-      return res.json(created || req.body || {});
+      const body = req.body || {};
+      if (!body.onClose && !body.onConnect && !body.onMessage && !body.sentMessage) {
+        const err = new Error('Must specify at least one of onConnect, onClose, onMessage, sentMessage to true.');
+        err.statusCode = 400;
+        throw err;
+      }
+      const created = await repos.subscriptionRepository?.create?.({ ...body, tenantId });
+      return res.json(created?.id ?? created);
     }),
   );
 
@@ -287,8 +702,8 @@ export function createOcppRouter(container) {
     asyncHandler(async (req, res) => {
       const { tenantId } = parseOcppIdentifiers(req.query);
       const id = req.query?.id;
-      const deleted = await repos.subscriptionRepository?.deleteByKey?.(tenantId, id);
-      return res.json(Boolean(deleted));
+      await repos.subscriptionRepository?.deleteByKey?.(tenantId, String(id));
+      return res.json(true);
     }),
   );
 
@@ -321,7 +736,36 @@ export function createOcppRouter(container) {
 
   router.post(
     '/data/ocpprouter/websocket',
+    validateSchema({
+      body: {
+        type: 'object',
+        required: ['id', 'host', 'port', 'pingInterval', 'protocol', 'securityProfile', 'allowUnknownChargingStations', 'tenantId'],
+        properties: {
+          id: { type: 'string' },
+          host: { type: 'string' },
+          port: { type: 'number' },
+          pingInterval: { type: 'number' },
+          protocol: { type: 'string' },
+          securityProfile: { type: 'number' },
+          allowUnknownChargingStations: { type: 'boolean' },
+          tenantId: { type: 'number' },
+        },
+      },
+    }),
     asyncHandler(async (req, res) => {
+      const cfg = container.systemConfig;
+      const wsServers = cfg?.util?.networkConnection?.websocketServers;
+      if (Array.isArray(wsServers)) {
+        const existing = wsServers.find((ws) => ws.id === req.body.id);
+        if (existing) {
+          const err = new Error(`Websocket configuration with id ${req.body.id} already exists.`);
+          err.statusCode = 400;
+          throw err;
+        }
+        wsServers.push(req.body);
+        await ConfigStoreFactory.getInstance().saveConfig(cfg);
+        return res.json(req.body);
+      }
       const profile = await repos.serverNetworkProfileRepository?.upsertServerNetworkProfile?.(
         req.body || {},
         container.maxCallLengthSeconds || 30,
@@ -332,43 +776,209 @@ export function createOcppRouter(container) {
 
   router.put(
     '/data/ocpprouter/websocketMapping',
+    validateSchema({
+      query: {
+        type: 'object',
+        required: ['id', 'path', 'tenantId'],
+        properties: { id: { type: 'string' }, path: { type: 'string' }, tenantId: { type: 'integer' } },
+      },
+    }),
     asyncHandler(async (req, res) => {
-      const { id, tenantPath } = req.query || {};
-      return res.json({ updated: true, id, tenantPath });
+      const serverId = String(req.query.id);
+      const mapPath = String(req.query.path);
+      const tenantId = Number(req.query.tenantId);
+      const cfg = (await ConfigStoreFactory.getInstance().fetchConfig()) || container.systemConfig;
+      const websocketConfig = cfg?.util?.networkConnection?.websocketServers?.find((ws) => ws.id === serverId);
+      if (!websocketConfig) {
+        const err = new Error(`Websocket configuration with id ${serverId} not found`);
+        err.statusCode = 404;
+        throw err;
+      }
+      if (!websocketConfig.tenantPathMapping) websocketConfig.tenantPathMapping = {};
+      if (
+        websocketConfig.tenantPathMapping[mapPath] !== undefined &&
+        websocketConfig.tenantPathMapping[mapPath] !== tenantId
+      ) {
+        const err = new Error(`Path ${mapPath} is already mapped to tenant ${websocketConfig.tenantPathMapping[mapPath]}`);
+        err.statusCode = 400;
+        throw err;
+      }
+      websocketConfig.tenantPathMapping[mapPath] = tenantId;
+      websocketConfig.dynamicTenantResolution = true;
+      await ConfigStoreFactory.getInstance().saveConfig(cfg);
+      await repos.serverNetworkProfileRepository?.upsertServerNetworkProfile?.(
+        websocketConfig,
+        cfg.maxCallLengthSeconds || 30,
+      );
+      await container.cache?.set?.(
+        `${websocketConfig.id}:${mapPath}`,
+        String(tenantId),
+        CacheNamespace.TenantPathMapping,
+      );
+      return res.json(websocketConfig);
     }),
   );
 
   router.delete(
     '/data/ocpprouter/websocketMapping',
+    validateSchema({
+      query: {
+        type: 'object',
+        required: ['id', 'path', 'tenantId'],
+        properties: { id: { type: 'string' }, path: { type: 'string' }, tenantId: { type: 'integer' } },
+      },
+    }),
     asyncHandler(async (req, res) => {
-      const { id, tenantPath } = req.query || {};
-      return res.json({ deleted: true, id, tenantPath });
+      const serverId = String(req.query.id);
+      const mapPath = String(req.query.path);
+      const tenantId = Number(req.query.tenantId);
+      const cfg = (await ConfigStoreFactory.getInstance().fetchConfig()) || container.systemConfig;
+      const websocketConfig = cfg?.util?.networkConnection?.websocketServers?.find((ws) => ws.id === serverId);
+      if (!websocketConfig) {
+        const err = new Error(`Websocket configuration with id ${serverId} not found`);
+        err.statusCode = 404;
+        throw err;
+      }
+      if (websocketConfig.tenantPathMapping) {
+        if (websocketConfig.tenantPathMapping[mapPath] === undefined) {
+          const err = new Error(`Mapping for path ${mapPath} not found in websocket configuration ${serverId}`);
+          err.statusCode = 404;
+          throw err;
+        }
+        if (websocketConfig.tenantPathMapping[mapPath] !== tenantId) {
+          const err = new Error(`Mapping for path ${mapPath} is not mapped to tenant ${tenantId}`);
+          err.statusCode = 400;
+          throw err;
+        }
+        delete websocketConfig.tenantPathMapping[mapPath];
+        await ConfigStoreFactory.getInstance().saveConfig(cfg);
+        await repos.serverNetworkProfileRepository?.upsertServerNetworkProfile?.(
+          websocketConfig,
+          cfg.maxCallLengthSeconds || 30,
+        );
+        await container.cache?.remove?.(
+          `${websocketConfig.id}:${mapPath}`,
+          CacheNamespace.TenantPathMapping,
+        );
+      }
+      return res.json(websocketConfig);
     }),
   );
 
   router.delete(
     '/data/ocpprouter/websocket',
+    validateSchema({
+      query: {
+        type: 'object',
+        required: ['id'],
+        properties: { id: { type: 'string' } },
+      },
+    }),
     asyncHandler(async (req, res) => {
-      const id = String(req.query?.id || '');
-      const repo = repos.serverNetworkProfileRepository;
-      if (repo?.deleteByPk) {
-        await repo.deleteByPk(id);
-      } else {
-        await repo?.deleteByKey?.(1, id);
+      const id = String(req.query.id);
+      const cfg = container.systemConfig;
+      const wsServers = cfg?.util?.networkConnection?.websocketServers;
+      if (Array.isArray(wsServers)) {
+        const existingConfigIndex = wsServers.findIndex((ws) => ws.id === id);
+        // Preserve CitrineOS Source Bug #2: `if (existingConfigIndex)` skips index 0
+        if (existingConfigIndex) {
+          wsServers.splice(existingConfigIndex, 1);
+          await ConfigStoreFactory.getInstance().saveConfig(cfg);
+        }
+        return res.status(200).send();
       }
-      return res.json({ deleted: true, id });
+      return res.status(200).send();
     }),
   );
 
   router.delete(
     '/data/ocpprouter/connection',
+    validateSchema({
+      query: {
+        type: 'object',
+        required: ['ocppConnectionName', 'tenantId'],
+        properties: { ocppConnectionName: { type: 'string' }, tenantId: { type: 'integer' } },
+      },
+    }),
     asyncHandler(async (req, res) => {
       const { tenantId } = parseOcppIdentifiers(req.query);
-      const stationId = String(req.query?.stationId || '');
-      if (modules.ocpprouter?.deregisterConnection && stationId) {
-        await modules.ocpprouter.deregisterConnection(tenantId, stationId);
+      const ocppConnectionName = String(req.query.ocppConnectionName);
+      if (container.networkConnection?.disconnect) {
+        await container.networkConnection.disconnect(tenantId, ocppConnectionName);
+      } else if (modules.ocpprouter?.deregisterConnection) {
+        await modules.ocpprouter.deregisterConnection(tenantId, ocppConnectionName);
       }
-      return res.json({ disconnected: true, tenantId, stationId });
+      return res.status(200).send();
+    }),
+  );
+
+  // EVDriver WebPayment Initiate Endpoint (C25.FR.01-22)
+  router.post(
+    '/evdriver/webpayment/initiate',
+    validateSchema({
+      body: {
+        type: 'object',
+        required: ['identifier', 'evseId', 'totp'],
+        properties: {
+          identifier: { type: 'string' },
+          evseId: { type: 'integer' },
+          totp: { type: 'string' },
+          maxCost: { type: 'number' },
+          maxTime: { type: 'integer' },
+          maxEnergy: { type: 'number' },
+          timeout: { type: 'integer' },
+          tenantId: { type: 'integer' },
+        },
+      },
+    }),
+    asyncHandler(async (req, res) => {
+      const body = req.body || {};
+      const { identifier, evseId, totp, maxCost, maxTime, maxEnergy } = body;
+      const tenantId = body.tenantId ?? 1;
+      const lockTimeout = body.timeout ?? 300;
+      let sharedSecret;
+      try {
+        const attrs = await repos.deviceModelRepository.readAllByQuerystring(tenantId, {
+          tenantId,
+          ocppConnectionName: identifier,
+          component_name: 'WebPaymentsCtrlr',
+          variable_name: 'SharedSecret',
+          type: 'Actual',
+        });
+        sharedSecret = attrs[0]?.value ?? undefined;
+      } catch {
+        return res.status(503).json({ error: 'Failed to read station configuration. Please try again.' });
+      }
+      if (!sharedSecret) {
+        return res.status(503).json({ error: 'Web payment not configured for this station.' });
+      }
+      if (!TotpUtil.validate(sharedSecret, totp)) {
+        return res.status(401).json({ error: 'TOTP validation failed. The QR code may be expired.' });
+      }
+      await container.cache?.set?.(
+        `webpayment:${tenantId}:${identifier}:${evseId}`,
+        JSON.stringify({ maxCost, maxTime, maxEnergy }),
+        CacheNamespace.Other,
+        lockTimeout,
+      );
+      try {
+        await modules.evdriver?.sendCall?.(
+          identifier,
+          tenantId,
+          OCPPVersion.OCPP2_1,
+          OCPP_CallAction.NotifyWebPaymentStarted,
+          { evseId, timeout: lockTimeout },
+        );
+      } catch {
+        // Non-fatal per C25.FR.21
+      }
+      return res.json({
+        success: true,
+        stationId: identifier,
+        evseId,
+        timeout: lockTimeout,
+        limits: { maxCost, maxTime, maxEnergy },
+      });
     }),
   );
 

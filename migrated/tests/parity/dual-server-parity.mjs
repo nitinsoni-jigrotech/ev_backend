@@ -1435,6 +1435,205 @@ async function main() {
       });
     }
 
+    // --- Group 8: Remaining 23 Untested Swagger Operations (Data/Router/Certificates/WebPayment/Admin) ---
+    for (const sysMod of ['ocpprouter', 'certificates', 'configuration', 'evdriver', 'monitoring', 'transactions']) {
+      const [cfgOld, cfgNew] = await Promise.all([
+        sendHttp(oldBase, { method: 'GET', reqPath: `/data/${sysMod}/systemConfig`, headers: adminHeaders }),
+        sendHttp(newBase, { method: 'GET', reqPath: `/data/${sysMod}/systemConfig`, headers: adminHeaders }),
+      ]);
+      await runPerServerCase(
+        `Group8 PUT /data/${sysMod}/systemConfig`,
+        'Group8/Swagger',
+        `PUT /data/${sysMod}/systemConfig`,
+        'PUT',
+        (side) => ({
+          reqPath: `/data/${sysMod}/systemConfig`,
+          headers: adminHeaders,
+          body: side === 'old' ? cfgOld.json : cfgNew.json,
+        }),
+      );
+    }
+
+    await runHttpCase({
+      name: 'Group8 POST /evdriver/webpayment/initiate',
+      source: 'Group8/Swagger',
+      swaggerKey: 'POST /evdriver/webpayment/initiate',
+      method: 'POST',
+      reqPath: '/evdriver/webpayment/initiate',
+      headers: adminHeaders,
+      body: { identifier: ocppName, evseId: 1, totp: '123456', tenantId: 1 },
+    });
+
+    const { oldRes: subPostOld, newRes: subPostNew } = await runHttpCase({
+      name: 'Group8 POST /data/ocpprouter/subscription',
+      source: 'Group8/Swagger',
+      swaggerKey: 'POST /data/ocpprouter/subscription',
+      method: 'POST',
+      reqPath: '/data/ocpprouter/subscription?tenantId=1',
+      headers: adminHeaders,
+      body: { ocppConnectionName: ocppName, onConnect: true, url: 'http://127.0.0.1:18099/sub' },
+      volatileIds: true,
+    });
+    const oldSubId = typeof subPostOld.json === 'number' ? subPostOld.json : subPostOld.json?.id ?? 999999;
+    const newSubId = typeof subPostNew.json === 'number' ? subPostNew.json : subPostNew.json?.id ?? 999999;
+    await runPerServerCase(
+      'Group8 DELETE /data/ocpprouter/subscription',
+      'Group8/Swagger',
+      'DELETE /data/ocpprouter/subscription',
+      'DELETE',
+      (side) => ({
+        reqPath: `/data/ocpprouter/subscription?id=${encodeURIComponent(side === 'old' ? oldSubId : newSubId)}&tenantId=1`,
+        headers: adminHeaders,
+      }),
+    );
+
+    await runHttpCase({
+      name: 'Group8 POST /data/ocpprouter/websocket',
+      source: 'Group8/Swagger',
+      swaggerKey: 'POST /data/ocpprouter/websocket',
+      method: 'POST',
+      reqPath: '/data/ocpprouter/websocket',
+      headers: adminHeaders,
+      body: {
+        id: 'ws-parity-temp',
+        host: '127.0.0.1',
+        port: 18089,
+        pingInterval: 60,
+        protocol: 'ocpp2.0.1',
+        securityProfile: 0,
+        allowUnknownChargingStations: false,
+        tenantId: 1,
+      },
+    });
+    await runHttpCase({
+      name: 'Group8 PUT /data/ocpprouter/websocketMapping',
+      source: 'Group8/Swagger',
+      swaggerKey: 'PUT /data/ocpprouter/websocketMapping',
+      method: 'PUT',
+      reqPath: '/data/ocpprouter/websocketMapping?id=ws-parity-temp&path=parity-path&tenantId=1',
+      headers: adminHeaders,
+    });
+    await runHttpCase({
+      name: 'Group8 DELETE /data/ocpprouter/websocketMapping',
+      source: 'Group8/Swagger',
+      swaggerKey: 'DELETE /data/ocpprouter/websocketMapping',
+      method: 'DELETE',
+      reqPath: '/data/ocpprouter/websocketMapping?id=ws-parity-temp&path=parity-path&tenantId=1',
+      headers: adminHeaders,
+    });
+    await runHttpCase({
+      name: 'Group8 DELETE /data/ocpprouter/websocket',
+      source: 'Group8/Swagger',
+      swaggerKey: 'DELETE /data/ocpprouter/websocket',
+      method: 'DELETE',
+      reqPath: '/data/ocpprouter/websocket?id=ws-parity-temp',
+      headers: adminHeaders,
+    });
+    await runHttpCase({
+      name: 'Group8 DELETE /data/ocpprouter/connection',
+      source: 'Group8/Swagger',
+      swaggerKey: 'DELETE /data/ocpprouter/connection',
+      method: 'DELETE',
+      reqPath: '/data/ocpprouter/connection?ocppConnectionName=CP_PARITY_MISSING&tenantId=1',
+      headers: adminHeaders,
+    });
+
+    await runHttpCase({
+      name: 'Group8 POST /data/certificates/certificateChain',
+      source: 'Group8/Swagger',
+      swaggerKey: 'POST /data/certificates/certificateChain',
+      method: 'POST',
+      reqPath: '/data/certificates/certificateChain?tenantId=1',
+      headers: adminHeaders,
+      body: {
+        keyLength: 2048,
+        organizationName: 'Parity Org',
+        commonName: 'Parity Root',
+        selfSigned: true,
+        countryName: 'US',
+        signatureAlgorithm: 'ECDSA',
+      },
+      volatileIds: true,
+      volatileKeys: ['certificateFileHash', 'certificateFileId', 'privateKeyFileId', 'serialNumber', 'validBefore', 'signedBy'],
+    });
+    await runHttpCase({
+      name: 'Group8 PUT /data/certificates/rootCertificate',
+      source: 'Group8/Swagger',
+      swaggerKey: 'PUT /data/certificates/rootCertificate',
+      method: 'PUT',
+      reqPath: '/data/certificates/rootCertificate',
+      headers: adminHeaders,
+      body: { certificateType: 'V2GRootCertificate', ocppConnectionName: 'CP_PARITY_MISSING', tenantId: 1 },
+    });
+    await runHttpCase({
+      name: 'Group8 POST /data/certificates/uploadExistingCertificate',
+      source: 'Group8/Swagger',
+      swaggerKey: 'POST /data/certificates/uploadExistingCertificate',
+      method: 'POST',
+      reqPath: '/data/certificates/uploadExistingCertificate?identifier=CP_PARITY_MISSING&tenantId=1',
+      headers: adminHeaders,
+      body: { certificateType: 'V2GRootCertificate', certificate: 'parity-invalid-pem' },
+    });
+    await runHttpCase({
+      name: 'Group8 POST /data/certificates/regenerateExistingCertificate',
+      source: 'Group8/Swagger',
+      swaggerKey: 'POST /data/certificates/regenerateExistingCertificate',
+      method: 'POST',
+      reqPath: '/data/certificates/regenerateExistingCertificate?identifier=CP_PARITY_MISSING&tenantId=1',
+      headers: adminHeaders,
+      body: { installedCertificateId: 999999, validBefore: '2027-12-08T10:00:00Z' },
+    });
+
+    await runHttpCase({
+      name: 'Group8 POST /data/configuration/password',
+      source: 'Group8/Swagger',
+      swaggerKey: 'POST /data/configuration/password',
+      method: 'POST',
+      reqPath: '/data/configuration/password?tenantId=1',
+      headers: adminHeaders,
+      body: { ocppConnectionName: ocppName, setOnCharger: true, password: 'ValidPassword123456!' },
+    });
+    await runHttpCase({
+      name: 'Group8 DELETE /data/configuration/serverNetworkProfile',
+      source: 'Group8/Swagger',
+      swaggerKey: 'DELETE /data/configuration/serverNetworkProfile',
+      method: 'DELETE',
+      reqPath: '/data/configuration/serverNetworkProfile?ocppConnectionName=CP_PARITY_MISSING&configurationSlot=1&configurationSlot=2&tenantId=1',
+      headers: adminHeaders,
+    });
+
+    await runHttpCase({
+      name: 'Group8 PUT /data/monitoring/variableAttribute',
+      source: 'Group8/Swagger',
+      swaggerKey: 'PUT /data/monitoring/variableAttribute',
+      method: 'PUT',
+      reqPath: '/data/monitoring/variableAttribute?ocppConnectionName=CP_PARITY_MISSING&tenantId=1',
+      headers: adminHeaders,
+      body: {
+        component: { name: 'ParityComp' },
+        variable: { name: 'ParityVar' },
+        variableAttribute: [{ type: 'Actual', value: 'test' }],
+      },
+    });
+    await runHttpCase({
+      name: 'Group8 DELETE /data/monitoring/variableAttribute',
+      source: 'Group8/Swagger',
+      swaggerKey: 'DELETE /data/monitoring/variableAttribute',
+      method: 'DELETE',
+      reqPath: '/data/monitoring/variableAttribute?ocppConnectionName=CP_PARITY_MISSING&tenantId=1&component_name=ParityComp&variable_name=ParityVar',
+      headers: adminHeaders,
+    });
+
+    await runHttpCase({
+      name: 'Group8 PUT /data/admin/website/queries/:id/resolve',
+      source: 'Group8/Swagger',
+      swaggerKey: 'PUT /data/admin/website/queries/:id/resolve',
+      method: 'PUT',
+      reqPath: '/data/admin/website/queries/00000000-0000-4000-8000-000000000000/resolve',
+      headers: adminHeaders,
+      body: { resolutionNote: 'Parity test resolve' },
+    });
+
     // --- WebSocket & Socket.IO Frame Parity ---
     const knownOcppTarget = seed.cs?.ocppConnectionName || 'CP_PARITY_1';
     const [ocppOld, ocppNew] = await Promise.all([
