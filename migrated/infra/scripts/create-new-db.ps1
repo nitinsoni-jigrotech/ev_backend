@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
   Provisions the NEW Jakhar EV PostgreSQL database (jakhar_ev_new) with PostGIS.
   Never touches or modifies the original legacy database.
@@ -26,6 +26,9 @@ function Load-DotEnv([string]$Path) {
     if ($idx -gt 0) {
       $k = $line.Substring(0, $idx).Trim()
       $v = $line.Substring($idx + 1).Trim()
+      if (($v.StartsWith('"') -and $v.EndsWith('"')) -or ($v.StartsWith("'") -and $v.EndsWith("'"))) {
+        if ($v.Length -ge 2) { $v = $v.Substring(1, $v.Length - 2) }
+      }
       if (-not (Test-Path "Env:$k")) {
         Set-Item -Path "Env:$k" -Value $v
       }
@@ -75,14 +78,18 @@ try {
     if ($env:SOURCE_DB_PASS) { $env:PGPASSWORD = $env:SOURCE_DB_PASS }
     pg_dump --schema-only --no-owner --no-privileges -h $srcHost -p $srcPort -U $srcUser -d $srcDb -f $dumpFile
     if ($LASTEXITCODE -ne 0) { throw "pg_dump --schema-only failed." }
+    node infra/scripts/sanitize-pg-dump.js $dumpFile
+    if ($LASTEXITCODE -ne 0) { throw "Failed to sanitize schema dump." }
 
-    Write-Host "Step 3/3: Loading schema dump + default seed into '$targetDb'..."
+    Write-Host "Step 3/3: Loading schema dump into '$targetDb'..."
     $env:PGPASSWORD = if ($env:PG_ADMIN_PASSWORD) { $env:PG_ADMIN_PASSWORD } else { $prevPgPass }
     psql -v ON_ERROR_STOP=1 -h $targetHost -p $targetPort -U $adminUser -d $targetDb -f $dumpFile
     if ($LASTEXITCODE -ne 0) { throw "psql failed loading schema dump." }
-    psql -v ON_ERROR_STOP=1 -h $targetHost -p $targetPort -U $adminUser -d $targetDb -f (Join-Path $migratedRoot "infra\sql\002_seed_defaults.sql")
-    if ($LASTEXITCODE -ne 0) { throw "psql failed loading seed defaults." }
-    psql -v ON_ERROR_STOP=1 -h $targetHost -p $targetPort -U $adminUser -d $targetDb -c "GRANT ALL PRIVILEGES ON ALL TABLES IN SCHEMA public TO `"$targetUser`"; GRANT ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA public TO `"$targetUser`";"
+    if (-not $CopyDataManualOptIn) {
+      psql -v ON_ERROR_STOP=1 -h $targetHost -p $targetPort -U $adminUser -d $targetDb -f (Join-Path $migratedRoot "infra\sql\002_seed_defaults.sql")
+      if ($LASTEXITCODE -ne 0) { throw "psql failed loading seed defaults." }
+    }
+    psql -v ON_ERROR_STOP=1 -h $targetHost -p $targetPort -U $adminUser -d $targetDb -c "DO \`$`$ DECLARE r RECORD; BEGIN FOR r IN SELECT tablename FROM pg_tables WHERE schemaname='public' AND tablename <> 'spatial_ref_sys' LOOP EXECUTE format('ALTER TABLE public.%I OWNER TO \`"$targetUser\`"', r.tablename); END LOOP; FOR r IN SELECT sequence_name FROM information_schema.sequences WHERE sequence_schema='public' LOOP EXECUTE format('ALTER SEQUENCE public.%I OWNER TO \`"$targetUser\`"', r.sequence_name); END LOOP; END \`$`$; GRANT ALL PRIVILEGES ON ALL TABLES IN SCHEMA public TO `"$targetUser`"; GRANT ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA public TO `"$targetUser`";"
     if ($LASTEXITCODE -ne 0) { throw "psql failed granting privileges." }
     $env:PGPASSWORD = $prevPgPass
   }
@@ -106,6 +113,8 @@ try {
     if ($env:SOURCE_DB_PASS) { $env:PGPASSWORD = $env:SOURCE_DB_PASS }
     pg_dump --data-only --disable-triggers --no-owner --no-privileges -h $srcHost -p $srcPort -U $srcUser -d $srcDb -f $dataFile
     if ($LASTEXITCODE -ne 0) { throw "pg_dump --data-only failed." }
+    node infra/scripts/sanitize-pg-dump.js $dataFile
+    if ($LASTEXITCODE -ne 0) { throw "Failed to sanitize data dump." }
 
     Write-Host "[MANUAL OPT-IN] Importing data into NEW DB '$targetDb' (legacy DB untouched)..."
     $env:PGPASSWORD = if ($env:PG_ADMIN_PASSWORD) { $env:PG_ADMIN_PASSWORD } else { $prevPgPass }

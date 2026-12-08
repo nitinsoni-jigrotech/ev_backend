@@ -6,6 +6,7 @@ node_modules/
 .env
 .env.*
 !.env.example
+!.env.example.production
 *.pem
 *.key
 firebaseServiceAccount.json
@@ -19,6 +20,12 @@ pnpm-debug.log*
 pids/
 *.pid
 *.seed
+data/
+config.json
+
+# Generated SQL dumps (never commit local/copied DB dumps)
+infra/sql/generated_schema_dump.sql
+infra/sql/manual_data_copy.sql
 
 # Uploads & Temp
 uploads/

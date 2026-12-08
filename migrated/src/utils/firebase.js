@@ -10,11 +10,14 @@ export function initFirebase(logger = console) {
     return admin;
   }
 
+  const envPath = process.env.FIREBASE_SERVICE_ACCOUNT_PATH;
+  const migratedRoot = path.resolve(import.meta.dirname, '../..');
   const candidates = [
-    process.env.FIREBASE_SERVICE_ACCOUNT_PATH,
+    envPath ? path.resolve(process.cwd(), envPath) : null,
+    envPath ? path.resolve(migratedRoot, envPath) : null,
     path.resolve(process.cwd(), 'firebaseServiceAccount.json'),
     path.resolve(process.cwd(), 'migrated/firebaseServiceAccount.json'),
-    path.resolve(import.meta.dirname, '../../firebaseServiceAccount.json'),
+    path.resolve(migratedRoot, 'firebaseServiceAccount.json'),
   ].filter(Boolean);
 
   for (const p of candidates) {

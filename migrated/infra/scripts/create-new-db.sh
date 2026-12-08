@@ -78,15 +78,18 @@ else
   echo "Step 2/3: Exporting read-only schema via pg_dump --schema-only from '$SRC_DB'..."
   PGPASSWORD="${SOURCE_DB_PASS:-${PGPASSWORD:-}}" pg_dump --schema-only --no-owner --no-privileges \
     -h "$SRC_HOST" -p "$SRC_PORT" -U "$SRC_USER" -d "$SRC_DB" -f "$DUMP_FILE"
+  node infra/scripts/sanitize-pg-dump.js "$DUMP_FILE"
 
-  echo "Step 3/3: Loading schema dump + default seed into '$TARGET_DB'..."
+  echo "Step 3/3: Loading schema dump into '$TARGET_DB'..."
   PGPASSWORD="${PG_ADMIN_PASSWORD:-${PGPASSWORD:-}}" psql -v ON_ERROR_STOP=1 \
     -h "$TARGET_HOST" -p "$TARGET_PORT" -U "$ADMIN_USER" -d "$TARGET_DB" -f "$DUMP_FILE"
-  PGPASSWORD="${PG_ADMIN_PASSWORD:-${PGPASSWORD:-}}" psql -v ON_ERROR_STOP=1 \
-    -h "$TARGET_HOST" -p "$TARGET_PORT" -U "$ADMIN_USER" -d "$TARGET_DB" -f "$MIGRATED_ROOT/infra/sql/002_seed_defaults.sql"
+  if [[ "$COPY_DATA_OPT_IN" != "true" ]]; then
+    PGPASSWORD="${PG_ADMIN_PASSWORD:-${PGPASSWORD:-}}" psql -v ON_ERROR_STOP=1 \
+      -h "$TARGET_HOST" -p "$TARGET_PORT" -U "$ADMIN_USER" -d "$TARGET_DB" -f "$MIGRATED_ROOT/infra/sql/002_seed_defaults.sql"
+  fi
   PGPASSWORD="${PG_ADMIN_PASSWORD:-${PGPASSWORD:-}}" psql -v ON_ERROR_STOP=1 \
     -h "$TARGET_HOST" -p "$TARGET_PORT" -U "$ADMIN_USER" -d "$TARGET_DB" \
-    -c "GRANT ALL PRIVILEGES ON ALL TABLES IN SCHEMA public TO \"$TARGET_USER\"; GRANT ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA public TO \"$TARGET_USER\";"
+    -c "DO \$\$ DECLARE r RECORD; BEGIN FOR r IN SELECT tablename FROM pg_tables WHERE schemaname='public' AND tablename <> 'spatial_ref_sys' LOOP EXECUTE format('ALTER TABLE public.%I OWNER TO \"$TARGET_USER\"', r.tablename); END LOOP; FOR r IN SELECT sequence_name FROM information_schema.sequences WHERE sequence_schema='public' LOOP EXECUTE format('ALTER SEQUENCE public.%I OWNER TO \"$TARGET_USER\"', r.sequence_name); END LOOP; END \$\$; GRANT ALL PRIVILEGES ON ALL TABLES IN SCHEMA public TO \"$TARGET_USER\"; GRANT ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA public TO \"$TARGET_USER\";"
 fi
 
 # Optional Data Copy — STRICTLY MANUAL OPT-IN ONLY
@@ -108,6 +111,7 @@ if [[ "$COPY_DATA_OPT_IN" == "true" ]]; then
   echo "[MANUAL OPT-IN] Exporting read-only data from '$SRC_DB' via pg_dump --data-only --disable-triggers..."
   PGPASSWORD="${SOURCE_DB_PASS:-${PGPASSWORD:-}}" pg_dump --data-only --disable-triggers --no-owner --no-privileges \
     -h "$SRC_HOST" -p "$SRC_PORT" -U "$SRC_USER" -d "$SRC_DB" -f "$DATA_FILE"
+  node infra/scripts/sanitize-pg-dump.js "$DATA_FILE"
 
   echo "[MANUAL OPT-IN] Importing data into NEW DB '$TARGET_DB' (legacy DB untouched)..."
   PGPASSWORD="${PG_ADMIN_PASSWORD:-${PGPASSWORD:-}}" psql -v ON_ERROR_STOP=1 \
