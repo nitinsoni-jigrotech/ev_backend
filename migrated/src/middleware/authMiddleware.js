@@ -188,10 +188,19 @@ export function createAuthMiddleware({
   securityFlags = getSecurityFlags(),
 }) {
   const localByPass = Boolean(systemConfig?.util?.authProvider?.localByPass);
+  const swaggerCfg = systemConfig?.util?.swagger;
+  const customSwaggerPath = swaggerCfg?.path
+    ? `/${String(swaggerCfg.path).replace(/^\/+|\/+$/g, '')}`
+    : null;
 
   return async function authMiddleware(req, res, next) {
     const rawUrl = req.originalUrl || req.url || '/';
-    if (isExcludedRoute(rawUrl, req.method, securityFlags)) {
+    const checkPath = rawUrl.split('?')[0];
+    if (
+      (customSwaggerPath &&
+        (checkPath === customSwaggerPath || checkPath.startsWith(`${customSwaggerPath}/`))) ||
+      isExcludedRoute(rawUrl, req.method, securityFlags)
+    ) {
       return next();
     }
 

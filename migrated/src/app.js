@@ -174,9 +174,12 @@ export function createExpressApp(options = {}) {
 
   app.use(evResponseWrapperMiddleware);
 
+  const container = options.container || buildRouteContainer(options.containerDeps || { logger });
+
   if (!options.disableAuth) {
     app.use(
       createAuthMiddleware({
+        systemConfig: container.systemConfig || options.systemConfig,
         securityFlags,
         rbacLoader,
         logger,
@@ -184,8 +187,12 @@ export function createExpressApp(options = {}) {
     );
   }
 
-  const container = options.container || buildRouteContainer(options.containerDeps || { logger });
-  const { routers } = registerRoutes(app, { container });
+  const { routers } = registerRoutes(app, {
+    container,
+    ...(Object.prototype.hasOwnProperty.call(options, 'swaggerConfig')
+      ? { swaggerConfig: options.swaggerConfig }
+      : {}),
+  });
 
   app.use(notFoundHandler);
   app.use(createErrorHandler(logger));

@@ -202,12 +202,15 @@ export function createDefaultConfig(env = process.env) {
           },
           localByPass: env.AUTH_LOCAL_BYPASS === 'true',
         },
-        swagger: {
-          path: '/docs',
-          logoPath: path.resolve(__dirname, '../assets/logo.png'),
-          exposeData: true,
-          exposeMessage: true,
-        },
+        swagger:
+          env.SWAGGER_ENABLED === 'false'
+            ? undefined
+            : {
+                path: env.SWAGGER_PATH || '/docs',
+                logoPath: path.resolve(__dirname, '../assets/logo.png'),
+                exposeData: true,
+                exposeMessage: true,
+              },
         networkConnection: {
           websocketServers: buildWebsocketServers(env),
         },

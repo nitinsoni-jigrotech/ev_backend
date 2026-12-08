@@ -10,12 +10,23 @@ import { createCrmRouter } from './crmRouter.js';
 import { createStationOwnerRouter } from './stationOwnerRouter.js';
 import { createTechnicianRouter } from './technicianRouter.js';
 import { createStationScreenRouter } from './stationScreenRouter.js';
+import { createSwaggerRouter } from './swaggerRouter.js';
 
 export function registerRoutes(app, deps = {}) {
   const container = deps.container || buildRouteContainer(deps);
 
+  const hasExplicitSwaggerOpt = Object.prototype.hasOwnProperty.call(deps, 'swaggerConfig');
+  const swaggerConfig = hasExplicitSwaggerOpt
+    ? deps.swaggerConfig
+    : container.systemConfig && Object.prototype.hasOwnProperty.call(container.systemConfig, 'util')
+      ? container.systemConfig.util?.swagger
+      : { path: process.env.SWAGGER_PATH || '/docs', exposeData: true, exposeMessage: true };
+
+  const swaggerRouter = createSwaggerRouter({ swaggerConfig, logger: container.logger });
+
   const routers = {
     health: createHealthRouter(container),
+    swagger: swaggerRouter,
     auth: createAuthRouter(container),
     payu: createPayuRouter(container),
     ev: createEvRouter(container),
@@ -29,6 +40,9 @@ export function registerRoutes(app, deps = {}) {
   };
 
   app.use(routers.health);
+  if (routers.swagger) {
+    app.use(routers.swagger);
+  }
   app.use(routers.auth);
   app.use(routers.payu);
   app.use(routers.ev);
@@ -55,3 +69,4 @@ export * from './crmRouter.js';
 export * from './stationOwnerRouter.js';
 export * from './technicianRouter.js';
 export * from './stationScreenRouter.js';
+export * from './swaggerRouter.js';
