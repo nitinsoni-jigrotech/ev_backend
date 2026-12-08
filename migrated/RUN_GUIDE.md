@@ -34,7 +34,7 @@ Start karne se pehle check karein ki aapke system par yeh services installed aur
    cd d:\Node\JAKHAR_JS\migrated
    npm install
    ```
-2. Check karein ki [`.env`](file:///d:/Node/JAKHAR_JS/migrated/.env) file maujood hai (`DB_NAME=jakhar_ev_new`, `PORT=8080`, `WS_PORT_0=8081`, `WS_PORT_1=8082`).
+2. Check karein ki [`.env`](file:///d:/Node/JAKHAR_JS/migrated/.env) file maujood hai (`DB_NAME=jakhar_ev_new`; default `.env.example` ports `8080`/`8081`/`8082` hain, aur current local `.env` mein custom override `PORT=9080`, `WS_PORT_0=9081`, `WS_PORT_1=9082`, `OCPI_PORT=9085`, `WS_PORT_2=9443`, `WS_PORT_3=9444` set hain).
    - Local testing ke liye `.env` pehle se configured hai.
    - Staging/Production par jaane se pehle [MISSING_CONFIG.md](file:///d:/Node/JAKHAR_JS/migrated/MISSING_CONFIG.md) dekh kar placeholder secrets (`JWT_SECRET`, `OTP_HMAC_SECRET`, `AUTH_V1_OTP_PEPPER`, `DB_PASS`, PayU Payout keys, etc.) replace karein.
 3. Setup script chalayein:
@@ -50,7 +50,7 @@ Start karne se pehle check karein ki aapke system par yeh services installed aur
 
 ## 3. Server Start Kaise Karein
 
-> **Port Requirement:** Server start karne se pehle ensure karein ki ports `8080` (HTTP + Socket.IO + EV Live WS), `8081` (OCPP WS), aur `8082` (OCPP Auth WS) kisi aur app (jaise purana `apps/Server` ya `dist/index.js`) ne pakad na rakhe hon.
+> **Port Requirement:** Server start karne se pehle ensure karein ki configured ports (`PORT`, `WS_PORT_0`, `WS_PORT_1` — current local `.env` mein `9080`, `9081`, `9082`; default template mein `8080`, `8081`, `8082`) kisi aur app (jaise purana `apps/Server` ya `dist/index.js`) ne pakad na rakhe hon.
 
 ### Option A: Direct Local Start (Sabse Aasaan)
 ```powershell
@@ -58,8 +58,8 @@ cd d:\Node\JAKHAR_JS\migrated
 npm run start:local
 ```
 - Development auto-reload ke liye `npm run dev` (`node --watch src/server.js`) bhi use kar sakte hain.
-- Success par console mein yeh line dikhegi:
-  `Server listening on http://0.0.0.0:8080 (tenant=1, ocpp=ocpp2.0.1)`
+- Success par console mein yeh line dikhegi (current local `.env` ke saath `9080`):
+  `Server listening on http://0.0.0.0:9080 (tenant=1, ocpp=ocpp2.0.1)`
 
 ### Option B: Windows PowerShell Script (`PM2` ya `Node`)
 - Direct Node mode:
@@ -110,27 +110,29 @@ PM2 use karne par combined logs `migrated/logs/pm2-out.log` aur `migrated/logs/p
 
 ## 6. Server Sahi Chal Raha Hai Ya Nahi — Verification Checklist
 
+*(Neeche URLs current local `.env` port `9080`/`9081`/`9082` ke hisaab se hain; default `.env.example` par `8080`/`8081`/`8082` use karein.)*
+
 Server start hone ke baad neeche diye checks run karke confirm karein:
 
 1. **Health Probes (`200 OK`, `"status": "pass"`):**
-   - `http://127.0.0.1:8080/health`
-   - `http://127.0.0.1:8080/health/live`
-   - `http://127.0.0.1:8080/health/ready` *(confirms PostgreSQL, Cache/Redis, RabbitMQ, aur WebSocket `8081`/`8082` sab `pass` hain)*
+   - `http://127.0.0.1:9080/health`
+   - `http://127.0.0.1:9080/health/live`
+   - `http://127.0.0.1:9080/health/ready` *(confirms PostgreSQL, Cache/Redis, RabbitMQ, aur WebSocket `9081`/`9082` sab `pass` hain)*
 2. **Swagger API Docs:**
-   - `http://127.0.0.1:8080/docs`
+   - `http://127.0.0.1:9080/docs`
 3. **OCPP WebSocket Ports:**
-   - `ws://127.0.0.1:8081/<CHARGER_ID>` (Security Profile `0`, plain WS; subprotocols `ocpp1.6`, `ocpp2.0.1`, `ocpp2.1`)
-   - `ws://127.0.0.1:8082/<CHARGER_ID>` (Security Profile `1`, Basic Auth)
-   - Optional TLS/mTLS (`WS_TLS_ENABLED=true` / `WS_MTLS_ENABLED=true`): `8443` / `8444`
-4. **Socket.IO Namespaces (`http://127.0.0.1:8080/socket.io/`):**
+   - `ws://127.0.0.1:9081/<CHARGER_ID>` (Security Profile `0`, plain WS; subprotocols `ocpp1.6`, `ocpp2.0.1`, `ocpp2.1`)
+   - `ws://127.0.0.1:9082/<CHARGER_ID>` (Security Profile `1`, Basic Auth)
+   - Optional TLS/mTLS (`WS_TLS_ENABLED=true` / `WS_MTLS_ENABLED=true`): `9443` / `9444` (default `8443` / `8444`)
+4. **Socket.IO Namespaces (`http://127.0.0.1:9080/socket.io/`):**
    - `/` (root), `/live-sessions`, `/overview`, `/station-screen`
 5. **Quick API Smoke Calls:**
-   - App version: `GET http://127.0.0.1:8080/api/Common/CheckAppVersion?platform=android&version=1.0.0`
-   - Test OTP login (`/v1/auth` with test number configured in `.env` `AUTH_V1_TEST_NUMBERS`, e.g. `6350481444` + OTP `123456`): `POST http://127.0.0.1:8080/v1/auth/otp/request` -> `POST /v1/auth/otp/verify`
-   - Stations list: `GET http://127.0.0.1:8080/data/ev/stations` (with `Authorization: Bearer <token>`)
-   - Booking quote: `POST http://127.0.0.1:8080/data/ev/bookings/quote`
-   - Wallet balance: `GET http://127.0.0.1:8080/data/ev/wallet`
-   - Station screen status: `GET http://127.0.0.1:8080/api/station-screen/STN-C-SCHEME/full-details`
+   - App version: `GET http://127.0.0.1:9080/api/Common/CheckAppVersion?platform=android&version=1.0.0`
+   - Test OTP login (`/v1/auth` with test number configured in `.env` `AUTH_V1_TEST_NUMBERS`, e.g. `6350481444` + OTP `123456`, header `Idempotency-Key` required on `/verify`): `POST http://127.0.0.1:9080/v1/auth/otp/request` -> `POST /v1/auth/otp/verify`
+   - Stations list: `GET http://127.0.0.1:9080/data/ev/stations` (with `Authorization: Bearer <token>`)
+   - Booking quote: `POST http://127.0.0.1:9080/data/ev/bookings/quote`
+   - Wallet balance: `GET http://127.0.0.1:9080/data/ev/wallet`
+   - Station screen status: `GET http://127.0.0.1:9080/api/station-screen/STN-C-SCHEME/full-details`
 
 ---
 
@@ -147,7 +149,7 @@ Server start hone ke baad neeche diye checks run karke confirm karein:
 
 | Issue / Error | Kaaran (Reason) | Fix |
 |---|---|---|
-| `Error: listen EADDRINUSE: address already in use 0.0.0.0:8080 / 8081 / 8082` | Purana Fastify server ya koi aur `node.exe` process pehle se in ports par chal raha hai | Check karein: `netstat -ano \| Select-String ':8080\|:8081\|:8082'`. Purana server stop karein, fir `npm run start:local` chalayein. |
+| `Error: listen EADDRINUSE: address already in use 0.0.0.0:8080 / 9080 ...` | Purana Fastify server ya koi aur `node.exe` process pehle se in ports par chal raha hai | Check karein: `netstat -ano \| Select-String ':9080\|:9081\|:9082'` (ya `:8080\|:8081\|:8082`). Purana server stop karein ya `.env` mein `PORT`/`WS_PORT_*` change karein, fir `npm run start:local` chalayein. |
 | `ECONNREFUSED 127.0.0.1:5432` ya DB auth fail | PostgreSQL service band hai ya `.env` ka `DB_PASS`/`DB_USER` galat hai | `Start-Service postgresql*` chalayein aur `.env` mein `DB_NAME=jakhar_ev_new`, `DB_USER`, `DB_PASS` check karein. Fir `npm run setup` run karein. |
 | RabbitMQ connect warning / `404` vhost | RabbitMQ service band hai ya `/jakhar_ev_new` vhost nahi bana | RabbitMQ service start karein (`http://127.0.0.1:15672` khulna chahiye), fir `npm run setup` dobara run karein. |
 | Server boot refuses: `Production payment config detected...` | `ALLOW_PROD_PAYMENTS=false` ke bawajood production PayU key/URL ya DB row active hai | Local mein `.env` par `PAYU_MODE=test` aur `PAYU_MERCHANT_KEY_PROD=` blank rakhein (`PaymentGatewayConfigs` table mein bhi `mode='test'` hona chahiye). |
