@@ -1556,6 +1556,28 @@ export class EvBookingChargingService {
           },
           { transaction: tx },
         );
+      } else if (refund < 0 && locked.userId) {
+        const extraDue = Math.abs(refund);
+        await query(
+          `UPDATE "Users" SET "walletBalance" = ROUND((COALESCE("walletBalance", 0) - $1)::numeric, 2), "updatedAt" = NOW() WHERE "id" = $2`,
+          [extraDue, locked.userId],
+          tx,
+        );
+        await this.models.WalletTransaction.create(
+          {
+            id: crypto.randomUUID(),
+            userId: locked.userId,
+            type: 'debit',
+            amount: extraDue,
+            title: 'Overshoot Recovery',
+            category: 'charge',
+            status: 'Success',
+            description: `Charging session overshoot recovery (${energy} kWh delivered)`,
+            reference: locked.id,
+            paymentMode: 'Wallet',
+          },
+          { transaction: tx },
+        );
       }
 
       return { alreadyCompleted: false, booking: updRes.rows?.[0] || locked };

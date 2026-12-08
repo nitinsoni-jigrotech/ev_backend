@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import { Op, query, queryOne } from '../../db/index.js';
 import { createJakharModels } from '../../models/index.js';
-import { getPayUPayoutConfig } from '../../utils/payu.js';
+import { getPayUPayoutConfig, isPayoutEnabled } from '../../utils/payu.js';
 import { calculateSessionFinancials } from './financialUtils.js';
 
 export const SETTLEMENT_HOLD_DAYS = 7;
@@ -485,7 +485,11 @@ export const executePayUSettlementPayout = async ({
   await ensureSettlementColumns();
   const models = providedModels || createJakharModels(log);
   const payoutConfig = getPayUPayoutConfig();
-  const isTestMode = payoutConfig.mode === 'test' || String(payoutConfig.clientId || '').startsWith('mock_');
+  const isSimulatedMode =
+    !isPayoutEnabled() ||
+    !payoutConfig.clientId ||
+    String(payoutConfig.clientId).startsWith('mock_') ||
+    String(payoutConfig.clientId).startsWith('CHANGE_ME_');
 
   const userObj = beneficiaryUser || (settlement?.ownerId
     ? await models.User.findByPk(String(settlement.ownerId)).catch(() => null)
@@ -493,6 +497,17 @@ export const executePayUSettlementPayout = async ({
   const bank = normalizeUserBankDetails(userObj);
   const payoutAmt = roundCurrency(Number(settlement?.netPayable ?? settlement?.amount ?? 0));
   const payoutRefId = `po_${crypto.randomUUID().replace(/-/g, '').slice(0, 20)}`;
+
+  const currentStatus = normalizePartnerStatus(settlement?.status);
+  if (currentStatus === 'Paid' || currentStatus === 'Processing') {
+    return {
+      success: false,
+      status: currentStatus,
+      utr: settlement?.utrNumber || '',
+      merchantRefNo: settlement?.payoutReference || payoutRefId,
+      message: `Duplicate payout blocked: settlement is already "${currentStatus}".`,
+    };
+  }
 
   if (payoutAmt <= 0) {
     return {
@@ -504,7 +519,7 @@ export const executePayUSettlementPayout = async ({
     };
   }
 
-  if (!isTestMode && !bank.isConfigured) {
+  if (!isSimulatedMode && !bank.isConfigured) {
     return {
       success: false,
       status: 'Failed',
@@ -514,7 +529,7 @@ export const executePayUSettlementPayout = async ({
     };
   }
 
-  if (isTestMode) {
+  if (isSimulatedMode) {
     const mockUtr = `UTR-MOCK-${Math.floor(100000000000 + Math.random() * 900000000000)}`;
     const payoutId = `payu_po_${crypto.randomUUID().replace(/-/g, '').slice(0, 12)}`;
     if (settlement?.id) {
@@ -553,6 +568,7 @@ export const executePayUSettlementPayout = async ({
     };
   }
 
+  const timeoutMs = Number(process.env.PAYU_PAYOUT_TIMEOUT_MS || 15000);
   try {
     const basicAuth = Buffer.from(`${payoutConfig.clientId}:${payoutConfig.clientSecret}`).toString('base64');
     const tokenRes = await fetchFn(payoutConfig.tokenUrl, {
@@ -562,6 +578,7 @@ export const executePayUSettlementPayout = async ({
         'Content-Type': 'application/x-www-form-urlencoded',
       },
       body: 'grant_type=client_credentials&scope=payouts',
+      signal: AbortSignal.timeout(timeoutMs),
     });
     const tokenData = await tokenRes.json();
     if (!tokenRes.ok || !tokenData.access_token) {
@@ -588,6 +605,7 @@ export const executePayUSettlementPayout = async ({
         phone: userObj?.mobile || userObj?.phone || '',
         email: userObj?.email || '',
       }),
+      signal: AbortSignal.timeout(timeoutMs),
     });
 
     const transferData = await transferRes.json();

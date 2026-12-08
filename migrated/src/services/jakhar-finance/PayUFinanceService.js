@@ -6,6 +6,7 @@ import {
   generatePayURequestHash,
   getPayUConfig,
   getPayUPayoutConfig,
+  isPayoutEnabled,
   mapPayUStatusToTopUp,
   verifyPayUResponseHash,
 } from '../../utils/payu.js';
@@ -639,16 +640,25 @@ export class PayUFinanceService {
     if (!user) throw new FinanceError('User not found', 404, 'USER_NOT_FOUND');
 
     const payoutConfig = getPayUPayoutConfig();
-    const isTestMode = payoutConfig.mode === 'test' || String(payoutConfig.clientId || '').startsWith('mock_');
+    const payoutEnabled = isPayoutEnabled();
+    const hasMockOrUnsetCreds =
+      !payoutConfig.clientId ||
+      String(payoutConfig.clientId).startsWith('mock_') ||
+      String(payoutConfig.clientId).startsWith('CHANGE_ME_');
+    const isSimulatedMode = !payoutEnabled || hasMockOrUnsetCreds;
     const allowedRoles = ['SUPER_ADMIN', 'SUPERADMIN', 'ADMIN', 'SYSTEM_ADMIN', 'FINANCE_MANAGER', 'PLATFORM_ADMIN'];
-    const isStaff = allowedRoles.includes(String(user.role || '').toUpperCase()) || isTestMode;
+    const isStaff = allowedRoles.includes(String(user.role || '').toUpperCase()) || isSimulatedMode;
 
     let settlement = null;
     if (body.settlementId) {
       settlement = await this.models.Settlement.findByPk(body.settlementId);
       if (!settlement) throw new FinanceError(`Settlement ${body.settlementId} not found`, 404, 'SETTLEMENT_NOT_FOUND');
-      if (String(settlement.status || '').toLowerCase() === 'paid') {
+      const stLower = String(settlement.status || '').toLowerCase();
+      if (stLower === 'paid') {
         throw new FinanceError(`Settlement ${body.settlementId} is already paid`, 400, 'SETTLEMENT_ALREADY_PAID');
+      }
+      if (stLower === 'processing' || stLower === 'forwarded') {
+        throw new FinanceError(`Settlement ${body.settlementId} payout is already in progress`, 409, 'SETTLEMENT_ALREADY_PROCESSING');
       }
       if (!isStaff && settlement.ownerId !== userId) {
         throw new FinanceError('Forbidden — You do not have permission to pay out this settlement', 403, 'FORBIDDEN');
@@ -658,13 +668,14 @@ export class PayUFinanceService {
     }
 
     const payoutRefId = `po_${crypto.randomUUID().replace(/-/g, '').slice(0, 20)}`;
-    if (isTestMode) {
+    if (isSimulatedMode) {
       const mockUtr = `UTR-MOCK-${Math.floor(100000000000 + Math.random() * 900000000000)}`;
       const payoutId = `payu_po_${crypto.randomUUID().replace(/-/g, '').slice(0, 12)}`;
       if (settlement) {
         await this.models.Settlement.updateByPk(settlement.id, {
           status: 'paid',
           utrNumber: mockUtr,
+          payoutReference: payoutRefId,
           paidAt: new Date(),
         });
       }
@@ -690,79 +701,110 @@ export class PayUFinanceService {
       };
     }
 
-    const basicAuth = Buffer.from(`${payoutConfig.clientId}:${payoutConfig.clientSecret}`).toString('base64');
-    const tokenRes = await this.fetchFn(payoutConfig.tokenUrl, {
-      method: 'POST',
-      headers: { Authorization: `Basic ${basicAuth}`, 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: 'grant_type=client_credentials&scope=payouts',
-    });
-    const tokenData = await tokenRes.json();
-    if (!tokenRes.ok || !tokenData.access_token) {
-      throw new FinanceError(tokenData.error_description || tokenData.error || 'Failed to fetch OAuth token', 502);
-    }
-
-    const transferRes = await this.fetchFn(payoutConfig.transferUrl, {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${tokenData.access_token}`,
-        payoutMerchantId: payoutConfig.merchantId,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        merchantRefNo: payoutRefId,
-        paymentMode: body.paymentMode || 'IMPS',
-        beneficiaryDetails: {
-          name: body.beneficiaryName,
-          accountNo: body.accountNumber,
-          ifsc: body.ifsc,
-        },
-        amount: body.amount,
-        purpose: 'Settlement Payout',
-        phone: body.phone,
-        email: body.email,
-      }),
-    });
-    const transferData = await transferRes.json();
-    if (!transferRes.ok) {
-      throw new FinanceError(transferData.message || 'Transfer initiation failed', 502);
-    }
-
-    const isCompleted = transferData.status === 'success' || transferData.data?.status === 'SUCCESS';
-    const utr = transferData.data?.utr || '';
-    const payuPayoutId = transferData.data?.payoutId;
-
     if (settlement) {
-      await this.models.Settlement.updateByPk(settlement.id, {
-        status: isCompleted ? 'paid' : 'forwarded',
-        ...(isCompleted ? { utrNumber: utr, paidAt: new Date() } : {}),
-      });
+      const claimed = await query(
+        `UPDATE "Settlements"
+         SET "status" = 'Processing', "payoutReference" = $1, "updatedAt" = NOW()
+         WHERE "id" = $2 AND LOWER(COALESCE("status", '')) NOT IN ('paid', 'processing', 'forwarded', 'rejected')
+         RETURNING *`,
+        [payoutRefId, settlement.id],
+      ).catch(() => ({ rowCount: 1 }));
+      if (claimed.rowCount === 0) {
+        throw new FinanceError(`Settlement ${body.settlementId} is already paid or processing`, 409, 'SETTLEMENT_ALREADY_PROCESSING');
+      }
     }
-    await this.models.WalletTransaction.create({
-      id: crypto.randomUUID(),
-      userId: settlement ? settlement.ownerId : userId,
-      type: 'debit',
-      amount: body.amount,
-      title: 'Settlement Payout (PayU)',
-      category: 'payout',
-      status: isCompleted ? 'Success' : 'Processing',
-      description: `PayU payout transfer of ₹${body.amount} — ref: ${payoutRefId}`,
-      reference: body.settlementId || payoutRefId,
-    });
 
-    return {
-      success: true,
-      status: transferData.status,
-      message: transferData.message,
-      payoutId: payuPayoutId,
-      utr,
-      merchantRefNo: payoutRefId,
-      amount: body.amount,
-    };
+    const timeoutMs = Number(process.env.PAYU_PAYOUT_TIMEOUT_MS || 15000);
+    try {
+      const basicAuth = Buffer.from(`${payoutConfig.clientId}:${payoutConfig.clientSecret}`).toString('base64');
+      const tokenRes = await this.fetchFn(payoutConfig.tokenUrl, {
+        method: 'POST',
+        headers: { Authorization: `Basic ${basicAuth}`, 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: 'grant_type=client_credentials&scope=payouts',
+        signal: AbortSignal.timeout(timeoutMs),
+      });
+      const tokenData = await tokenRes.json();
+      if (!tokenRes.ok || !tokenData.access_token) {
+        throw new FinanceError(tokenData.error_description || tokenData.error || 'Failed to fetch OAuth token', 502);
+      }
+
+      const transferRes = await this.fetchFn(payoutConfig.transferUrl, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${tokenData.access_token}`,
+          payoutMerchantId: payoutConfig.merchantId,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          merchantRefNo: payoutRefId,
+          paymentMode: body.paymentMode || 'IMPS',
+          beneficiaryDetails: {
+            name: body.beneficiaryName,
+            accountNo: body.accountNumber,
+            ifsc: body.ifsc,
+          },
+          amount: body.amount,
+          purpose: 'Settlement Payout',
+          phone: body.phone,
+          email: body.email,
+        }),
+        signal: AbortSignal.timeout(timeoutMs),
+      });
+      const transferData = await transferRes.json();
+      if (!transferRes.ok) {
+        throw new FinanceError(transferData.message || 'Transfer initiation failed', 502);
+      }
+
+      const isCompleted = transferData.status === 'success' || transferData.data?.status === 'SUCCESS';
+      const utr = transferData.data?.utr || '';
+      const payuPayoutId = transferData.data?.payoutId;
+
+      if (settlement) {
+        await this.models.Settlement.updateByPk(settlement.id, {
+          status: isCompleted ? 'paid' : 'forwarded',
+          ...(isCompleted ? { utrNumber: utr, paidAt: new Date() } : {}),
+        });
+      }
+      await this.models.WalletTransaction.create({
+        id: crypto.randomUUID(),
+        userId: settlement ? settlement.ownerId : userId,
+        type: 'debit',
+        amount: body.amount,
+        title: 'Settlement Payout (PayU)',
+        category: 'payout',
+        status: isCompleted ? 'Success' : 'Processing',
+        description: `PayU payout transfer of ₹${body.amount} — ref: ${payoutRefId}`,
+        reference: body.settlementId || payoutRefId,
+      });
+
+      return {
+        success: true,
+        status: transferData.status,
+        message: transferData.message,
+        payoutId: payuPayoutId,
+        utr,
+        merchantRefNo: payoutRefId,
+        amount: body.amount,
+      };
+    } catch (err) {
+      if (settlement) {
+        await this.models.Settlement.updateByPk(settlement.id, {
+          status: settlement.status === 'Approved' ? 'Approved' : 'Pending',
+        }).catch(() => {});
+      }
+      if (err instanceof FinanceError) throw err;
+      throw new FinanceError(err?.message || 'PayU transfer failed', 502, 'PAYU_PAYOUT_FAILED');
+    }
   }
 
   async getPayoutStatus(payoutId) {
     const payoutConfig = getPayUPayoutConfig();
-    if (payoutConfig.mode === 'test' || String(payoutConfig.clientId || '').startsWith('mock_')) {
+    if (
+      !isPayoutEnabled() ||
+      !payoutConfig.clientId ||
+      String(payoutConfig.clientId).startsWith('mock_') ||
+      String(payoutConfig.clientId).startsWith('CHANGE_ME_')
+    ) {
       return {
         success: true,
         payoutId,
@@ -772,11 +814,13 @@ export class PayUFinanceService {
       };
     }
 
+    const timeoutMs = Number(process.env.PAYU_PAYOUT_TIMEOUT_MS || 15000);
     const basicAuth = Buffer.from(`${payoutConfig.clientId}:${payoutConfig.clientSecret}`).toString('base64');
     const tokenRes = await this.fetchFn(payoutConfig.tokenUrl, {
       method: 'POST',
       headers: { Authorization: `Basic ${basicAuth}`, 'Content-Type': 'application/x-www-form-urlencoded' },
       body: 'grant_type=client_credentials&scope=payouts',
+      signal: AbortSignal.timeout(timeoutMs),
     });
     const tokenData = await tokenRes.json();
     if (!tokenRes.ok || !tokenData.access_token) {
@@ -786,13 +830,19 @@ export class PayUFinanceService {
     const statusRes = await this.fetchFn(`${payoutConfig.statusUrl}?payoutId=${encodeURIComponent(payoutId)}`, {
       method: 'GET',
       headers: { Authorization: `Bearer ${tokenData.access_token}`, payoutMerchantId: payoutConfig.merchantId },
+      signal: AbortSignal.timeout(timeoutMs),
     });
     return statusRes.json();
   }
 
   async getPayoutBalance() {
     const payoutConfig = getPayUPayoutConfig();
-    if (payoutConfig.mode === 'test' || String(payoutConfig.clientId || '').startsWith('mock_')) {
+    if (
+      !isPayoutEnabled() ||
+      !payoutConfig.clientId ||
+      String(payoutConfig.clientId).startsWith('mock_') ||
+      String(payoutConfig.clientId).startsWith('CHANGE_ME_')
+    ) {
       return {
         success: true,
         balance: 150000.00,
@@ -802,11 +852,13 @@ export class PayUFinanceService {
       };
     }
 
+    const timeoutMs = Number(process.env.PAYU_PAYOUT_TIMEOUT_MS || 15000);
     const basicAuth = Buffer.from(`${payoutConfig.clientId}:${payoutConfig.clientSecret}`).toString('base64');
     const tokenRes = await this.fetchFn(payoutConfig.tokenUrl, {
       method: 'POST',
       headers: { Authorization: `Basic ${basicAuth}`, 'Content-Type': 'application/x-www-form-urlencoded' },
       body: 'grant_type=client_credentials&scope=payouts',
+      signal: AbortSignal.timeout(timeoutMs),
     });
     const tokenData = await tokenRes.json();
     if (!tokenRes.ok || !tokenData.access_token) {
@@ -816,6 +868,7 @@ export class PayUFinanceService {
     const balRes = await this.fetchFn(payoutConfig.balanceUrl, {
       method: 'GET',
       headers: { Authorization: `Bearer ${tokenData.access_token}`, payoutMerchantId: payoutConfig.merchantId },
+      signal: AbortSignal.timeout(timeoutMs),
     });
     return balRes.json();
   }

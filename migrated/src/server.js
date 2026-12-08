@@ -34,6 +34,7 @@ import {
 import { MemoryCache, RedisCache } from './utils/cache.js';
 import { createLogger } from './utils/logger.js';
 import { OCPPValidator } from './utils/ocppValidator.js';
+import { validatePaymentEnvironmentOnStartup } from './utils/payu.js';
 import { LocalStorage } from './utils/storage.js';
 import {
   Authenticator,
@@ -84,6 +85,7 @@ export class CitrineExpressServer {
     }
 
     this.logger = this.logger || createLogger(this.systemConfig);
+    validatePaymentEnvironmentOnStartup({ log: this.logger, env: process.env });
     if (!hasDbPool()) {
       await initDbPool(this.bootstrapConfig.database, this.logger);
     } else {
@@ -108,6 +110,8 @@ export class CitrineExpressServer {
 
     this.models = this.options.models || createJakharModels(this.logger);
     this.repositories = this.options.repositories || new RepositoryStore(this.logger);
+    const gatewayRows = await this.models?.PaymentGatewayConfig?.findAll?.().catch(() => []);
+    validatePaymentEnvironmentOnStartup({ log: this.logger, env: process.env, dbConfigs: gatewayRows });
 
     const fileStorage = new LocalStorage(
       this.bootstrapConfig?.fileAccess?.local?.defaultFilePath || path.resolve(process.cwd(), 'data'),

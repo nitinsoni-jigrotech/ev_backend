@@ -60,9 +60,9 @@ export class PayUProvider {
     try {
       const dbConfig = await this.models.PaymentGatewayConfig.findByPk('payu').catch(() => null);
       if (dbConfig || envCfg.key) {
-        const mode = (dbConfig?.mode || envCfg.mode || (process.env.NODE_ENV === 'production' ? 'production' : 'test')).toLowerCase() === 'production'
-          ? 'production'
-          : 'test';
+        const allowProd = String(process.env.ALLOW_PROD_PAYMENTS || '').toLowerCase() === 'true';
+        const rawMode = (dbConfig?.mode || envCfg.mode || (allowProd && process.env.NODE_ENV === 'production' ? 'production' : 'test')).toLowerCase();
+        const mode = allowProd && rawMode === 'production' ? 'production' : 'test';
         const isProd = mode === 'production';
 
         const activeCreds = isProd

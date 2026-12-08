@@ -1,17 +1,112 @@
 import crypto from 'node:crypto';
 
+const KNOWN_PROD_PAYU_KEYS = new Set(['y5WL7I']);
+const KNOWN_PROD_PAYU_SALTS = new Set(['CKYBwB0D44H2p6nqvVjUgIDkXdMXcwKH']);
+const PROD_URL_MARKERS = ['secure.payu.in', 'info.payu.in', 'payout.payumoney.com'];
+
 function sha512(input) {
   return crypto.createHash('sha512').update(String(input)).digest('hex');
 }
 
+export function isPayoutEnabled(env = process.env) {
+  return String(env.PAYOUT_ENABLED || '').toLowerCase() === 'true';
+}
+
+export function detectProductionPaymentIndicators({ env = process.env, dbConfigs = [] } = {}) {
+  const violations = [];
+  const isProdModeStr = (v) => /^(production|prod|live)$/i.test(String(v || '').trim());
+
+  for (const modeVar of ['PAYU_MODE', 'PAYU_ENVIRONMENT', 'PAYU_PAYOUT_MODE', 'JIGROPAY_MODE']) {
+    if (isProdModeStr(env[modeVar])) {
+      violations.push(`${modeVar}=${env[modeVar]}`);
+    }
+  }
+
+  for (const prodVar of ['PAYU_MERCHANT_KEY_PROD', 'PAYU_MERCHANT_SALT_PROD', 'JIGROPAY_API_KEY_PROD', 'JIGROPAY_SECRET_KEY_PROD']) {
+    if (String(env[prodVar] || '').trim() !== '') {
+      violations.push(`${prodVar} is set`);
+    }
+  }
+
+  for (const keyVar of ['PAYU_MERCHANT_KEY', 'PAYU_MERCHANT_KEY_TEST']) {
+    if (KNOWN_PROD_PAYU_KEYS.has(String(env[keyVar] || '').trim())) {
+      violations.push(`Known production PayU key detected in ${keyVar}`);
+    }
+  }
+
+  for (const saltVar of ['PAYU_MERCHANT_SALT', 'PAYU_MERCHANT_SALT_TEST']) {
+    if (KNOWN_PROD_PAYU_SALTS.has(String(env[saltVar] || '').trim())) {
+      violations.push(`Known production PayU salt detected in ${saltVar}`);
+    }
+  }
+
+  for (const urlVar of [
+    'PAYU_BASE_URL',
+    'PAYU_VERIFY_URL',
+    'PAYU_VERIFY_API_URL',
+    'PAYU_PAYOUT_TOKEN_URL',
+    'PAYU_PAYOUT_TRANSFER_URL',
+    'PAYU_PAYOUT_STATUS_URL',
+    'PAYU_PAYOUT_BALANCE_URL',
+    'PAYU_SUCCESS_URL',
+    'PAYU_FAILURE_URL',
+    'PAYU_WEBHOOK_URL',
+  ]) {
+    const val = String(env[urlVar] || '').toLowerCase();
+    if (!val) continue;
+    if (PROD_URL_MARKERS.some((m) => val.includes(m)) || (val.includes('oneapi.payu.in') && !val.includes('uatoneapi.payu.in'))) {
+      violations.push(`Production PayU URL in ${urlVar}`);
+    }
+  }
+
+  const jigroUrl = String(env.JIGROPAY_BASE_URL || '').toLowerCase();
+  if (jigroUrl && (/prod\.jigropay|live\.jigropay|\/prod\b/.test(jigroUrl))) {
+    violations.push('Production JigroPay URL in JIGROPAY_BASE_URL');
+  }
+
+  for (const row of Array.isArray(dbConfigs) ? dbConfigs : []) {
+    if (!row) continue;
+    if (isProdModeStr(row.mode)) {
+      violations.push(`PaymentGatewayConfigs(${row.id}).mode=${row.mode}`);
+    }
+    const creds = row.credentials && typeof row.credentials === 'object' ? row.credentials : {};
+    const activeUrl = String(creds.baseUrl || '').toLowerCase();
+    const activeKey = String(creds.merchantKey || creds.key || '').trim();
+    const activeSalt = String(creds.merchantSalt || creds.salt || '').trim();
+    if (PROD_URL_MARKERS.some((m) => activeUrl.includes(m))) {
+      violations.push(`PaymentGatewayConfigs(${row.id}).credentials.baseUrl=${creds.baseUrl}`);
+    }
+    if (KNOWN_PROD_PAYU_KEYS.has(activeKey) || KNOWN_PROD_PAYU_SALTS.has(activeSalt)) {
+      violations.push(`PaymentGatewayConfigs(${row.id}).credentials contains production PayU key/salt`);
+    }
+  }
+
+  return violations;
+}
+
+export function validatePaymentEnvironmentOnStartup({ log = console, env = process.env, dbConfigs = [] } = {}) {
+  const allowProd = String(env.ALLOW_PROD_PAYMENTS || '').toLowerCase() === 'true';
+  const violations = detectProductionPaymentIndicators({ env, dbConfigs });
+
+  if (violations.length > 0 && !allowProd) {
+    const msg =
+      `FATAL: Production payment configuration detected (${violations.join('; ')}) while ALLOW_PROD_PAYMENTS is not 'true'. ` +
+      'Refusing to start. Clear production payment keys/URLs and use PAYU_MODE=test, or set ALLOW_PROD_PAYMENTS=true explicitly.';
+    log?.error?.(msg);
+    throw new Error(msg);
+  }
+  return { allowProd, violations };
+}
+
 export function getPayUConfig(env = process.env) {
+  const allowProd = String(env.ALLOW_PROD_PAYMENTS || '').toLowerCase() === 'true';
   const envModeRaw = (
     env.PAYU_MODE ||
     env.PAYU_ENVIRONMENT ||
-    (env.NODE_ENV === 'production' ? 'production' : 'test')
+    (allowProd && env.NODE_ENV === 'production' ? 'production' : 'test')
   ).toLowerCase();
 
-  const mode = envModeRaw === 'production' ? 'production' : 'test';
+  const mode = allowProd && envModeRaw === 'production' ? 'production' : 'test';
   const key =
     (mode === 'production'
       ? env.PAYU_MERCHANT_KEY_PROD || env.PAYU_MERCHANT_KEY
@@ -42,13 +137,14 @@ export function getPayUConfig(env = process.env) {
   };
 }
 
-export function validatePayUConfigOnStartup(log = console, env = process.env) {
+export function validatePayUConfigOnStartup(log = console, env = process.env, dbConfigs = []) {
+  const { allowProd } = validatePaymentEnvironmentOnStartup({ log, env, dbConfigs });
   const mode = (
     env.PAYU_MODE ||
     env.PAYU_ENVIRONMENT ||
-    (env.NODE_ENV === 'production' ? 'production' : 'test')
+    (allowProd && env.NODE_ENV === 'production' ? 'production' : 'test')
   ).toLowerCase();
-  const isProd = mode === 'production';
+  const isProd = allowProd && mode === 'production';
   const key = isProd
     ? env.PAYU_MERCHANT_KEY_PROD || env.PAYU_MERCHANT_KEY
     : env.PAYU_MERCHANT_KEY_TEST || env.PAYU_MERCHANT_KEY;
@@ -74,8 +170,10 @@ export function validatePayUConfigOnStartup(log = console, env = process.env) {
 }
 
 export function getPayUPayoutConfig(env = process.env) {
-  const mode = env.PAYU_PAYOUT_MODE?.toLowerCase() === 'production' ? 'production' : 'test';
+  const allowProd = String(env.ALLOW_PROD_PAYMENTS || '').toLowerCase() === 'true';
+  const mode = allowProd && env.PAYU_PAYOUT_MODE?.toLowerCase() === 'production' ? 'production' : 'test';
   return {
+    enabled: isPayoutEnabled(env),
     mode,
     clientId: env.PAYU_PAYOUT_CLIENT_ID || '',
     clientSecret: env.PAYU_PAYOUT_CLIENT_SECRET || '',

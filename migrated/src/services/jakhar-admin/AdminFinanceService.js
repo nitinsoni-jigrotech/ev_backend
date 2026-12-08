@@ -954,28 +954,40 @@ export class AdminFinanceService {
       );
     }
 
-    const updatedPrePayout = await Settlement.updateByPk(id, {
-      status: 'Approved',
-      payoutMethod: 'BANK_TRANSFER',
-      grossRevenue: feeCalc.grossAmount,
-      taxDeduction: feeCalc.tdsDeduction,
-      payoutGatewayFee: feeCalc.payoutGatewayFee,
-      payoutGatewayFeeGst: feeCalc.payoutGatewayFeeGst,
-      payoutGatewayFeeTotal: feeCalc.payoutGatewayFeeTotal,
-      netPayable: feeCalc.netPayable,
-      amount: feeCalc.netPayable,
-      approvedBy: settlement.approvedBy || superAdmin.id,
-      approvedAt: settlement.approvedAt || new Date(),
+    const updatedPrePayout = await withTransaction(async (tx) => {
+      const locked = await Settlement.findByPk(id, { transaction: tx });
+      const st = normalizePartnerStatus(locked?.status);
+      if (st === 'Paid' || st === 'Processing' || st === 'Rejected') {
+        throw createHttpError(`Settlement is already in "${st}" state and cannot be paid again`, 409);
+      }
+      return Settlement.updateByPk(
+        id,
+        {
+          status: 'Processing',
+          payoutMethod: 'BANK_TRANSFER',
+          grossRevenue: feeCalc.grossAmount,
+          taxDeduction: feeCalc.tdsDeduction,
+          payoutGatewayFee: feeCalc.payoutGatewayFee,
+          payoutGatewayFeeGst: feeCalc.payoutGatewayFeeGst,
+          payoutGatewayFeeTotal: feeCalc.payoutGatewayFeeTotal,
+          netPayable: feeCalc.netPayable,
+          amount: feeCalc.netPayable,
+          approvedBy: locked.approvedBy || superAdmin.id,
+          approvedAt: locked.approvedAt || new Date(),
+        },
+        { transaction: tx },
+      );
     });
 
     const payoutRes = await this.executePayUSettlementPayoutFn({
-      settlement: updatedPrePayout || settlement,
+      settlement: { ...(updatedPrePayout || settlement), status: 'Approved' },
       beneficiaryUser,
       paymentMode: body.paymentMode || 'IMPS',
       log: this.logger,
     });
 
     if (!payoutRes.success) {
+      await Settlement.updateByPk(id, { status: 'Approved' }).catch(() => {});
       throw createHttpError(payoutRes.message || 'PayU bank transfer initiation failed', 502);
     }
 

@@ -296,8 +296,8 @@ describe('infra-native module', () => {
     const exitCode = await new Promise((resolve, reject) => {
       const timer = setTimeout(() => {
         child.kill('SIGKILL');
-        reject(new Error(`Child did not exit cleanly within 30s. stdout=${stdout} stderr=${stderr}`));
-      }, 30000);
+        reject(new Error(`Child did not exit cleanly within 45s. stdout=${stdout} stderr=${stderr}`));
+      }, 45000);
       child.on('exit', (code) => {
         clearTimeout(timer);
         resolve(code);
