@@ -41,7 +41,7 @@ bootstrapConfig.fileAccess = {
   local: { defaultFilePath: cfgDir },
 };
 
-const rawSys = createDefaultConfig({
+const workerEnv = {
   ...process.env,
   HOST: '127.0.0.1',
   PORT: String(httpPort),
@@ -49,10 +49,12 @@ const rawSys = createDefaultConfig({
   WS_PORT_1: String(wsPort1),
   AMQP_URL: process.env.AMQP_URL || 'amqp://guest:guest@127.0.0.1:5672',
   AMQP_EXCHANGE: process.env.AMQP_EXCHANGE || 'parity_new',
-});
-rawSys.util.networkConnection.websocketServers[0].host = '127.0.0.1';
-rawSys.util.networkConnection.websocketServers[1].host = '127.0.0.1';
-const systemConfig = defineConfig(rawSys, process.env);
+};
+const rawSys = createDefaultConfig(workerEnv);
+for (const wsSrv of rawSys.util.networkConnection.websocketServers) {
+  wsSrv.host = '127.0.0.1';
+}
+const systemConfig = defineConfig(rawSys, workerEnv);
 
 const server = new CitrineExpressServer({
   bootstrapConfig,

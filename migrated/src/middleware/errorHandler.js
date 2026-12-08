@@ -12,7 +12,8 @@ export function notFoundHandler(req, res) {
 export function createErrorHandler(logger = console) {
   return function globalErrorHandler(err, req, res, _next) {
     const url = req.originalUrl || req.url || '';
-    const statusCode = err?.statusCode || err?.status || 500;
+    const statusCode =
+      err?.code === 'LIMIT_FILE_SIZE' ? 413 : err?.statusCode || err?.status || 500;
     const isProd = process.env.NODE_ENV === 'production' || process.env.APP_ENV === 'production';
 
     if (statusCode >= 500) {

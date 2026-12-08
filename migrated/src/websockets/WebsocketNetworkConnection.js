@@ -470,18 +470,26 @@ export class WebsocketNetworkConnection {
 
   async _generateServerOptions(config) {
     const certManager = this._certManagersMap.get(config.id);
+    const initialCreds =
+      config.securityProfile > 1 && certManager ? await certManager.getServerOptions(config) : {};
     return {
+      ...initialCreds,
       SNICallback:
         config.securityProfile > 1 && certManager
           ? async (_name, cb) => {
-              const opts = await certManager.getServerOptions(config);
-              cb(null, tls.createSecureContext(opts));
+              try {
+                const opts = await certManager.getServerOptions(config);
+                cb(null, tls.createSecureContext(opts));
+              } catch (err) {
+                cb(err);
+              }
             }
           : undefined,
       ca:
-        config.securityProfile > 2 && config.rootCACertificateFilePath
+        initialCreds.ca ||
+        (config.securityProfile > 2 && config.rootCACertificateFilePath
           ? await this._fileStorage?.getFile?.(config.rootCACertificateFilePath)
-          : undefined,
+          : undefined),
       requestCert: config.securityProfile > 2,
       rejectUnauthorized: config.securityProfile > 2,
     };

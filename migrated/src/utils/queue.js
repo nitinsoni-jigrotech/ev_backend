@@ -89,9 +89,11 @@ export class RabbitMQChannelManager {
     this._connectionManager = connectionManager;
     this._logger = logger;
     this._channels = new Map();
+    this._pending = new Map();
 
     this._connectionManager.on('disconnected', () => {
       this._channels.clear();
+      this._pending.clear();
     });
   }
 
@@ -99,18 +101,31 @@ export class RabbitMQChannelManager {
     if (this._channels.has(channelId)) {
       return this._channels.get(channelId);
     }
+    if (this._pending.has(channelId)) {
+      return this._pending.get(channelId);
+    }
     const conn = this._connectionManager.getConnection();
     if (!conn) return null;
-    const ch = await conn.createChannel();
-    ch.on('close', () => {
-      this._channels.delete(channelId);
-    });
-    ch.on('error', (err) => {
-      this._logger.error?.(`RabbitMQ channel ${channelId} error:`, err?.message || err);
-      this._channels.delete(channelId);
-    });
-    this._channels.set(channelId, ch);
-    return ch;
+
+    const createPromise = conn
+      .createChannel()
+      .then((ch) => {
+        ch.on('close', () => {
+          this._channels.delete(channelId);
+        });
+        ch.on('error', (err) => {
+          this._logger.error?.(`RabbitMQ channel ${channelId} error:`, err?.message || err);
+          this._channels.delete(channelId);
+        });
+        this._channels.set(channelId, ch);
+        return ch;
+      })
+      .finally(() => {
+        this._pending.delete(channelId);
+      });
+
+    this._pending.set(channelId, createPromise);
+    return createPromise;
   }
 
   async closeAll() {
@@ -118,6 +133,7 @@ export class RabbitMQChannelManager {
       await ch.close().catch(() => {});
     }
     this._channels.clear();
+    this._pending.clear();
   }
 }
 
@@ -235,6 +251,9 @@ export class RabbitMqReceiver {
     this._subscriptions = [];
     this._module = null;
     this._routerQueue = null;
+    this._consumedQueues = new Map();
+    this._queueLocks = new Map();
+    this._trackedChannel = null;
   }
 
   get module() {
@@ -245,54 +264,101 @@ export class RabbitMqReceiver {
     this._module = mod;
   }
 
+  _withQueueLock(queueName, fn) {
+    const prev = this._queueLocks.get(queueName) || Promise.resolve();
+    const next = prev.then(fn, fn);
+    const cleanup = next.finally(() => {
+      if (this._queueLocks.get(queueName) === cleanup) {
+        this._queueLocks.delete(queueName);
+      }
+    });
+    this._queueLocks.set(queueName, cleanup);
+    return next;
+  }
+
+  async _getReceiverChannel() {
+    const ch = await this._channelManager.getChannel('receiver');
+    if (!ch) return null;
+    if (this._trackedChannel !== ch) {
+      this._trackedChannel = ch;
+      this._consumedQueues.clear();
+      this._routerQueue = null;
+      ch.once('close', () => {
+        if (this._trackedChannel === ch) {
+          this._consumedQueues.clear();
+          this._routerQueue = null;
+          this._trackedChannel = null;
+        }
+      });
+    }
+    return ch;
+  }
+
   async subscribe(identifier, actions, filter = {}) {
     if (Array.isArray(actions) && actions.length === 0) {
       return true;
     }
-    const ch = await this._channelManager.getChannel('receiver');
-    if (!ch) return false;
-    await ch.assertExchange(this._exchange, 'headers', { durable: false });
-
     const queueName = this._routerMode
       ? `rabbit_queue_router_${this._config.util.messageBroker.amqp.instanceIdentifier || 'default'}`
       : `rabbit_queue_${identifier}`;
 
-    if (!this._routerMode || !this._routerQueue) {
-      await ch.assertQueue(queueName, { durable: true, autoDelete: true, exclusive: false });
-      await ch.consume(queueName, (msg) => this._onMessage(ch, msg), { noAck: false });
-      if (this._routerMode) this._routerQueue = queueName;
-    }
+    return this._withQueueLock(queueName, async () => {
+      const ch = await this._getReceiverChannel();
+      if (!ch) return false;
+      await ch.assertExchange(this._exchange, 'headers', { durable: false });
 
-    const baseFilter = { 'x-match': 'all', ...filter };
-    if (Array.isArray(actions) && actions.length > 0) {
-      for (const action of actions) {
-        await ch.bindQueue(queueName, this._exchange, '', { ...baseFilter, action: String(action) });
+      if (!this._routerMode || !this._routerQueue) {
+        const existing = this._consumedQueues.get(queueName);
+        if (!existing || existing.ch !== ch) {
+          await ch.assertQueue(queueName, { durable: true, autoDelete: true, exclusive: false });
+          const consumed = await ch.consume(queueName, (msg) => this._onMessage(ch, msg), { noAck: false });
+          this._consumedQueues.set(queueName, { ch, consumerTag: consumed?.consumerTag });
+        }
+        if (this._routerMode) this._routerQueue = queueName;
       }
-    } else {
-      await ch.bindQueue(queueName, this._exchange, '', baseFilter);
-    }
 
-    this._subscriptions.push({ identifier, actions, filter, queueName });
-    return true;
+      const baseFilter = { 'x-match': 'all', ...filter };
+      if (Array.isArray(actions) && actions.length > 0) {
+        for (const action of actions) {
+          await ch.bindQueue(queueName, this._exchange, '', { ...baseFilter, action: String(action) });
+        }
+      } else {
+        await ch.bindQueue(queueName, this._exchange, '', baseFilter);
+      }
+
+      this._subscriptions.push({ identifier, actions, filter, queueName });
+      return true;
+    });
   }
 
   async unsubscribe(identifier) {
-    const ch = await this._channelManager.getChannel('receiver');
-    if (!ch) return false;
-    const remaining = [];
-    for (const sub of this._subscriptions) {
-      if (sub.identifier === identifier) {
-        if (this._routerMode) {
-          const baseFilter = { 'x-match': 'all', ...sub.filter };
-          await ch.unbindQueue(sub.queueName, this._exchange, '', baseFilter).catch(() => {});
-        } else {
-          await ch.deleteQueue(sub.queueName).catch(() => {});
-        }
-      } else {
-        remaining.push(sub);
-      }
-    }
+    const matching = this._subscriptions.filter((sub) => sub.identifier === identifier);
+    const remaining = this._subscriptions.filter((sub) => sub.identifier !== identifier);
     this._subscriptions = remaining;
+
+    if (matching.length === 0) return true;
+
+    const queueNames = [...new Set(matching.map((sub) => sub.queueName))];
+    for (const queueName of queueNames) {
+      await this._withQueueLock(queueName, async () => {
+        const ch = await this._getReceiverChannel();
+        if (!ch) return;
+        const subsForQueue = matching.filter((sub) => sub.queueName === queueName);
+        if (this._routerMode) {
+          for (const sub of subsForQueue) {
+            const baseFilter = { 'x-match': 'all', ...sub.filter };
+            await ch.unbindQueue(sub.queueName, this._exchange, '', baseFilter).catch(() => {});
+          }
+        } else {
+          const entry = this._consumedQueues.get(queueName);
+          if (entry?.consumerTag && entry.ch === ch) {
+            await ch.cancel(entry.consumerTag).catch(() => {});
+          }
+          this._consumedQueues.delete(queueName);
+          await ch.deleteQueue(queueName).catch(() => {});
+        }
+      });
+    }
     return true;
   }
 

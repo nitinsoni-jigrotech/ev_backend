@@ -7,6 +7,19 @@ const UPLOAD_SUBDIRS = ['kyc', 'bank', 'charger', 'profile', 'vehicles', 'statio
 const ALLOWED_EXTENSIONS = new Set([
   '.png', '.jpg', '.jpeg', '.webp', '.gif', '.pdf', '.csv', '.txt', '.json', '.pem', '.crt',
 ]);
+const EXT_TO_ALLOWED_MIMES = {
+  '.png': ['image/png', 'image/x-png'],
+  '.jpg': ['image/jpeg', 'image/jpg', 'image/pjpeg'],
+  '.jpeg': ['image/jpeg', 'image/jpg', 'image/pjpeg'],
+  '.webp': ['image/webp'],
+  '.gif': ['image/gif'],
+  '.pdf': ['application/pdf'],
+  '.csv': ['text/csv', 'application/csv', 'text/plain'],
+  '.txt': ['text/plain'],
+  '.json': ['application/json', 'text/json', 'text/plain'],
+  '.pem': ['application/x-pem-file', 'application/x-x509-ca-cert', 'text/plain'],
+  '.crt': ['application/x-x509-ca-cert', 'application/pkix-cert', 'text/plain'],
+};
 
 export function ensureUploadDirs(baseDir = path.resolve(process.cwd(), 'uploads')) {
   const roots = Array.from(new Set([baseDir]));
@@ -52,6 +65,15 @@ export function createUploadMiddleware(baseDir = path.resolve(process.cwd(), 'up
         const err = new Error(`Unsupported file extension: ${ext}`);
         err.statusCode = 400;
         return cb(err);
+      }
+      const mime = String(file.mimetype || '').toLowerCase().split(';')[0].trim();
+      if (ext && mime && mime !== 'application/octet-stream') {
+        const allowedMimes = EXT_TO_ALLOWED_MIMES[ext];
+        if (allowedMimes && !allowedMimes.includes(mime)) {
+          const err = new Error(`MIME type mismatch: '${mime}' is not valid for '${ext}'`);
+          err.statusCode = 400;
+          return cb(err);
+        }
       }
       return cb(null, true);
     },

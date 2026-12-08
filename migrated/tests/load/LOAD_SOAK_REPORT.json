@@ -1,0 +1,436 @@
+{
+  "generatedAt": "2026-12-08T10:48:32.620Z",
+  "ocppLifecycleParity": {
+    "ocpp1.6": {
+      "match": true,
+      "steps": [
+        "BootNotification",
+        "Heartbeat",
+        "StatusNotification",
+        "Authorize",
+        "StartTransaction",
+        "MeterValuesWh",
+        "MeterValuesKwhInterval",
+        "StopTransaction",
+        "FirmwareStatusNotification",
+        "pongOk",
+        "reconnectAccepted"
+      ]
+    },
+    "ocpp2.0.1": {
+      "match": true,
+      "steps": [
+        "BootNotification",
+        "Heartbeat",
+        "StatusNotification",
+        "Authorize",
+        "TransactionStarted",
+        "TransactionUpdated",
+        "TransactionEnded",
+        "FirmwareStatusNotification",
+        "pongOk",
+        "reconnectAccepted"
+      ]
+    },
+    "ocpp2.1": {
+      "match": true,
+      "steps": [
+        "BootNotification",
+        "Heartbeat",
+        "StatusNotification",
+        "Authorize",
+        "TransactionStarted",
+        "TransactionUpdated",
+        "TransactionEnded",
+        "FirmwareStatusNotification",
+        "pongOk",
+        "reconnectAccepted"
+      ]
+    }
+  },
+  "tlsAndMtlsVerified": true,
+  "pgConcurrencyBookingRace": {
+    "winners": 1,
+    "conflicts": 4,
+    "initialBal": 5000,
+    "finalBal": 4800
+  },
+  "autocannonHttp": [
+    {
+      "endpoint": "/health",
+      "old": {
+        "url": "http://127.0.0.1:19180/health",
+        "requestsPerSec": 811.6,
+        "totalRequests": 4058,
+        "p50Ms": 29,
+        "p95Ms": 56,
+        "p90Ms": 42,
+        "p99Ms": 66,
+        "errors": 0,
+        "timeouts": 0,
+        "non2xx": 0
+      },
+      "new": {
+        "url": "http://127.0.0.1:29180/health",
+        "requestsPerSec": 933.6,
+        "totalRequests": 4668,
+        "p50Ms": 21,
+        "p95Ms": 75,
+        "p90Ms": 43,
+        "p99Ms": 94,
+        "errors": 0,
+        "timeouts": 0,
+        "non2xx": 0
+      }
+    },
+    {
+      "endpoint": "/data/ev/wallet",
+      "old": {
+        "url": "http://127.0.0.1:19180/data/ev/wallet",
+        "requestsPerSec": 78.2,
+        "totalRequests": 391,
+        "p50Ms": 262,
+        "p95Ms": 1070,
+        "p90Ms": 344,
+        "p99Ms": 1174,
+        "errors": 0,
+        "timeouts": 0,
+        "non2xx": 0
+      },
+      "new": {
+        "url": "http://127.0.0.1:29180/data/ev/wallet",
+        "requestsPerSec": 177.2,
+        "totalRequests": 886,
+        "p50Ms": 118,
+        "p95Ms": 300,
+        "p90Ms": 155,
+        "p99Ms": 1028,
+        "errors": 0,
+        "timeouts": 0,
+        "non2xx": 0
+      }
+    },
+    {
+      "endpoint": "/data/ev/stations?lat=26.9&lng=75.8",
+      "old": {
+        "url": "http://127.0.0.1:19180/data/ev/stations?lat=26.9&lng=75.8",
+        "requestsPerSec": 40,
+        "totalRequests": 200,
+        "p50Ms": 563,
+        "p95Ms": 934,
+        "p90Ms": 828,
+        "p99Ms": 952,
+        "errors": 0,
+        "timeouts": 0,
+        "non2xx": 0
+      },
+      "new": {
+        "url": "http://127.0.0.1:29180/data/ev/stations?lat=26.9&lng=75.8",
+        "requestsPerSec": 106.6,
+        "totalRequests": 533,
+        "p50Ms": 220,
+        "p95Ms": 384,
+        "p90Ms": 281,
+        "p99Ms": 406,
+        "errors": 0,
+        "timeouts": 0,
+        "non2xx": 0
+      }
+    },
+    {
+      "endpoint": "/v1/stations",
+      "old": {
+        "url": "http://127.0.0.1:19180/v1/stations",
+        "requestsPerSec": 30,
+        "totalRequests": 150,
+        "p50Ms": 778,
+        "p95Ms": 1208,
+        "p90Ms": 1112,
+        "p99Ms": 1229,
+        "errors": 0,
+        "timeouts": 0,
+        "non2xx": 0
+      },
+      "new": {
+        "url": "http://127.0.0.1:29180/v1/stations",
+        "requestsPerSec": 56.6,
+        "totalRequests": 283,
+        "p50Ms": 379,
+        "p95Ms": 1002,
+        "p90Ms": 648,
+        "p99Ms": 1018,
+        "errors": 0,
+        "timeouts": 0,
+        "non2xx": 0
+      }
+    },
+    {
+      "endpoint": "/api/station-screen/STN-C-SCHEME/full-details",
+      "old": {
+        "url": "http://127.0.0.1:19180/api/station-screen/STN-C-SCHEME/full-details",
+        "requestsPerSec": 30.4,
+        "totalRequests": 152,
+        "p50Ms": 773,
+        "p95Ms": 1032,
+        "p90Ms": 950,
+        "p99Ms": 1072,
+        "errors": 0,
+        "timeouts": 0,
+        "non2xx": 0
+      },
+      "new": {
+        "url": "http://127.0.0.1:29180/api/station-screen/STN-C-SCHEME/full-details",
+        "requestsPerSec": 84.2,
+        "totalRequests": 421,
+        "p50Ms": 291,
+        "p95Ms": 348,
+        "p90Ms": 331,
+        "p99Ms": 360,
+        "errors": 0,
+        "timeouts": 0,
+        "non2xx": 0
+      }
+    }
+  ],
+  "ocppSoak200": {
+    "oldBaseline": {
+      "targetConnections": 200,
+      "connectedPeak": 200,
+      "durationSec": 66,
+      "framesSent": 1000,
+      "framesAcked": 1000,
+      "errors": 0,
+      "p50RttMs": 1461.05,
+      "p95RttMs": 4412.38,
+      "p99RttMs": 5061.44,
+      "samples": [
+        {
+          "elapsedSec": 0,
+          "activeWs": 200,
+          "framesSent": 200,
+          "framesAcked": 200,
+          "errors": 0,
+          "p95RttMs": 2019.24,
+          "rssMb": 292.5,
+          "pgPoolConns": 20,
+          "healthOk": true
+        },
+        {
+          "elapsedSec": 22,
+          "activeWs": 200,
+          "framesSent": 600,
+          "framesAcked": 600,
+          "errors": 0,
+          "p95RttMs": 4678.11,
+          "rssMb": 293.2,
+          "pgPoolConns": 20,
+          "healthOk": true
+        },
+        {
+          "elapsedSec": 42,
+          "activeWs": 200,
+          "framesSent": 800,
+          "framesAcked": 800,
+          "errors": 0,
+          "p95RttMs": 4677.74,
+          "rssMb": 293.1,
+          "pgPoolConns": 20,
+          "healthOk": true
+        },
+        {
+          "elapsedSec": 62,
+          "activeWs": 200,
+          "framesSent": 1000,
+          "framesAcked": 1000,
+          "errors": 0,
+          "p95RttMs": 4412.38,
+          "rssMb": 295.1,
+          "pgPoolConns": 20,
+          "healthOk": true
+        },
+        {
+          "elapsedSec": 63,
+          "activeWs": 200,
+          "framesSent": 1000,
+          "framesAcked": 1000,
+          "errors": 0,
+          "p95RttMs": 4412.38,
+          "rssMb": 295.1,
+          "pgPoolConns": 20,
+          "healthOk": true
+        }
+      ]
+    },
+    "newSoak": {
+      "targetConnections": 200,
+      "connectedPeak": 200,
+      "durationSec": 902,
+      "framesSent": 9400,
+      "framesAcked": 9309,
+      "errors": 91,
+      "p50RttMs": 2248.65,
+      "p95RttMs": 8136.67,
+      "p99RttMs": 23008.65,
+      "samples": [
+        {
+          "elapsedSec": 0,
+          "activeWs": 200,
+          "framesSent": 200,
+          "framesAcked": 200,
+          "errors": 0,
+          "p95RttMs": 8467.35,
+          "rssMb": 109.1,
+          "pgPoolConns": 21,
+          "healthOk": true
+        },
+        {
+          "elapsedSec": 79,
+          "activeWs": 200,
+          "framesSent": 1000,
+          "framesAcked": 1000,
+          "errors": 0,
+          "p95RttMs": 9179.88,
+          "rssMb": 111.9,
+          "pgPoolConns": 21,
+          "healthOk": true
+        },
+        {
+          "elapsedSec": 156,
+          "activeWs": 200,
+          "framesSent": 1400,
+          "framesAcked": 1309,
+          "errors": 91,
+          "p95RttMs": 25370.95,
+          "rssMb": 98.7,
+          "pgPoolConns": 21,
+          "healthOk": true
+        },
+        {
+          "elapsedSec": 216,
+          "activeWs": 200,
+          "framesSent": 2000,
+          "framesAcked": 1909,
+          "errors": 91,
+          "p95RttMs": 22867.48,
+          "rssMb": 101.5,
+          "pgPoolConns": 15,
+          "healthOk": true
+        },
+        {
+          "elapsedSec": 289,
+          "activeWs": 200,
+          "framesSent": 2800,
+          "framesAcked": 2709,
+          "errors": 91,
+          "p95RttMs": 15462.36,
+          "rssMb": 101,
+          "pgPoolConns": 18,
+          "healthOk": true
+        },
+        {
+          "elapsedSec": 360,
+          "activeWs": 200,
+          "framesSent": 3600,
+          "framesAcked": 3509,
+          "errors": 91,
+          "p95RttMs": 14371.54,
+          "rssMb": 103.7,
+          "pgPoolConns": 20,
+          "healthOk": true
+        },
+        {
+          "elapsedSec": 430,
+          "activeWs": 200,
+          "framesSent": 4400,
+          "framesAcked": 4309,
+          "errors": 91,
+          "p95RttMs": 11551.9,
+          "rssMb": 102.3,
+          "pgPoolConns": 15,
+          "healthOk": true
+        },
+        {
+          "elapsedSec": 503,
+          "activeWs": 200,
+          "framesSent": 5200,
+          "framesAcked": 5109,
+          "errors": 91,
+          "p95RttMs": 10151.67,
+          "rssMb": 105.2,
+          "pgPoolConns": 15,
+          "healthOk": true
+        },
+        {
+          "elapsedSec": 564,
+          "activeWs": 200,
+          "framesSent": 5800,
+          "framesAcked": 5709,
+          "errors": 91,
+          "p95RttMs": 9750.45,
+          "rssMb": 99.3,
+          "pgPoolConns": 16,
+          "healthOk": true
+        },
+        {
+          "elapsedSec": 624,
+          "activeWs": 200,
+          "framesSent": 6400,
+          "framesAcked": 6309,
+          "errors": 91,
+          "p95RttMs": 9369.22,
+          "rssMb": 100.4,
+          "pgPoolConns": 15,
+          "healthOk": true
+        },
+        {
+          "elapsedSec": 697,
+          "activeWs": 200,
+          "framesSent": 7200,
+          "framesAcked": 7109,
+          "errors": 91,
+          "p95RttMs": 8773.3,
+          "rssMb": 98.5,
+          "pgPoolConns": 15,
+          "healthOk": true
+        },
+        {
+          "elapsedSec": 766,
+          "activeWs": 200,
+          "framesSent": 8000,
+          "framesAcked": 7909,
+          "errors": 91,
+          "p95RttMs": 8397.83,
+          "rssMb": 105.9,
+          "pgPoolConns": 16,
+          "healthOk": true
+        },
+        {
+          "elapsedSec": 837,
+          "activeWs": 200,
+          "framesSent": 8800,
+          "framesAcked": 8709,
+          "errors": 91,
+          "p95RttMs": 8242.41,
+          "rssMb": 102.6,
+          "pgPoolConns": 15,
+          "healthOk": true
+        },
+        {
+          "elapsedSec": 900,
+          "activeWs": 200,
+          "framesSent": 9400,
+          "framesAcked": 9309,
+          "errors": 91,
+          "p95RttMs": 8136.67,
+          "rssMb": 101,
+          "pgPoolConns": 15,
+          "healthOk": true
+        }
+      ]
+    }
+  },
+  "gracefulExitCodes": {
+    "old": 0,
+    "new": 0
+  }
+}

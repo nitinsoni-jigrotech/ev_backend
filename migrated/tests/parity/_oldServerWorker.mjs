@@ -43,6 +43,9 @@ bootstrapConfig.database.password = process.env.DB_PASS || 'citrine';
 bootstrapConfig.database.sync = false;
 bootstrapConfig.database.alter = false;
 bootstrapConfig.database.force = false;
+if (!bootstrapConfig.database?.ssl?.require) {
+  delete bootstrapConfig.database.ssl;
+}
 bootstrapConfig.fileAccess = {
   type: 'local',
   local: { defaultFilePath: cfgDir },

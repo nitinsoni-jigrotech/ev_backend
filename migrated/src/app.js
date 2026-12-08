@@ -98,6 +98,9 @@ export async function ensureStartupSchemaAndCrons({
     if (typeof startupDelayTimer.unref === 'function') startupDelayTimer.unref();
 
     const bookingTimer = setInterval(() => {
+      container?.cronJobsService?.runFailSafeCron?.().catch((err) =>
+        logger.error?.('[FAIL-SAFE CRON] error:', err?.message || err),
+      );
       container?.cronJobsService?.runBookingAutomationCron?.().catch((err) =>
         logger.error?.('[BOOKING CRON] error:', err?.message || err),
       );
@@ -108,9 +111,23 @@ export async function ensureStartupSchemaAndCrons({
     if (typeof bookingTimer.unref === 'function') bookingTimer.unref();
     intervals.push(bookingTimer);
 
+    const expiredLoopTimer = setInterval(() => {
+      container?.cronJobsService?.checkAndCancelExpiredBookings?.().catch((err) =>
+        logger.error?.('[EXPIRED BOOKING LOOP] error:', err?.message || err),
+      );
+    }, 5_000);
+    if (typeof expiredLoopTimer.unref === 'function') expiredLoopTimer.unref();
+    intervals.push(expiredLoopTimer);
+
     const paymentReconcileTimer = setInterval(() => {
       container?.payuFinanceService?.reconcilePendingTopUps?.().catch((err) =>
         logger.error?.('[PAYMENT CRON] error:', err?.message || err),
+      );
+      container?.cronJobsService?.reconcileStaleBookings?.().catch((err) =>
+        logger.error?.('[RECONCILE CRON] error:', err?.message || err),
+      );
+      container?.authV1Service?.purgeExpired?.().catch((err) =>
+        logger.error?.('[AUTH PURGE CRON] error:', err?.message || err),
       );
     }, 5 * 60_000);
     if (typeof paymentReconcileTimer.unref === 'function') paymentReconcileTimer.unref();

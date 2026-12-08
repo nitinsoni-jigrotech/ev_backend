@@ -100,7 +100,25 @@ export class OcppError extends Error {
     this.name = 'OcppError';
     this._messageId = messageId;
     this._errorCode = errorCode;
+    this._errorDescription = String(errorDescription ?? '');
     this._errorDetails = errorDetails;
+    Object.defineProperty(this, 'message', {
+      value: this._errorDescription,
+      enumerable: true,
+      writable: true,
+      configurable: true,
+    });
+  }
+
+  toJSON() {
+    return {
+      name: this.name,
+      message: this._errorDescription || this.message,
+      _messageId: this._messageId,
+      _errorCode: this._errorCode,
+      _errorDescription: this._errorDescription,
+      _errorDetails: this._errorDetails,
+    };
   }
 
   asCallError() {
@@ -108,7 +126,7 @@ export class OcppError extends Error {
       MessageTypeId.CallError,
       this._messageId,
       this._errorCode,
-      this.message,
+      this._errorDescription || this.message,
       this._errorDetails,
     ];
   }
@@ -803,7 +821,7 @@ export class AbstractMessageRouter {
           const ocppError = new OcppError(
             errorPayload._messageId,
             errorPayload._errorCode,
-            errorPayload.message || '',
+            errorPayload.message || errorPayload._errorDescription || '',
             errorPayload._errorDetails || {},
           );
           await this.sendCallError(

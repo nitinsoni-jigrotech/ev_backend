@@ -49,5 +49,8 @@
     "uuid": "^11.1.0",
     "ws": "^8.18.1",
     "zod": "^3.24.2"
+  },
+  "devDependencies": {
+    "autocannon": "^9.0.0"
   }
 }

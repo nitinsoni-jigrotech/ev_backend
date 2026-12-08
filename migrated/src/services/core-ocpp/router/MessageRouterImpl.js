@@ -39,6 +39,7 @@ export class MessageRouterImpl extends AbstractMessageRouter {
     this._webhookDispatcher = dispatcher;
     this._locationRepository = locationRepository || new LocationRepository(this._logger);
     this._jakharModels = jakharModels;
+    this._connectionLocks = new Map();
     if (this._config?.oidcClient) {
       this._oidcTokenProvider = new OidcTokenProvider(this._config.oidcClient, this._logger);
     }
@@ -55,9 +56,22 @@ export class MessageRouterImpl extends AbstractMessageRouter {
     return this._locationRepository.doesChargingStationExistByStationId(tenantId, ocppConnectionName);
   }
 
+  _withConnectionLock(identifier, fn) {
+    const prev = this._connectionLocks.get(identifier) || Promise.resolve();
+    const next = prev.then(fn, fn);
+    const cleanup = next.finally(() => {
+      if (this._connectionLocks.get(identifier) === cleanup) {
+        this._connectionLocks.delete(identifier);
+      }
+    });
+    this._connectionLocks.set(identifier, cleanup);
+    return next;
+  }
+
   async registerConnection(tenantId, ocppConnectionName, protocol) {
-    const dispatcherRegistration = this._webhookDispatcher.register(tenantId, ocppConnectionName);
     const connectionIdentifier = createIdentifier(tenantId, ocppConnectionName);
+    return this._withConnectionLock(connectionIdentifier, async () => {
+      const dispatcherRegistration = this._webhookDispatcher.register(tenantId, ocppConnectionName);
 
     const requestSubscription = this._handler.subscribe(connectionIdentifier, undefined, {
       tenantId: tenantId.toString(),
@@ -121,9 +135,12 @@ export class MessageRouterImpl extends AbstractMessageRouter {
         this._logger.error?.(`Error registering connection for ${connectionIdentifier}:`, error);
         return false;
       });
+    });
   }
 
   async deregisterConnection(tenantId, ocppConnectionName) {
+    const connectionIdentifier = createIdentifier(tenantId, ocppConnectionName);
+    return this._withConnectionLock(connectionIdentifier, async () => {
     this._webhookDispatcher.deregister(tenantId, ocppConnectionName).catch((err) => {
       this._logger.error?.('_webhookDispatcher deregister failed', err);
     });
@@ -179,8 +196,8 @@ export class MessageRouterImpl extends AbstractMessageRouter {
       this._logger?.warn?.('Could not sync Charger model status on disconnect:', err);
     }
 
-    const connectionIdentifier = createIdentifier(tenantId, ocppConnectionName);
     return this._handler.unsubscribe(connectionIdentifier);
+    });
   }
 
   async onMessage(identifier, message, timestamp, protocol) {

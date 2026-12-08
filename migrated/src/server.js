@@ -264,7 +264,11 @@ export class CitrineExpressServer {
         this.logger,
         ocppValidator,
         this.repositories,
+        certificateAuthorityService,
+        realTimeAuthorizer,
+        [],
         idGenerator,
+        undefined,
         this.models,
       ),
       monitoring: new MonitoringModule(
