@@ -75,7 +75,17 @@ export function createStationOwnerRouter(container) {
   router.post('/api/settlements/request', asyncHandler(async (req, res) => handleSettlementRequest(req, res, undefined)));
   router.post('/api/settlements/:id/raise-issue', asyncHandler(async (req, res) => res.json(await stationOwnerService.raiseSettlementIssue(req, req.params.id, req.body || {}))));
   router.get('/api/settlements/bank', asyncHandler(async (req, res) => res.json(await stationOwnerService.getSettlementBank(req))));
-  router.put('/api/settlements/bank', asyncHandler(async (req, res) => res.json(await stationOwnerService.updateSettlementBank(req))));
+  router.put('/api/settlements/bank', asyncHandler(async (req, res) => {
+    try {
+      return res.json(await stationOwnerService.updateSettlementBank(req));
+    } catch (err) {
+      const sc = err?.statusCode || 500;
+      if (sc === 400 || sc === 401 || sc === 403) {
+        return res.status(sc).json({ message: err.message });
+      }
+      return res.status(500).json({ message: 'Failed to update bank details.' });
+    }
+  }));
 
   router.post('/api/station-owner/settlements/request', asyncHandler(async (req, res) => handleSettlementRequest(req, res, 'STATION_OWNER')));
   router.post('/api/station-owner/settlements/:id/raise-issue', asyncHandler(async (req, res) => res.json(await stationOwnerService.raiseSettlementIssue(req, req.params.id, req.body || {}))));
@@ -92,7 +102,7 @@ export function createStationOwnerRouter(container) {
   router.post('/api/station-owner/notifications/:id/dismiss', asyncHandler(async (req, res) => res.json(await stationOwnerService.dismissNotification(req.params.id))));
 
   router.get('/api/station-owner/marketing/offers', asyncHandler(async (_req, res) => res.json(await stationOwnerService.getOffers())));
-  router.post('/api/station-owner/marketing/offers', asyncHandler(async (req, res) => res.status(201).json(await stationOwnerService.createOffer(req.body || {}))));
+  router.post('/api/station-owner/marketing/offers', asyncHandler(async (req, res) => res.json(await stationOwnerService.createOffer(req.body || {}))));
   router.put('/api/station-owner/marketing/offers/:id', asyncHandler(async (req, res) => res.json(await stationOwnerService.updateOffer(req.params.id, req.body || {}))));
   router.patch('/api/station-owner/marketing/offers/:id', asyncHandler(async (req, res) => res.json(await stationOwnerService.updateOffer(req.params.id, req.body || {}))));
   router.delete('/api/station-owner/marketing/offers/:id', asyncHandler(async (req, res) => res.json(await stationOwnerService.deleteOffer(req.params.id))));

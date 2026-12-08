@@ -1,12 +1,12 @@
 # Phase 4 Dual-Server Parity Report
 
-Generated: 2026-12-08T05:38:38.588Z
+Generated: 2026-12-08T06:03:05.999Z
 Old Server: Fastify (`apps/Server`, port `18080`, DB `jakhar_parity_old`)
 New Server: Express (`migrated`, port `28080`, DB `jakhar_parity_new`)
 
 ## Summary
-- **Total Endpoints & WS Flows Tested:** 294
-- **Matches:** 292
+- **Total Endpoints & WS Flows Tested:** 330
+- **Matches:** 328
 - **Mismatches:** 2
 - **Swagger Untested Operations:** 0 / 176
 

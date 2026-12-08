@@ -98,7 +98,21 @@ export function createCrmRouter(container) {
     '/data/crm-requests',
     '/api/crm-requests',
   ]) {
-    router.post(p, maybeMultipart, asyncHandler(async (req, res) => res.json(await portalCrmSupportService.submitCrmOnboardingRequest(req))));
+    router.post(p, maybeMultipart, asyncHandler(async (req, res) => {
+      try {
+        return res.json(await portalCrmSupportService.submitCrmOnboardingRequest(req));
+      } catch (err) {
+        if (err?.statusCode === 400) {
+          return res.status(400).json({
+            success: false,
+            statusCode: 400,
+            error: err.message,
+            message: err.message,
+          });
+        }
+        throw err;
+      }
+    }));
   }
 
   // Section-specific onboarding station/owner/charger routes

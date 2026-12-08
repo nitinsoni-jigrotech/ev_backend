@@ -2015,7 +2015,6 @@ export class TechnicianService {
     }
 
     const checklist = await TechnicianInspectionChecklist.create({
-      id: body.id || `CHK-${Date.now()}-${Math.floor(100 + Math.random() * 900)}`,
       faultId,
       technicianId,
       items,
@@ -2142,7 +2141,6 @@ export class TechnicianService {
     }
 
     const restockRequest = await TechnicianInventoryRequest.create({
-      id: req?.body?.id || `INV-REQ-${Date.now()}-${Math.floor(100 + Math.random() * 900)}`,
       partName,
       quantity,
       priority,
@@ -2150,6 +2148,7 @@ export class TechnicianService {
       technicianId,
       status: 'Pending',
       createdAt: new Date(),
+      updatedAt: new Date(),
     });
     return { message: 'Restock request submitted successfully.', restockRequest };
   }

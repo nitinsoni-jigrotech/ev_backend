@@ -1,5 +1,6 @@
 import path from 'node:path';
 import express from 'express';
+import { validateSchema } from '../middleware/validate.js';
 import { asyncHandler, resolveCallerUserId, sendFirstExistingHtml } from './routeUtils.js';
 
 export function createPayuRouter(container) {
@@ -70,6 +71,22 @@ export function createPayuRouter(container) {
 
   router.post(
     '/data/ev/payu/payout/transfer',
+    validateSchema({
+      body: {
+        type: 'object',
+        required: ['amount', 'beneficiaryName', 'accountNumber', 'ifsc'],
+        properties: {
+          amount: { type: 'number', minimum: 1 },
+          beneficiaryName: { type: 'string', minLength: 1 },
+          accountNumber: { type: 'string', minLength: 9 },
+          ifsc: { type: 'string', minLength: 11, maxLength: 11 },
+          settlementId: { type: 'string' },
+          paymentMode: { type: 'string' },
+          phone: { type: 'string' },
+          email: { type: 'string' },
+        },
+      },
+    }),
     asyncHandler(async (req, res) => {
       const userId = requireUserId(req);
       if (!userId) return res.status(401).json({ success: false, message: 'Unauthorized' });

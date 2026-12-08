@@ -1,8 +1,8 @@
 {
-  "generatedAt": "2026-12-08T05:38:38.588Z",
+  "generatedAt": "2026-12-08T06:03:05.999Z",
   "summary": {
-    "totalTested": 294,
-    "matches": 292,
+    "totalTested": 330,
+    "matches": 328,
     "mismatches": 2,
     "swaggerTotalOperations": 176,
     "swaggerTested": 176,
@@ -1245,7 +1245,7 @@
       "name": "Mutate EV DELETE /data/ev/wallet/cards/:id",
       "source": "Group6/Wallet",
       "method": "DELETE",
-      "path": "/data/ev/wallet/cards/35ca059e-1f66-4f55-be0a-b72c6bb3afad",
+      "path": "/data/ev/wallet/cards/e85913e3-177a-413c-ae58-416cc1811b96",
       "oldStatus": 200,
       "newStatus": 200
     },
@@ -1261,7 +1261,7 @@
       "name": "Mutate EV GET /data/ev/payu/verify/:txnid",
       "source": "Group6/Payments",
       "method": "GET",
-      "path": "/data/ev/payu/verify/wtu2b004f6818e241c2b1e9",
+      "path": "/data/ev/payu/verify/wtudeaa79fa50a648459e8a",
       "oldStatus": 200,
       "newStatus": 200
     },
@@ -1317,7 +1317,7 @@
       "name": "Mutate EV DELETE /data/ev/favourites/:id",
       "source": "Group6/EV",
       "method": "DELETE",
-      "path": "/data/ev/favourites/1bf3973a-d7b8-435f-8084-cc7aac0ad8a6",
+      "path": "/data/ev/favourites/0bef44fc-eac3-44d9-8a34-4c1cad639e51",
       "oldStatus": 200,
       "newStatus": 200
     },
@@ -1341,7 +1341,7 @@
       "name": "Mutate EV PUT /data/ev/vehicles/:id",
       "source": "Group6/EV",
       "method": "PUT",
-      "path": "/data/ev/vehicles/87568d84-e2c0-4a72-a76e-e052408fe772",
+      "path": "/data/ev/vehicles/dd8afb7e-b30e-489e-b37f-59c8529f618d",
       "oldStatus": 200,
       "newStatus": 200
     },
@@ -1349,7 +1349,7 @@
       "name": "Mutate EV DELETE /data/ev/vehicles/:id",
       "source": "Group6/EV",
       "method": "DELETE",
-      "path": "/data/ev/vehicles/87568d84-e2c0-4a72-a76e-e052408fe772",
+      "path": "/data/ev/vehicles/dd8afb7e-b30e-489e-b37f-59c8529f618d",
       "oldStatus": 200,
       "newStatus": 200
     },
@@ -1365,7 +1365,7 @@
       "name": "Mutate EV POST /data/ev/support/:id/reply",
       "source": "Group6/EV",
       "method": "POST",
-      "path": "/data/ev/support/bf1367c9-b135-4bca-9beb-ec43bbc84ba0/reply",
+      "path": "/data/ev/support/6e9dbfb0-0e62-475b-a785-72910c884463/reply",
       "oldStatus": 200,
       "newStatus": 200
     },
@@ -1405,7 +1405,7 @@
       "name": "Mutate SuperAdmin DELETE /data/superadmin/masters/locations/:id",
       "source": "Group6/Admin",
       "method": "DELETE",
-      "path": "/data/superadmin/masters/locations/38919e75-35dd-4c55-835f-c603e585e353",
+      "path": "/data/superadmin/masters/locations/42c21618-4bec-4f1b-b7ea-ec4440e75bfb",
       "oldStatus": 200,
       "newStatus": 200
     },
@@ -2424,6 +2424,294 @@
       "path": "/data/admin/website/queries/00000000-0000-4000-8000-000000000000/resolve",
       "oldStatus": 404,
       "newStatus": 404
+    },
+    {
+      "name": "Group9 Upload POST /data/upload",
+      "source": "Group9/Uploads",
+      "method": "POST",
+      "path": "/data/upload",
+      "oldStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "name": "Group9 Upload POST /data/admin/upload",
+      "source": "Group9/Uploads",
+      "method": "POST",
+      "path": "/data/admin/upload",
+      "oldStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "name": "Group9 Upload POST /data/superadmin/upload",
+      "source": "Group9/Uploads",
+      "method": "POST",
+      "path": "/data/superadmin/upload",
+      "oldStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "name": "Group9 Upload POST /api/station-owner/upload",
+      "source": "Group9/Uploads",
+      "method": "POST",
+      "path": "/api/station-owner/upload",
+      "oldStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "name": "Group9 Upload POST /api/technician/upload",
+      "source": "Group9/Uploads",
+      "method": "POST",
+      "path": "/api/technician/upload",
+      "oldStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "name": "Group9 Upload POST /data/crm/upload",
+      "source": "Group9/Uploads",
+      "method": "POST",
+      "path": "/data/crm/upload",
+      "oldStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "name": "Group9 Upload POST /upload (no file 400)",
+      "source": "Group9/Uploads",
+      "method": "POST",
+      "path": "/upload",
+      "oldStatus": 400,
+      "newStatus": 400
+    },
+    {
+      "name": "Group9 Payments GET /data/ev/payu/verify/:txnid (stubbed happy path)",
+      "source": "Group9/Payouts",
+      "method": "GET",
+      "path": "/data/ev/payu/verify/wtu_stub_parity_001",
+      "oldStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "name": "Group9 Payouts GET /data/ev/payu/payout/balance",
+      "source": "Group9/Payouts",
+      "method": "GET",
+      "path": "/data/ev/payu/payout/balance",
+      "oldStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "name": "Group9 Payouts POST /data/ev/payu/payout/transfer (validation 400)",
+      "source": "Group9/Payouts",
+      "method": "POST",
+      "path": "/data/ev/payu/payout/transfer",
+      "oldStatus": 400,
+      "newStatus": 400
+    },
+    {
+      "name": "Group9 Payouts POST /data/ev/payu/payout/transfer (stubbed happy path)",
+      "source": "Group9/Payouts",
+      "method": "POST",
+      "path": "/data/ev/payu/payout/transfer",
+      "oldStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "name": "Group9 Payouts GET /data/ev/payu/payout/status/:payoutId",
+      "source": "Group9/Payouts",
+      "method": "GET",
+      "path": "/data/ev/payu/payout/status/PARITY_PAYOUT_001",
+      "oldStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "name": "Group9 Payouts POST /data/ev/payu/payout/webhook",
+      "source": "Group9/Payouts",
+      "method": "POST",
+      "path": "/data/ev/payu/payout/webhook",
+      "oldStatus": 400,
+      "newStatus": 400
+    },
+    {
+      "name": "Group9 Payments GET /data/ev/jigropay/verify/:txnid (missing 404)",
+      "source": "Group9/Payouts",
+      "method": "GET",
+      "path": "/data/ev/jigropay/verify/wtu_missing_jigro",
+      "oldStatus": 404,
+      "newStatus": 404
+    },
+    {
+      "name": "Group9 Payments POST /data/ev/jigropay/webhook",
+      "source": "Group9/Payouts",
+      "method": "POST",
+      "path": "/data/ev/jigropay/webhook",
+      "oldStatus": 404,
+      "newStatus": 404
+    },
+    {
+      "name": "Group9 Payments POST /data/ev/payment/cron/reconcile-pending",
+      "source": "Group9/Payouts",
+      "method": "POST",
+      "path": "/data/ev/payment/cron/reconcile-pending",
+      "oldStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "name": "Group9 Gateways GET /data/ev/admin/payment-gateways",
+      "source": "Group9/Payouts",
+      "method": "GET",
+      "path": "/data/ev/admin/payment-gateways",
+      "oldStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "name": "Group9 Settlements PUT /api/settlements/bank (validation 400)",
+      "source": "Group9/Settlements",
+      "method": "PUT",
+      "path": "/api/settlements/bank",
+      "oldStatus": 400,
+      "newStatus": 400
+    },
+    {
+      "name": "Group9 Settlements PUT /api/settlements/bank (valid update)",
+      "source": "Group9/Settlements",
+      "method": "PUT",
+      "path": "/api/settlements/bank",
+      "oldStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "name": "Group9 Settlements POST /api/settlements/request (for reject)",
+      "source": "Group9/Settlements",
+      "method": "POST",
+      "path": "/api/settlements/request",
+      "oldStatus": 400,
+      "newStatus": 400
+    },
+    {
+      "name": "Group9 CRUD POST /data/admin/government-rates",
+      "source": "Group9/CRUD",
+      "method": "POST",
+      "path": "/data/admin/government-rates",
+      "oldStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "name": "Group9 CRUD PUT /data/admin/government-rates/:id",
+      "source": "Group9/CRUD",
+      "method": "PUT",
+      "path": "/data/admin/government-rates/c6a38a80-ef1b-4f8e-a6e6-3a8ad0c7db7d",
+      "oldStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "name": "Group9 CRUD DELETE /data/admin/government-rates/:id",
+      "source": "Group9/CRUD",
+      "method": "DELETE",
+      "path": "/data/admin/government-rates/c6a38a80-ef1b-4f8e-a6e6-3a8ad0c7db7d",
+      "oldStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "name": "Group9 CRUD POST /data/superadmin/expenses",
+      "source": "Group9/CRUD",
+      "method": "POST",
+      "path": "/data/superadmin/expenses",
+      "oldStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "name": "Group9 CRUD POST /data/superadmin/marketing/notifications (validation 400)",
+      "source": "Group9/CRUD",
+      "method": "POST",
+      "path": "/data/superadmin/marketing/notifications",
+      "oldStatus": 400,
+      "newStatus": 400
+    },
+    {
+      "name": "Group9 CRUD POST /data/superadmin/marketing/notifications (FCM stub happy path)",
+      "source": "Group9/CRUD",
+      "method": "POST",
+      "path": "/data/superadmin/marketing/notifications",
+      "oldStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "name": "Group9 CRUD POST /api/station-owner/marketing/offers",
+      "source": "Group9/CRUD",
+      "method": "POST",
+      "path": "/api/station-owner/marketing/offers",
+      "oldStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "name": "Group9 CRUD PUT /api/station-owner/marketing/offers/:id",
+      "source": "Group9/CRUD",
+      "method": "PUT",
+      "path": "/api/station-owner/marketing/offers/OFR-8256",
+      "oldStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "name": "Group9 CRUD DELETE /api/station-owner/marketing/offers/:id",
+      "source": "Group9/CRUD",
+      "method": "DELETE",
+      "path": "/api/station-owner/marketing/offers/OFR-8256",
+      "oldStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "name": "Group9 CRUD POST /api/station-owner/support/ticket",
+      "source": "Group9/CRUD",
+      "method": "POST",
+      "path": "/api/station-owner/support/ticket",
+      "oldStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "name": "Group9 CRUD POST /api/technician/checklist (validation 400)",
+      "source": "Group9/CRUD",
+      "method": "POST",
+      "path": "/api/technician/checklist",
+      "oldStatus": 400,
+      "newStatus": 400
+    },
+    {
+      "name": "Group9 CRUD POST /api/technician/checklist (valid submit)",
+      "source": "Group9/CRUD",
+      "method": "POST",
+      "path": "/api/technician/checklist",
+      "oldStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "name": "Group9 CRUD POST /api/technician/inventory/request (validation 400)",
+      "source": "Group9/CRUD",
+      "method": "POST",
+      "path": "/api/technician/inventory/request",
+      "oldStatus": 400,
+      "newStatus": 400
+    },
+    {
+      "name": "Group9 CRUD POST /api/technician/inventory/request (valid submit)",
+      "source": "Group9/CRUD",
+      "method": "POST",
+      "path": "/api/technician/inventory/request",
+      "oldStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "name": "Group9 CRUD POST /data/crm/onboarding (missing mandatory 400)",
+      "source": "Group9/CRUD",
+      "method": "POST",
+      "path": "/data/crm/onboarding",
+      "oldStatus": 400,
+      "newStatus": 400
+    },
+    {
+      "name": "Group9 CRUD POST /data/crm/onboarding (valid submit)",
+      "source": "Group9/CRUD",
+      "method": "POST",
+      "path": "/data/crm/onboarding",
+      "oldStatus": 200,
+      "newStatus": 200
     },
     {
       "name": "WS OCPP 2.0.1 BootNotification + Heartbeat (CHG-A2)",

@@ -26,6 +26,11 @@ const createHttpError = (message, statusCode = 400) => {
   return err;
 };
 
+const OFFER_COLS = [
+  'id', 'code', 'title', 'discountType', 'value', 'maxUses', 'usedCount',
+  'validFrom', 'validTo', 'status', 'tenantId', 'basicInfo', 'discount', 'eligibility', 'schedule',
+];
+
 const toPlain = (row) => (
   row && typeof row.toJSON === 'function'
     ? row.toJSON()
@@ -4815,8 +4820,24 @@ export class StationOwnerService {
   async createOffer(body = {}) {
     const { Offer, User, EvNotification } = this.models;
     const data = body || {};
-    const id = data.id || `OFR-${Math.floor(1000 + Math.random() * 9000)}`;
-    const offer = await Offer.create({ ...data, id, status: data.status || 'Active' });
+    const row = {
+      id: data.id || `OFR-${Math.floor(1000 + Math.random() * 9000)}`,
+      status: data.status || 'Active',
+      maxUses: 0,
+      usedCount: 0,
+      value: null,
+      validFrom: null,
+      validTo: null,
+      tenantId: null,
+      basicInfo: null,
+      discount: null,
+      eligibility: null,
+      schedule: null,
+    };
+    for (const k of OFFER_COLS) {
+      if (data[k] !== undefined) row[k] = data[k];
+    }
+    const offer = await Offer.create(row);
 
     try {
       const users = await User.findAll({ limit: 100 });
@@ -4860,8 +4881,13 @@ export class StationOwnerService {
     const { Offer } = this.models;
     const offer = await Offer.findByPk(id);
     if (!offer) throw createHttpError('Offer not found', 404);
-    const updated = await Offer.updateByPk(offer.id, body || {});
-    return updated || { ...offer, ...(body || {}) };
+    const data = body || {};
+    const patch = {};
+    for (const k of OFFER_COLS) {
+      if (k !== 'id' && data[k] !== undefined) patch[k] = data[k];
+    }
+    const updated = await Offer.updateByPk(offer.id, patch);
+    return updated || { ...offer, ...patch };
   }
 
   async deleteOffer(id) {

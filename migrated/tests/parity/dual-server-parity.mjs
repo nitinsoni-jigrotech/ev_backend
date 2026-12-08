@@ -396,9 +396,13 @@ async function sendHttp(baseUrl, { method, reqPath, headers = {}, body }) {
   const reqHeaders = { ...headers };
   let rawBody;
   if (body !== undefined) {
-    rawBody = typeof body === 'string' ? body : JSON.stringify(body);
-    if (!reqHeaders['content-type'] && !reqHeaders['Content-Type']) {
-      reqHeaders['content-type'] = 'application/json';
+    if (body instanceof FormData) {
+      rawBody = body;
+    } else {
+      rawBody = typeof body === 'string' ? body : JSON.stringify(body);
+      if (!reqHeaders['content-type'] && !reqHeaders['Content-Type']) {
+        reqHeaders['content-type'] = 'application/json';
+      }
     }
   }
   const res = await fetch(`${baseUrl}${reqPath}`, {
@@ -655,9 +659,10 @@ async function main() {
     };
 
     async function runHttpCase(tc) {
+      const mkReq = () => (typeof tc.body === 'function' ? { ...tc, body: tc.body() } : tc);
       const [oldRes, newRes] = await Promise.all([
-        sendHttp(oldBase, tc),
-        sendHttp(newBase, tc),
+        sendHttp(oldBase, mkReq()),
+        sendHttp(newBase, mkReq()),
       ]);
       const diffs = compareResponses(tc, oldRes, newRes);
       record(tc.name, tc.source, tc.method, tc.reqPath, tc.swaggerKey, diffs, oldRes, newRes);
@@ -1633,6 +1638,467 @@ async function main() {
       headers: adminHeaders,
       body: { resolutionNote: 'Parity test resolve' },
     });
+
+    // --- Group 9: Untested Mutating Endpoints (Uploads, Settlements, Payouts, CRUD Mutations) ---
+    // 9.1 Uploads (multipart FormData + missing-file 400 validation)
+    const pngBytes = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+    const makeUploadForm = (folder = 'stations') => {
+      const fd = new FormData();
+      fd.append('folder', folder);
+      fd.append('file', new Blob([pngBytes], { type: 'image/png' }), 'parity-probe.png');
+      return fd;
+    };
+    const uploadedPaths = [];
+    for (const [uPath, uHeaders] of [
+      ['/data/upload', adminHeaders],
+      ['/data/admin/upload', adminHeaders],
+      ['/data/superadmin/upload', superHeaders],
+      ['/api/station-owner/upload', ownerHeaders],
+      ['/api/technician/upload', techHeaders],
+      ['/data/crm/upload', adminHeaders],
+    ]) {
+      const { oldRes: upOld, newRes: upNew } = await runHttpCase({
+        name: `Group9 Upload POST ${uPath}`,
+        source: 'Group9/Uploads',
+        method: 'POST',
+        reqPath: uPath,
+        headers: uHeaders,
+        body: () => makeUploadForm('stations'),
+        volatileIds: true,
+        volatileKeys: ['url', 'fileUrl', 'filename', 'fileName', 'path', 'documentUrl', 'filePath', 'fullUrl', 'link', 'location', 'uri'],
+      });
+      for (const r of [upOld, upNew]) {
+        const u = r?.json?.url || r?.json?.fileUrl || r?.json?.data?.url;
+        if (typeof u === 'string' && u.startsWith('/uploads/')) uploadedPaths.push(u);
+      }
+    }
+    await runHttpCase({
+      name: 'Group9 Upload POST /upload (no file 400)',
+      source: 'Group9/Uploads',
+      method: 'POST',
+      reqPath: '/upload',
+      headers: adminHeaders,
+      body: {},
+    });
+
+    // 9.2 PayU Payouts, Verify (stubbed happy-path), JigroPay, Payment Gateways & Reconcile
+    await runHttpCase({
+      name: 'Group9 Payments GET /data/ev/payu/verify/:txnid (stubbed happy path)',
+      source: 'Group9/Payouts',
+      method: 'GET',
+      reqPath: '/data/ev/payu/verify/wtu_stub_parity_001',
+      headers: evHeaders,
+    });
+    await runHttpCase({
+      name: 'Group9 Payouts GET /data/ev/payu/payout/balance',
+      source: 'Group9/Payouts',
+      method: 'GET',
+      reqPath: '/data/ev/payu/payout/balance',
+      headers: adminHeaders,
+    });
+    await runHttpCase({
+      name: 'Group9 Payouts POST /data/ev/payu/payout/transfer (validation 400)',
+      source: 'Group9/Payouts',
+      method: 'POST',
+      reqPath: '/data/ev/payu/payout/transfer',
+      headers: evHeaders,
+      body: {
+        amount: 100,
+        transferMode: 'IMPS',
+        beneficiaryName: 'Parity Beneficiary',
+        accountNumber: '123456789012',
+        ifscCode: 'HDFC0001234',
+      },
+    });
+    await runHttpCase({
+      name: 'Group9 Payouts POST /data/ev/payu/payout/transfer (stubbed happy path)',
+      source: 'Group9/Payouts',
+      method: 'POST',
+      reqPath: '/data/ev/payu/payout/transfer',
+      headers: evHeaders,
+      body: {
+        amount: 100,
+        paymentMode: 'IMPS',
+        beneficiaryName: 'Parity Beneficiary',
+        accountNumber: '123456789012',
+        ifsc: 'HDFC0001234',
+      },
+      volatileIds: true,
+      volatileKeys: ['merchantRefNo', 'merchantRefId', 'transferId', 'payoutId', 'utr'],
+    });
+    await runHttpCase({
+      name: 'Group9 Payouts GET /data/ev/payu/payout/status/:payoutId',
+      source: 'Group9/Payouts',
+      method: 'GET',
+      reqPath: '/data/ev/payu/payout/status/PARITY_PAYOUT_001',
+      headers: adminHeaders,
+    });
+    await runHttpCase({
+      name: 'Group9 Payouts POST /data/ev/payu/payout/webhook',
+      source: 'Group9/Payouts',
+      method: 'POST',
+      reqPath: '/data/ev/payu/payout/webhook',
+      body: { merchantRefId: 'PARITY_NONE_REF', event: 'TRANSFER_SUCCESS', payuRefId: 'PARITY_PAYOUT_001' },
+    });
+    await runHttpCase({
+      name: 'Group9 Payments GET /data/ev/jigropay/verify/:txnid (missing 404)',
+      source: 'Group9/Payouts',
+      method: 'GET',
+      reqPath: '/data/ev/jigropay/verify/wtu_missing_jigro',
+      headers: evHeaders,
+    });
+    await runHttpCase({
+      name: 'Group9 Payments POST /data/ev/jigropay/webhook',
+      source: 'Group9/Payouts',
+      method: 'POST',
+      reqPath: '/data/ev/jigropay/webhook',
+      body: { orderId: 'wtu_missing_jigro', status: 'SUCCESS' },
+    });
+    await runHttpCase({
+      name: 'Group9 Payments POST /data/ev/payment/cron/reconcile-pending',
+      source: 'Group9/Payouts',
+      method: 'POST',
+      reqPath: '/data/ev/payment/cron/reconcile-pending',
+      headers: adminHeaders,
+      body: {},
+    });
+    const { oldRes: gwOld } = await runHttpCase({
+      name: 'Group9 Gateways GET /data/ev/admin/payment-gateways',
+      source: 'Group9/Payouts',
+      method: 'GET',
+      reqPath: '/data/ev/admin/payment-gateways',
+      headers: adminHeaders,
+    });
+    const firstGwId = Array.isArray(gwOld.json) ? gwOld.json[0]?.id : gwOld.json?.gateways?.[0]?.id;
+    if (firstGwId) {
+      await runHttpCase({
+        name: 'Group9 Gateways PUT /data/ev/admin/payment-gateways/:id',
+        source: 'Group9/Payouts',
+        method: 'PUT',
+        reqPath: `/data/ev/admin/payment-gateways/${encodeURIComponent(firstGwId)}`,
+        headers: adminHeaders,
+        body: { isEnabled: true },
+      });
+    }
+
+    // 9.3 Settlements Lifecycle (Bank Update, Reject, Raise Issue)
+    await runHttpCase({
+      name: 'Group9 Settlements PUT /api/settlements/bank (validation 400)',
+      source: 'Group9/Settlements',
+      method: 'PUT',
+      reqPath: '/api/settlements/bank',
+      headers: ownerHeaders,
+      body: {
+        bankAccountName: 'Parity Partner Bank',
+        bankAccountNumber: '987654321098',
+        bankIfsc: 'ICIC0001234',
+        bankName: 'ICICI Bank',
+      },
+    });
+    await runHttpCase({
+      name: 'Group9 Settlements PUT /api/settlements/bank (valid update)',
+      source: 'Group9/Settlements',
+      method: 'PUT',
+      reqPath: '/api/settlements/bank',
+      headers: ownerHeaders,
+      body: {
+        accountHolder: 'Parity Partner Bank',
+        accountNumber: '987654321098',
+        ifsc: 'ICIC0001234',
+        bankName: 'ICICI Bank',
+      },
+    });
+    const { oldRes: sReq2Old, newRes: sReq2New } = await runHttpCase({
+      name: 'Group9 Settlements POST /api/settlements/request (for reject)',
+      source: 'Group9/Settlements',
+      method: 'POST',
+      reqPath: '/api/settlements/request',
+      headers: ownerHeaders,
+      body: { amount: 10, paymentMode: 'BANK_TRANSFER' },
+      volatileIds: true,
+      volatileKeys: ['settlementId', 'referenceNo', 'period'],
+    });
+    const oldSet2Id = sReq2Old.json?.settlement?.id || sReq2Old.json?.id;
+    const newSet2Id = sReq2New.json?.settlement?.id || sReq2New.json?.id;
+    if (oldSet2Id && newSet2Id) {
+      await runPerServerCase(
+        'Group9 Settlements POST /api/settlements/:id/raise-issue',
+        'Group9/Settlements',
+        null,
+        'POST',
+        (side) => ({
+          reqPath: `/api/settlements/${encodeURIComponent(side === 'old' ? oldSet2Id : newSet2Id)}/raise-issue`,
+          headers: ownerHeaders,
+          body: { reason: 'Delayed payout', description: 'Parity raise issue check' },
+        }),
+        { volatileIds: true },
+      );
+      await runPerServerCase(
+        'Group9 Settlements POST /data/superadmin/settlements/:id/reject',
+        'Group9/Settlements',
+        null,
+        'POST',
+        (side) => ({
+          reqPath: `/data/superadmin/settlements/${encodeURIComponent(side === 'old' ? oldSet2Id : newSet2Id)}/reject`,
+          headers: superHeaders,
+          body: { reason: 'Parity rejection verification' },
+        }),
+        { volatileIds: true, volatileKeys: ['rejectedAt', 'period'] },
+      );
+    }
+
+    // 9.4 Admin / SuperAdmin / Owner / Technician / CRM CRUD Mutations
+    const { oldRes: govCreateOld, newRes: govCreateNew } = await runHttpCase({
+      name: 'Group9 CRUD POST /data/admin/government-rates',
+      source: 'Group9/CRUD',
+      method: 'POST',
+      reqPath: '/data/admin/government-rates',
+      headers: adminHeaders,
+      body: { state: 'Rajasthan', category: 'Public EV', tariffPerUnit: 8.5, gstPercent: 18 },
+      volatileIds: true,
+    });
+    const oldGovId = govCreateOld.json?.id || govCreateOld.json?.rate?.id;
+    const newGovId = govCreateNew.json?.id || govCreateNew.json?.rate?.id;
+    if (oldGovId && newGovId) {
+      await runPerServerCase(
+        'Group9 CRUD PUT /data/admin/government-rates/:id',
+        'Group9/CRUD',
+        null,
+        'PUT',
+        (side) => ({
+          reqPath: `/data/admin/government-rates/${encodeURIComponent(side === 'old' ? oldGovId : newGovId)}`,
+          headers: adminHeaders,
+          body: { tariffPerUnit: 9.0 },
+        }),
+        { volatileIds: true },
+      );
+      await runPerServerCase(
+        'Group9 CRUD DELETE /data/admin/government-rates/:id',
+        'Group9/CRUD',
+        null,
+        'DELETE',
+        (side) => ({
+          reqPath: `/data/admin/government-rates/${encodeURIComponent(side === 'old' ? oldGovId : newGovId)}`,
+          headers: adminHeaders,
+        }),
+      );
+    }
+
+    const { oldRes: expCreateOld, newRes: expCreateNew } = await runHttpCase({
+      name: 'Group9 CRUD POST /data/superadmin/expenses',
+      source: 'Group9/CRUD',
+      method: 'POST',
+      reqPath: '/data/superadmin/expenses',
+      headers: superHeaders,
+      body: { stationId: stId, title: 'Parity Grid Bill', category: 'Electricity', amount: 1500, month: '2026-12' },
+      volatileIds: true,
+      volatileKeys: ['expenseDate'],
+    });
+    const oldExpId = expCreateOld.json?.id || expCreateOld.json?.expense?.id;
+    const newExpId = expCreateNew.json?.id || expCreateNew.json?.expense?.id;
+    if (oldExpId && newExpId) {
+      await runPerServerCase(
+        'Group9 CRUD PUT /data/superadmin/expenses/:id',
+        'Group9/CRUD',
+        null,
+        'PUT',
+        (side) => ({
+          reqPath: `/data/superadmin/expenses/${encodeURIComponent(side === 'old' ? oldExpId : newExpId)}`,
+          headers: superHeaders,
+          body: { amount: 1650 },
+        }),
+        { volatileIds: true },
+      );
+      await runPerServerCase(
+        'Group9 CRUD DELETE /data/superadmin/expenses/:id',
+        'Group9/CRUD',
+        null,
+        'DELETE',
+        (side) => ({
+          reqPath: `/data/superadmin/expenses/${encodeURIComponent(side === 'old' ? oldExpId : newExpId)}`,
+          headers: superHeaders,
+        }),
+      );
+    }
+
+    await runHttpCase({
+      name: 'Group9 CRUD POST /data/superadmin/marketing/notifications (validation 400)',
+      source: 'Group9/CRUD',
+      method: 'POST',
+      reqPath: '/data/superadmin/marketing/notifications',
+      headers: superHeaders,
+      body: {
+        title: 'Parity Push Broadcast',
+        message: 'Missing required schema fields',
+        targetAudience: 'all',
+      },
+    });
+    await runHttpCase({
+      name: 'Group9 CRUD POST /data/superadmin/marketing/notifications (FCM stub happy path)',
+      source: 'Group9/CRUD',
+      method: 'POST',
+      reqPath: '/data/superadmin/marketing/notifications',
+      headers: superHeaders,
+      body: {
+        campaignName: 'Parity Campaign',
+        title: 'Parity Push Broadcast',
+        audience: 'all',
+        message: 'Testing stubbed FCM & notification dispatch',
+      },
+      volatileIds: true,
+      volatileKeys: ['sentCount', 'notificationId', 'sentAt'],
+    });
+
+    const { oldRes: ownOffOld, newRes: ownOffNew } = await runHttpCase({
+      name: 'Group9 CRUD POST /api/station-owner/marketing/offers',
+      source: 'Group9/CRUD',
+      method: 'POST',
+      reqPath: '/api/station-owner/marketing/offers',
+      headers: ownerHeaders,
+      body: {
+        code: `PARITYOWN${Date.now().toString().slice(-5)}`,
+        title: 'Owner Parity Offer',
+        discountType: 'flat',
+        discountValue: 20,
+        minAmount: 100,
+      },
+      volatileIds: true,
+    });
+    const oldOwnOffId = ownOffOld.json?.id || ownOffOld.json?.offer?.id;
+    const newOwnOffId = ownOffNew.json?.id || ownOffNew.json?.offer?.id;
+    if (oldOwnOffId && newOwnOffId) {
+      await runPerServerCase(
+        'Group9 CRUD PUT /api/station-owner/marketing/offers/:id',
+        'Group9/CRUD',
+        null,
+        'PUT',
+        (side) => ({
+          reqPath: `/api/station-owner/marketing/offers/${encodeURIComponent(side === 'old' ? oldOwnOffId : newOwnOffId)}`,
+          headers: ownerHeaders,
+          body: { discountValue: 25 },
+        }),
+        { volatileIds: true },
+      );
+      await runPerServerCase(
+        'Group9 CRUD DELETE /api/station-owner/marketing/offers/:id',
+        'Group9/CRUD',
+        null,
+        'DELETE',
+        (side) => ({
+          reqPath: `/api/station-owner/marketing/offers/${encodeURIComponent(side === 'old' ? oldOwnOffId : newOwnOffId)}`,
+          headers: ownerHeaders,
+        }),
+      );
+    }
+
+    await runHttpCase({
+      name: 'Group9 CRUD POST /api/station-owner/support/ticket',
+      source: 'Group9/CRUD',
+      method: 'POST',
+      reqPath: '/api/station-owner/support/ticket',
+      headers: ownerHeaders,
+      body: { stationId: stId, subject: 'Owner parity ticket', category: 'Hardware', message: 'Check meter' },
+      volatileIds: true,
+    });
+    await runHttpCase({
+      name: 'Group9 CRUD POST /api/technician/checklist (validation 400)',
+      source: 'Group9/CRUD',
+      method: 'POST',
+      reqPath: '/api/technician/checklist',
+      headers: techHeaders,
+      body: { stationId: stId, chargerId: chgId, items: [{ label: 'Earthing OK', checked: true }], notes: 'Parity OK' },
+      volatileIds: true,
+    });
+    await runHttpCase({
+      name: 'Group9 CRUD POST /api/technician/checklist (valid submit)',
+      source: 'Group9/CRUD',
+      method: 'POST',
+      reqPath: '/api/technician/checklist',
+      headers: techHeaders,
+      body: { faultId: 'FLT-PARITY-NONE', technicianId: seed.techUser?.id || 'TEC_001', items: ['Earthing OK', 'MCB Tested'] },
+      volatileIds: true,
+      volatileKeys: ['completedAt'],
+    });
+    await runHttpCase({
+      name: 'Group9 CRUD POST /api/technician/inventory/request (validation 400)',
+      source: 'Group9/CRUD',
+      method: 'POST',
+      reqPath: '/api/technician/inventory/request',
+      headers: techHeaders,
+      body: { itemName: 'CCS2 Gun Sensor', quantity: 2, urgency: 'Normal' },
+    });
+    await runHttpCase({
+      name: 'Group9 CRUD POST /api/technician/inventory/request (valid submit)',
+      source: 'Group9/CRUD',
+      method: 'POST',
+      reqPath: '/api/technician/inventory/request',
+      headers: techHeaders,
+      body: {
+        partName: 'CCS2 Gun Sensor',
+        quantity: 2,
+        priority: 'Normal',
+        reason: 'Stock replacement',
+        technicianId: seed.techUser?.id || 'TEC_001',
+      },
+      volatileIds: true,
+    });
+
+    await runHttpCase({
+      name: 'Group9 CRUD POST /data/crm/onboarding (missing mandatory 400)',
+      source: 'Group9/CRUD',
+      method: 'POST',
+      reqPath: '/data/crm/onboarding',
+      headers: adminHeaders,
+      body: {
+        ownerName: 'Parity CRM Owner',
+        ownerPhone: '9876500001',
+        ownerEmail: 'crm-parity@example.com',
+        stationName: 'Parity CRM Station',
+        city: 'Jaipur',
+      },
+    });
+    const { oldRes: crmOld, newRes: crmNew } = await runHttpCase({
+      name: 'Group9 CRUD POST /data/crm/onboarding (valid submit)',
+      source: 'Group9/CRUD',
+      method: 'POST',
+      reqPath: '/data/crm/onboarding',
+      headers: adminHeaders,
+      body: {
+        ownerName: 'Parity CRM Owner',
+        ownerPhone: '9876500001',
+        ownerEmail: 'crm-parity@example.com',
+        stationName: 'Parity CRM Station',
+        stationType: 'Public',
+        businessType: 'Commercial',
+        stationContactNumber: '9876500001',
+        address: '123 MI Road',
+        timeZone: 'Asia/Kolkata',
+        city: 'Jaipur',
+      },
+      volatileIds: true,
+      volatileKeys: ['requestId'],
+    });
+    const oldCrmId = crmOld.json?.request?.id || crmOld.json?.id;
+    const newCrmId = crmNew.json?.request?.id || crmNew.json?.id;
+    if (oldCrmId && newCrmId) {
+      await runPerServerCase(
+        'Group9 CRUD POST /data/crm/onboarding/:id/reject',
+        'Group9/CRUD',
+        null,
+        'POST',
+        (side) => ({
+          reqPath: `/data/crm/onboarding/${encodeURIComponent(side === 'old' ? oldCrmId : newCrmId)}/reject`,
+          headers: superHeaders,
+          body: { reason: 'Parity CRM reject check' },
+        }),
+        { volatileIds: true },
+      );
+    }
+
+    for (const rel of uploadedPaths) {
+      try { fs.rmSync(path.join(repoRoot, rel.replace(/^\//, '')), { force: true }); } catch {}
+      try { fs.rmSync(path.join(migratedRoot, rel.replace(/^\//, '')), { force: true }); } catch {}
+    }
 
     // --- WebSocket & Socket.IO Frame Parity ---
     const knownOcppTarget = seed.cs?.ocppConnectionName || 'CP_PARITY_1';

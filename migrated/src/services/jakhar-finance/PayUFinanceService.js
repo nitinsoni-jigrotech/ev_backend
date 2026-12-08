@@ -822,7 +822,11 @@ export class PayUFinanceService {
 
   async handlePayoutWebhook(body = {}) {
     const { merchantRefNo, status, utr, failureReason } = body;
-    if (!merchantRefNo) throw new FinanceError('Missing merchantRefNo', 400, 'MISSING_MERCHANT_REF');
+    if (!merchantRefNo) {
+      throw new FinanceError('Missing merchantRefNo', 400, 'MISSING_MERCHANT_REF', {
+        error: 'Missing merchantRefNo',
+      });
+    }
 
     const settlement = await queryOne(
       `SELECT * FROM "Settlements" WHERE "id" = $1 OR "payoutReference" = $1 OR ($2::text IS NOT NULL AND "utrNumber" = $2) LIMIT 1`,
@@ -954,7 +958,10 @@ export class PayUFinanceService {
 
     const topUp = await this.models.WalletTopUp.findByPk(txnid);
     if (!topUp) {
-      throw new FinanceError(`Wallet top-up record ${txnid} not found`, 404, 'TOPUP_NOT_FOUND');
+      throw new FinanceError(`Wallet top-up record ${txnid} not found`, 404, 'TOPUP_NOT_FOUND', {
+        success: false,
+        error: `Wallet top-up record ${txnid} not found`,
+      });
     }
 
     const isSuccess = ['Success', 'SUCCESS', 'COMPLETED', '00', 200, '200', 'True', true].includes(status);

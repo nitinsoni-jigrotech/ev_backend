@@ -25,6 +25,9 @@ export function createAdminRouter(container) {
   // 1. Multipart File Upload Routes (DataApi.ts:164-174)
   // =========================================================================
   const uploadHandler = asyncHandler(async (req, res) => {
+    if (!req.is('multipart/form-data')) {
+      return res.status(400).json({ success: false, message: 'Request must be multipart' });
+    }
     const files = normalizeUploadedRequestFiles(req);
     const file = files[0];
     if (!file) {
@@ -389,10 +392,28 @@ export function createAdminRouter(container) {
   router.put('/data/admin/marketing/offers/:id', asyncHandler(async (req, res) => res.json(await portalCrmSupportService.updateMarketingOffer(req))));
   router.post('/data/admin/marketing/offers/:id/push-notification', asyncHandler(async (req, res) => res.json(await portalCrmSupportService.pushOfferNotification(req))));
 
+  const notificationValidation = validateSchema({
+    body: {
+      type: 'object',
+      required: ['campaignName', 'title', 'audience', 'message'],
+      properties: {
+        campaignName: { type: 'string' },
+        title: { type: 'string' },
+        type: { type: 'string' },
+        audience: { anyOf: [{ type: 'string' }, { type: 'array' }] },
+        scheduleDate: { type: 'string' },
+        scheduleTime: { type: 'string' },
+        message: { type: 'string' },
+        preheader: { type: 'string' },
+        templateStyle: { type: 'string' },
+        subject: { type: 'string' },
+      },
+    },
+  });
   for (const p of ['/data/admin/marketing/notifications', '/data/marketing/notifications']) {
     router.get(`${p}/reach`, asyncHandler(async (req, res) => res.json(await portalCrmSupportService.getNotificationsReach(req))));
     router.get(p, asyncHandler(async (req, res) => res.json(await portalCrmSupportService.getMarketingNotifications(req))));
-    router.post(p, asyncHandler(async (req, res) => res.json(await portalCrmSupportService.sendNotification(req))));
+    router.post(p, notificationValidation, asyncHandler(async (req, res) => res.json(await portalCrmSupportService.sendNotification(req))));
   }
   router.get('/data/admin/notifications', asyncHandler(async (req, res) => res.json(await portalCrmSupportService.getMarketingNotifications(req))));
   for (const p of ['/data/admin/operational-notifications', '/data/operational-notifications']) {

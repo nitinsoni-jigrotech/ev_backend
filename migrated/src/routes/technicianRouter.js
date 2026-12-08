@@ -1,4 +1,5 @@
 import express from 'express';
+import { validateSchema } from '../middleware/validate.js';
 import { asyncHandler } from './routeUtils.js';
 
 export function createTechnicianRouter(container) {
@@ -32,12 +33,41 @@ export function createTechnicianRouter(container) {
   router.get('/api/technician/faults/:id', asyncHandler(async (req, res) => res.json(await technicianService.getHistoryById(req.params.id))));
   router.get('/api/technician/faults', asyncHandler(async (req, res) => res.json(await technicianService.getFaults(req))));
 
-  router.post('/api/technician/checklist', asyncHandler(async (req, res) => res.json(await technicianService.submitChecklist(req.body || {}))));
+  router.post(
+    '/api/technician/checklist',
+    validateSchema({
+      body: {
+        type: 'object',
+        properties: {
+          faultId: { type: 'string' },
+          technicianId: { type: 'string' },
+          items: { type: 'array', items: { type: 'string' } },
+          technicianRemarks: { type: 'string' },
+          photos: { type: 'array', items: { type: 'string' } },
+        },
+      },
+    }),
+    asyncHandler(async (req, res) => {
+      try {
+        return res.json(await technicianService.submitChecklist(req.body || {}));
+      } catch (err) {
+        if (err?.statusCode === 400) return res.status(400).json({ message: err.message });
+        throw err;
+      }
+    }),
+  );
   router.post('/api/technician/reports', asyncHandler(async (req, res) => res.json(await technicianService.submitServiceReport(req))));
 
   // Inventory, History, Support & Notifications
   router.get('/api/technician/inventory', asyncHandler(async (req, res) => res.json(await technicianService.getInventory(req))));
-  router.post('/api/technician/inventory/request', asyncHandler(async (req, res) => res.json(await technicianService.requestInventoryRestock(req))));
+  router.post('/api/technician/inventory/request', asyncHandler(async (req, res) => {
+    try {
+      return res.json(await technicianService.requestInventoryRestock(req));
+    } catch (err) {
+      if (err?.statusCode === 400) return res.status(400).json({ message: err.message });
+      throw err;
+    }
+  }));
   router.post('/api/technician/inventory/usage', asyncHandler(async (req, res) => res.json(await technicianService.logInventoryUsage(req))));
 
   router.get('/api/technician/history/:id', asyncHandler(async (req, res) => res.json(await technicianService.getHistoryById(req.params.id))));

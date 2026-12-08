@@ -1,5 +1,6 @@
 import express from 'express';
 import { createUploadMiddleware } from '../middleware/upload.js';
+import { validateSchema } from '../middleware/validate.js';
 import { asyncHandler } from './routeUtils.js';
 
 export function createSuperadminRouter(container) {
@@ -197,7 +198,28 @@ export function createSuperadminRouter(container) {
   router.get('/data/superadmin/marketing/offers', asyncHandler(async (_req, res) => res.json(await portalCrmSupportService.getSuperAdminOffers())));
   router.get('/data/superadmin/marketing/notifications/reach', asyncHandler(async (req, res) => res.json(await portalCrmSupportService.getNotificationsReach(req))));
   router.get('/data/superadmin/marketing/notifications', asyncHandler(async (req, res) => res.json(await portalCrmSupportService.getMarketingNotifications(req))));
-  router.post('/data/superadmin/marketing/notifications', asyncHandler(async (req, res) => res.json(await portalCrmSupportService.sendNotification(req))));
+  router.post(
+    '/data/superadmin/marketing/notifications',
+    validateSchema({
+      body: {
+        type: 'object',
+        required: ['campaignName', 'title', 'audience', 'message'],
+        properties: {
+          campaignName: { type: 'string' },
+          title: { type: 'string' },
+          type: { type: 'string' },
+          audience: { anyOf: [{ type: 'string' }, { type: 'array' }] },
+          scheduleDate: { type: 'string' },
+          scheduleTime: { type: 'string' },
+          message: { type: 'string' },
+          preheader: { type: 'string' },
+          templateStyle: { type: 'string' },
+          subject: { type: 'string' },
+        },
+      },
+    }),
+    asyncHandler(async (req, res) => res.json(await portalCrmSupportService.sendNotification(req))),
+  );
   router.post('/data/superadmin/marketing/campaign', asyncHandler(async (req, res) => res.json(await portalCrmSupportService.createAdminCampaign(req))));
   router.get('/data/superadmin/notifications', asyncHandler(async (req, res) => res.json(await portalCrmSupportService.getMarketingNotifications(req))));
   router.get('/data/superadmin/operational-notifications', asyncHandler(async (req, res) => res.json(await portalCrmSupportService.getAdminOperationalNotifications(req))));

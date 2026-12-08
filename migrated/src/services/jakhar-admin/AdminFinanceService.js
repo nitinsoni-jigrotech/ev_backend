@@ -6,6 +6,7 @@ import PDFDocument from 'pdfkit';
 import { Op, query, queryOne, withTransaction } from '../../db/index.js';
 import { verifyJwtToken } from '../../middleware/authMiddleware.js';
 import { createJakharModels } from '../../models/index.js';
+import { GlobalResponse } from '../../utils/validation.js';
 import { sendPushNotification } from '../../utils/firebase.js';
 import { getPayUConfig } from '../../utils/payu.js';
 import { calculateSessionFinancials } from '../jakhar-finance/financialUtils.js';
@@ -2037,7 +2038,7 @@ export class AdminFinanceService {
       tenantId: '1',
     });
 
-    return { success: true, message: 'Expense recorded successfully.', data: expense };
+    return GlobalResponse.success('Expense recorded successfully.', expense);
   }
 
   async updateStationExpense(req) {
