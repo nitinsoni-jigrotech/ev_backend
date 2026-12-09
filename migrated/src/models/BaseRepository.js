@@ -61,8 +61,11 @@ export class BaseRepository extends EventEmitter {
         [this.tableName],
         tx,
       );
-      if (!rows || rows.length === 0) return null;
-      const columns = new Map(rows.map((r) => [r.column_name, r.data_type]));
+      const validRows = (rows || []).filter(
+        (r) => typeof r?.column_name === 'string' && r.column_name.length > 0 && typeof r?.data_type === 'string',
+      );
+      if (validRows.length === 0) return null;
+      const columns = new Map(validRows.map((r) => [r.column_name, r.data_type]));
       const pkType = columns.get(this.primaryKey) || null;
       const entry = { columns, pkType };
       TABLE_SCHEMA_CACHE.set(this.tableName, entry);

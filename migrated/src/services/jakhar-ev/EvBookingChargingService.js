@@ -241,12 +241,11 @@ export function toSessionDetail(b, s = null, v = null) {
 
 function formatDurationLabel(mins) {
   if (mins === null || mins === undefined || Number.isNaN(Number(mins))) return null;
-  const n = Math.max(0, Math.round(Number(mins)));
+  const n = Number(mins);
   const h = Math.floor(n / 60);
-  const m = n % 60;
-  if (h > 0 && m > 0) return `${h} hr ${m} min`;
-  if (h > 0) return `${h} hr`;
-  return `${m} min`;
+  const m = Math.round(n % 60);
+  if (h <= 0) return `${m}min`;
+  return `~${h}h:${m.toString().padStart(2, '0')}min`;
 }
 
 export function buildLegacySessionDetail(b, s = null, v = null, req = null) {

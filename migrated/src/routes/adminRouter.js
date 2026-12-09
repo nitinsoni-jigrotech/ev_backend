@@ -1,6 +1,7 @@
 import express from 'express';
 import { createUploadMiddleware } from '../middleware/upload.js';
 import { validateSchema } from '../middleware/validate.js';
+import { GlobalResponse } from '../utils/validation.js';
 import { asyncHandler, normalizeUploadedRequestFiles } from './routeUtils.js';
 
 export function createAdminRouter(container) {

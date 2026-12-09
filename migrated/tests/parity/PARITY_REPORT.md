@@ -1,13 +1,13 @@
 # Dual-Server Full-Inventory Parity Report
 
-Generated: 2026-12-09T08:33:28.722Z
+Generated: 2026-12-09T11:02:57.833Z
 Old Server: Fastify (`apps/Server`, port `18080`, DB `jakhar_parity_old`)
 New Server: Express (`migrated`, port `28080`, DB `jakhar_parity_new`)
 
 ## Summary
 - **Total Endpoints & WS Flows Tested:** 693
-- **Matches:** 561
-- **Mismatches:** 132
+- **Matches:** 572
+- **Mismatches:** 121
 - **Old Fastify Core Inventory Coverage:** 666 / 1117 (451 remaining mutating/specialty operations untested here)
 - **OpenAPI Spec Operations Covered (of 1317):** 669 (648 untested)
 
@@ -587,8 +587,8 @@ New Server: Express (`migrated`, port `28080`, DB `jakhar_parity_new`)
 [
   {
     "path": "$body.generatedAt",
-    "oldVal": "2026-12-09T08:33:19.382Z",
-    "newVal": "2026-12-09T08:33:19.381Z"
+    "oldVal": "2026-12-09T11:02:50.771Z",
+    "newVal": "2026-12-09T11:02:50.770Z"
   }
 ]
 ```
@@ -640,191 +640,6 @@ New Server: Express (`migrated`, port `28080`, DB `jakhar_parity_new`)
     "path": "$body.statusCode",
     "oldVal": "<MISSING>",
     "newVal": 404
-  }
-]
-```
-
-### Group10 GET /data/admin/account-delete-requests (`GET /data/admin/account-delete-requests` — Group10/InventoryGET)
-- Old status: `200` | New status: `200`
-```json
-[
-  {
-    "path": "$body.data",
-    "oldVal": {
-      "limit": 20,
-      "page": 1,
-      "requests": [
-        {
-          "createdAt": "<VOLATILE:string>",
-          "email": "nitin.soni@jigrotech.com",
-          "id": "<VOLATILE_ID:string>",
-          "ipAddress": "::1",
-          "phone": null,
-          "reason": null,
-          "requestId": "<VOLATILE:string>",
-          "status": "Pending",
-          "updatedAt": "<VOLATILE:string>",
-          "userId": "67912320-5850-4298-9e0a-68a290e54901"
-        },
-        {
-          "createdAt": "<VOLATILE:string>",
-          "email": "humor7x@gmail.com",
-          "id": "<VOLATILE_ID:string>",
-          "ipAddress": "::1",
-          "phone": "7878026183",
-          "reason": "Account closing test",
-          "requestId": "<VOLATILE:string>",
-          "status": "Pending",
-          "updatedAt": "<VOLATILE:string>",
-          "userId": "7df1962d-5922-4f7a-bc31-77e3f68ca1ab"
-        },
-        {
-          "createdAt": "<VOLATILE:string>",
-          "email": "nitin.soni@jigrotech.com",
-          "id": "<VOLATILE_ID:string>",
-          "ipAddress": "::1",
-          "phone": null,
-          "reason": null,
-          "requestId": "<VOLATILE:string>",
-          "status": "Pending",
-          "updatedAt": "<VOLATILE:string>",
-          "userId": "67912320-5850-4298-9e0a-68a290e54901"
-        },
-        {
-          "createdAt": "<VOLATILE:string>",
-          "email": "nitin.soni@jigrotech.com",
-          "id": "<VOLATILE_ID:string>",
-          "ipAddress": "::1",
-          "phone": null,
-          "reason": null,
-          "requestId": "<VOLATILE:string>",
-          "status": "Pending",
-          "updatedAt": "<VOLATILE:string>",
-          "userId": "67912320-5850-4298-9e0a-68a290e54901"
-        },
-        {
-          "createdAt": "<VOLATILE:string>",
-          "email": "nitin.soni@jigrotech.com",
-          "id": "<VOLATILE_ID:string>",
-          "ipAddress": "::1",
-          "phone": null,
-          "reason": null,
-          "requestId": "<VOLATILE:string>",
-          "status": "Pending",
-          "updatedAt": "<VOLATILE:string>",
-          "userId": "67912320-5850-4298-9e0a-68a290e54901"
-        }
-      ],
-      "total": 5,
-      "totalPages": 1
-    },
-    "newVal": "<MISSING>"
-  },
-  {
-    "path": "$body.limit",
-    "oldVal": "<MISSING>",
-    "newVal": 20
-  },
-  {
-    "path": "$body.message",
-    "oldVal": "Account delete requests retrieved successfully",
-    "newVal": "<MISSING>"
-  },
-  {
-    "path": "$body.page",
-    "oldVal": "<MISSING>",
-    "newVal": 1
-  },
-  {
-    "path": "$body.requests",
-    "oldVal": "<MISSING>",
-    "newVal": [
-      {
-        "createdAt": "<VOLATILE:string>",
-        "email": "nitin.soni@jigrotech.com",
-        "id": "<VOLATILE_ID:string>",
-        "ipAddress": "::1",
-        "phone": null,
-        "reason": null,
-        "requestId": "<VOLATILE:string>",
-        "status": "Pending",
-        "updatedAt": "<VOLATILE:string>",
-        "userId": "67912320-5850-4298-9e0a-68a290e54901"
-      },
-      {
-        "createdAt": "<VOLATILE:string>",
-        "email": "humor7x@gmail.com",
-        "id": "<VOLATILE_ID:string>",
-        "ipAddress": "::1",
-        "phone": "7878026183",
-        "reason": "Account closing test",
-        "requestId": "<VOLATILE:string>",
-        "status": "Pending",
-        "updatedAt": "<VOLATILE:string>",
-        "userId": "7df1962d-5922-4f7a-bc31-77e3f68ca1ab"
-      },
-      {
-        "createdAt": "<VOLATILE:string>",
-        "email": "nitin.soni@jigrotech.com",
-        "id": "<VOLATILE_ID:string>",
-        "ipAddress": "::1",
-        "phone": null,
-        "reason": null,
-        "requestId": "<VOLATILE:string>",
-        "status": "Pending",
-        "updatedAt": "<VOLATILE:string>",
-        "userId": "67912320-5850-4298-9e0a-68a290e54901"
-      },
-      {
-        "createdAt": "<VOLATILE:string>",
-        "email": "nitin.soni@jigrotech.com",
-        "id": "<VOLATILE_ID:string>",
-        "ipAddress": "::1",
-        "phone": null,
-        "reason": null,
-        "requestId": "<VOLATILE:string>",
-        "status": "Pending",
-        "updatedAt": "<VOLATILE:string>",
-        "userId": "67912320-5850-4298-9e0a-68a290e54901"
-      },
-      {
-        "createdAt": "<VOLATILE:string>",
-        "email": "nitin.soni@jigrotech.com",
-        "id": "<VOLATILE_ID:string>",
-        "ipAddress": "::1",
-        "phone": null,
-        "reason": null,
-        "requestId": "<VOLATILE:string>",
-        "status": "Pending",
-        "updatedAt": "<VOLATILE:string>",
-        "userId": "67912320-5850-4298-9e0a-68a290e54901"
-      }
-    ]
-  },
-  {
-    "path": "$body.statusCode",
-    "oldVal": 200,
-    "newVal": "<MISSING>"
-  },
-  {
-    "path": "$body.success",
-    "oldVal": true,
-    "newVal": "<MISSING>"
-  },
-  {
-    "path": "$body.timestamp",
-    "oldVal": "<VOLATILE:string>",
-    "newVal": "<MISSING>"
-  },
-  {
-    "path": "$body.total",
-    "oldVal": "<MISSING>",
-    "newVal": 5
-  },
-  {
-    "path": "$body.totalPages",
-    "oldVal": "<MISSING>",
-    "newVal": 1
   }
 ]
 ```
@@ -976,13 +791,13 @@ New Server: Express (`migrated`, port `28080`, DB `jakhar_parity_new`)
 [
   {
     "path": "$body[0].description",
-    "oldVal": "New support ticket #SO-TK-1796805197616 raised",
-    "newVal": "New support ticket #SO-TK-1796805197622 raised"
+    "oldVal": "New support ticket #SO-TK-1796814169271 raised",
+    "newVal": "New support ticket #SO-TK-1796814169267 raised"
   },
   {
     "path": "$body[1].description",
-    "oldVal": "New support ticket #be6fdd9e-f8d9-454d-b320-5df0a17f658e raised",
-    "newVal": "New support ticket #6e8ebfd2-9269-4abf-ae95-616ad5ca9a99 raised"
+    "oldVal": "New support ticket #60e8d75a-e9cf-48ba-9d6a-3bfd8c60a11e raised",
+    "newVal": "New support ticket #a79812f5-dca0-4a59-b013-4724022e2d04 raised"
   },
   {
     "path": "$body[2].description",
@@ -1040,23 +855,23 @@ New Server: Express (`migrated`, port `28080`, DB `jakhar_parity_new`)
 [
   {
     "path": "$body[0].description",
-    "oldVal": "PayU payout transfer of ₹100 — ref: po_da3fe3b68f54478c8655",
-    "newVal": "PayU payout transfer of ₹100 — ref: po_ad326f557f854e4e9016"
+    "oldVal": "PayU payout transfer of ₹100 — ref: po_0789bf3d8d6b4c5a9845",
+    "newVal": "PayU payout transfer of ₹100 — ref: po_3d13b62d03ce40d88721"
   },
   {
     "path": "$body[0].reference",
-    "oldVal": "po_da3fe3b68f54478c8655",
-    "newVal": "po_ad326f557f854e4e9016"
+    "oldVal": "po_0789bf3d8d6b4c5a9845",
+    "newVal": "po_3d13b62d03ce40d88721"
   },
   {
     "path": "$body[2].reference",
-    "oldVal": "wtu3c92cd91c6064ae78291",
-    "newVal": "wtu1e75f5b7c0654422a9af"
+    "oldVal": "wtu674900f8cdd747c8a221",
+    "newVal": "wtu33e81ca23f36478fa7b8"
   },
   {
     "path": "$body[3].reference",
-    "oldVal": "wtu0e94110d05bf4bc0b7b0",
-    "newVal": "wtuf1d3dcaae5414b3a84af"
+    "oldVal": "wtu33728c83a6e64c3e9b9e",
+    "newVal": "wtu01381d4fd0de450287bd"
   }
 ]
 ```
@@ -1078,74 +893,129 @@ New Server: Express (`migrated`, port `28080`, DB `jakhar_parity_new`)
 ```json
 [
   {
-    "path": "$body[1].category",
-    "oldVal": "campaign",
-    "newVal": "<MISSING>"
+    "path": "$body.length",
+    "oldVal": 10,
+    "newVal": 11
   },
   {
     "path": "$body[1].desc",
-    "oldVal": "Station Owner (Aditya Jakhar) raised ticket #SO-TK-1796805197616: Owner parity ticket",
-    "newVal": "Ticket #SO-TK-1796805197622 (Aditya Jakhar): Owner parity ticket"
-  },
-  {
-    "path": "$body[1].isCampaign",
-    "oldVal": true,
-    "newVal": "<MISSING>"
+    "oldVal": "Station Owner (Aditya Jakhar) raised ticket #SO-TK-1796814169271: Owner parity ticket",
+    "newVal": "Station Owner (Aditya Jakhar) raised ticket #SO-TK-1796814169267: Owner parity ticket"
   },
   {
     "path": "$body[1].message",
-    "oldVal": "Station Owner (Aditya Jakhar) raised ticket #SO-TK-1796805197616: Owner parity ticket",
-    "newVal": "Ticket #SO-TK-1796805197622 (Aditya Jakhar): Owner parity ticket"
+    "oldVal": "Station Owner (Aditya Jakhar) raised ticket #SO-TK-1796814169271: Owner parity ticket",
+    "newVal": "Station Owner (Aditya Jakhar) raised ticket #SO-TK-1796814169267: Owner parity ticket"
   },
   {
-    "path": "$body[1].route",
-    "oldVal": "/notifications",
-    "newVal": "/tickets"
+    "path": "$body[2].desc",
+    "oldVal": "Ticket #SO-TK-1796814169271 (Aditya Jakhar): Owner parity ticket",
+    "newVal": "Ticket #SO-TK-1796814169267 (Aditya Jakhar): Owner parity ticket"
   },
   {
-    "path": "$body[2].category",
+    "path": "$body[2].message",
+    "oldVal": "Ticket #SO-TK-1796814169271 (Aditya Jakhar): Owner parity ticket",
+    "newVal": "Ticket #SO-TK-1796814169267 (Aditya Jakhar): Owner parity ticket"
+  },
+  {
+    "path": "$body[3].category",
     "oldVal": "<MISSING>",
     "newVal": "campaign"
   },
   {
-    "path": "$body[2].desc",
-    "oldVal": "Ticket #SO-TK-1796805197616 (Aditya Jakhar): Owner parity ticket",
-    "newVal": "Use code PARITYOWN95829 to get discount on your next charge!"
+    "path": "$body[3].desc",
+    "oldVal": "Ticket #60e8d75a-e9cf-48ba-9d6a-3bfd8c60a11e (Harshit Saini): Charging Issue - Charger not starting",
+    "newVal": "Use code PARITYOWN68477 to get discount on your next charge!"
   },
   {
-    "path": "$body[2].isCampaign",
+    "path": "$body[3].isCampaign",
     "oldVal": "<MISSING>",
     "newVal": true
   },
   {
-    "path": "$body[2].message",
-    "oldVal": "Ticket #SO-TK-1796805197616 (Aditya Jakhar): Owner parity ticket",
-    "newVal": "Use code PARITYOWN95829 to get discount on your next charge!"
+    "path": "$body[3].message",
+    "oldVal": "Ticket #60e8d75a-e9cf-48ba-9d6a-3bfd8c60a11e (Harshit Saini): Charging Issue - Charger not starting",
+    "newVal": "Use code PARITYOWN68477 to get discount on your next charge!"
   },
   {
-    "path": "$body[2].route",
+    "path": "$body[3].route",
     "oldVal": "/tickets",
     "newVal": "/notifications"
   },
   {
-    "path": "$body[2].title",
-    "oldVal": "Station Owner Support Ticket",
-    "newVal": "🎉 New Special Offer: PARITYOWN95829"
+    "path": "$body[3].title",
+    "oldVal": "Support Ticket Alert",
+    "newVal": "🎉 New Special Offer: PARITYOWN68477"
   },
   {
-    "path": "$body[2].type",
+    "path": "$body[3].type",
     "oldVal": "support_ticket",
     "newVal": "offer"
   },
   {
-    "path": "$body[3].desc",
-    "oldVal": "Ticket #be6fdd9e-f8d9-454d-b320-5df0a17f658e (Harshit Saini): Charging Issue - Charger not starting",
-    "newVal": "Ticket #6e8ebfd2-9269-4abf-ae95-616ad5ca9a99 (Harshit Saini): Charging Issue - Charger not starting"
+    "path": "$body[4].desc",
+    "oldVal": "Charger CHG-240-01 on Station STN-JIGRO-240 is currently offline.",
+    "newVal": "Ticket #a79812f5-dca0-4a59-b013-4724022e2d04 (Harshit Saini): Charging Issue - Charger not starting"
   },
   {
-    "path": "$body[3].message",
-    "oldVal": "Ticket #be6fdd9e-f8d9-454d-b320-5df0a17f658e (Harshit Saini): Charging Issue - Charger not starting",
-    "newVal": "Ticket #6e8ebfd2-9269-4abf-ae95-616ad5ca9a99 (Harshit Saini): Charging Issue - Charger not starting"
+    "path": "$body[4].message",
+    "oldVal": "Charger CHG-240-01 on Station STN-JIGRO-240 is currently offline.",
+    "newVal": "Ticket #a79812f5-dca0-4a59-b013-4724022e2d04 (Harshit Saini): Charging Issue - Charger not starting"
+  },
+  {
+    "path": "$body[4].route",
+    "oldVal": "/network/chargers",
+    "newVal": "/tickets"
+  },
+  {
+    "path": "$body[4].title",
+    "oldVal": "Charger Fault Alert",
+    "newVal": "Support Ticket Alert"
+  },
+  {
+    "path": "$body[4].type",
+    "oldVal": "charger_fault",
+    "newVal": "support_ticket"
+  },
+  {
+    "path": "$body[5].category",
+    "oldVal": "campaign",
+    "newVal": "<MISSING>"
+  },
+  {
+    "path": "$body[5].desc",
+    "oldVal": "Station Owner (Quemby Heath) raised ticket #SO-TK-1796711072127: Charger Fault - Twest etst",
+    "newVal": "Charger CHG-240-01 on Station STN-JIGRO-240 is currently offline."
+  },
+  {
+    "path": "$body[5].isCampaign",
+    "oldVal": true,
+    "newVal": "<MISSING>"
+  },
+  {
+    "path": "$body[5].message",
+    "oldVal": "Station Owner (Quemby Heath) raised ticket #SO-TK-1796711072127: Charger Fault - Twest etst",
+    "newVal": "Charger CHG-240-01 on Station STN-JIGRO-240 is currently offline."
+  },
+  {
+    "path": "$body[5].route",
+    "oldVal": "/notifications",
+    "newVal": "/network/chargers"
+  },
+  {
+    "path": "$body[5].title",
+    "oldVal": "Station Owner Support Ticket",
+    "newVal": "Charger Fault Alert"
+  },
+  {
+    "path": "$body[5].type",
+    "oldVal": "support_ticket",
+    "newVal": "charger_fault"
+  },
+  {
+    "path": "$body[6].desc",
+    "oldVal": "Station Owner (Quemby Heath) raised ticket #SO-TK-1796709607297: Settlement Issue - Issue find\n",
+    "newVal": "Station Owner (Quemby Heath) raised ticket #SO-TK-1796711072127: Charger Fault - Twest etst"
   }
 ]
 ```
@@ -1303,8 +1173,8 @@ New Server: Express (`migrated`, port `28080`, DB `jakhar_parity_new`)
   },
   {
     "path": "$body[0].date",
-    "oldVal": "2026-12-09T08:33:10.326Z",
-    "newVal": "2026-12-09T08:33:10.285Z"
+    "oldVal": "2026-12-09T11:02:44.261Z",
+    "newVal": "2026-12-09T11:02:44.221Z"
   },
   {
     "path": "$body[0].details",
@@ -1325,43 +1195,6 @@ New Server: Express (`migrated`, port `28080`, DB `jakhar_parity_new`)
     "path": "$body[0].type",
     "oldVal": "Profile Updates",
     "newVal": "PROFILE"
-  }
-]
-```
-
-### Group10 GET /data/admin/systemConfig (`GET /data/admin/systemConfig` — Group10/InventoryGET)
-- Old status: `200` | New status: `200`
-```json
-[
-  {
-    "path": "$body.gstRate",
-    "oldVal": "<MISSING>",
-    "newVal": 18
-  },
-  {
-    "path": "$body.maintenanceMode",
-    "oldVal": "<MISSING>",
-    "newVal": false
-  },
-  {
-    "path": "$body.otpExpiry",
-    "oldVal": "60",
-    "newVal": "<MISSING>"
-  },
-  {
-    "path": "$body.otpLength",
-    "oldVal": "6",
-    "newVal": "<MISSING>"
-  },
-  {
-    "path": "$body.passwordMinLength",
-    "oldVal": "10",
-    "newVal": "<MISSING>"
-  },
-  {
-    "path": "$body.sessionTimeout",
-    "oldVal": "30",
-    "newVal": "<MISSING>"
   }
 ]
 ```
@@ -1531,18 +1364,6 @@ New Server: Express (`migrated`, port `28080`, DB `jakhar_parity_new`)
     "path": "$body[0].totalVehicles",
     "oldVal": 3,
     "newVal": "<MISSING>"
-  }
-]
-```
-
-### Group10 GET /data/admin/users/land-owners/:id/settlements (`GET /data/admin/users/land-owners/PARITY_ID_1/settlements` — Group10/InventoryGET)
-- Old status: `200` | New status: `200`
-```json
-[
-  {
-    "path": "$body.cutoffDate",
-    "oldVal": "2026-12-02T08:33:22.273Z",
-    "newVal": "2026-12-02T08:33:22.272Z"
   }
 ]
 ```
@@ -1841,23 +1662,23 @@ New Server: Express (`migrated`, port `28080`, DB `jakhar_parity_new`)
 [
   {
     "path": "$body[0].description",
-    "oldVal": "PayU payout transfer of ₹100 — ref: po_da3fe3b68f54478c8655",
-    "newVal": "PayU payout transfer of ₹100 — ref: po_ad326f557f854e4e9016"
+    "oldVal": "PayU payout transfer of ₹100 — ref: po_0789bf3d8d6b4c5a9845",
+    "newVal": "PayU payout transfer of ₹100 — ref: po_3d13b62d03ce40d88721"
   },
   {
     "path": "$body[0].reference",
-    "oldVal": "po_da3fe3b68f54478c8655",
-    "newVal": "po_ad326f557f854e4e9016"
+    "oldVal": "po_0789bf3d8d6b4c5a9845",
+    "newVal": "po_3d13b62d03ce40d88721"
   },
   {
     "path": "$body[2].reference",
-    "oldVal": "wtu3c92cd91c6064ae78291",
-    "newVal": "wtu1e75f5b7c0654422a9af"
+    "oldVal": "wtu674900f8cdd747c8a221",
+    "newVal": "wtu33e81ca23f36478fa7b8"
   },
   {
     "path": "$body[3].reference",
-    "oldVal": "wtu0e94110d05bf4bc0b7b0",
-    "newVal": "wtuf1d3dcaae5414b3a84af"
+    "oldVal": "wtu33728c83a6e64c3e9b9e",
+    "newVal": "wtu01381d4fd0de450287bd"
   }
 ]
 ```
@@ -1868,23 +1689,23 @@ New Server: Express (`migrated`, port `28080`, DB `jakhar_parity_new`)
 [
   {
     "path": "$body[0].description",
-    "oldVal": "PayU payout transfer of ₹100 — ref: po_da3fe3b68f54478c8655",
-    "newVal": "PayU payout transfer of ₹100 — ref: po_ad326f557f854e4e9016"
+    "oldVal": "PayU payout transfer of ₹100 — ref: po_0789bf3d8d6b4c5a9845",
+    "newVal": "PayU payout transfer of ₹100 — ref: po_3d13b62d03ce40d88721"
   },
   {
     "path": "$body[0].reference",
-    "oldVal": "po_da3fe3b68f54478c8655",
-    "newVal": "po_ad326f557f854e4e9016"
+    "oldVal": "po_0789bf3d8d6b4c5a9845",
+    "newVal": "po_3d13b62d03ce40d88721"
   },
   {
     "path": "$body[2].reference",
-    "oldVal": "wtu3c92cd91c6064ae78291",
-    "newVal": "wtu1e75f5b7c0654422a9af"
+    "oldVal": "wtu674900f8cdd747c8a221",
+    "newVal": "wtu33e81ca23f36478fa7b8"
   },
   {
     "path": "$body[3].reference",
-    "oldVal": "wtu0e94110d05bf4bc0b7b0",
-    "newVal": "wtuf1d3dcaae5414b3a84af"
+    "oldVal": "wtu33728c83a6e64c3e9b9e",
+    "newVal": "wtu01381d4fd0de450287bd"
   }
 ]
 ```
@@ -1900,8 +1721,8 @@ New Server: Express (`migrated`, port `28080`, DB `jakhar_parity_new`)
   },
   {
     "path": "$body[0].date",
-    "oldVal": "2026-12-09T08:33:10.326Z",
-    "newVal": "2026-12-09T08:33:10.285Z"
+    "oldVal": "2026-12-09T11:02:44.261Z",
+    "newVal": "2026-12-09T11:02:44.221Z"
   },
   {
     "path": "$body[0].details",
@@ -1947,7 +1768,7 @@ New Server: Express (`migrated`, port `28080`, DB `jakhar_parity_new`)
     "oldVal": [
       {
         "cost": "₹480",
-        "date": "2026-12-09T07:33:22.948Z",
+        "date": "2026-12-09T10:02:53.380Z",
         "duration": "45 min",
         "energy": "32 kWh",
         "id": "<VOLATILE_ID:string>",
@@ -1956,7 +1777,7 @@ New Server: Express (`migrated`, port `28080`, DB `jakhar_parity_new`)
       },
       {
         "cost": "₹225",
-        "date": "2026-12-09T06:33:22.948Z",
+        "date": "2026-12-09T09:02:53.380Z",
         "duration": "20 min",
         "energy": "15 kWh",
         "id": "<VOLATILE_ID:string>",
@@ -1965,7 +1786,7 @@ New Server: Express (`migrated`, port `28080`, DB `jakhar_parity_new`)
       },
       {
         "cost": "₹675",
-        "date": "2026-12-09T04:33:22.948Z",
+        "date": "2026-12-09T07:02:53.380Z",
         "duration": "60 min",
         "energy": "45 kWh",
         "id": "<VOLATILE_ID:string>",
@@ -2796,1709 +2617,14 @@ New Server: Express (`migrated`, port `28080`, DB `jakhar_parity_new`)
 ]
 ```
 
-### Group10 GET /data/ev/bookings/:id/review (`GET /data/ev/bookings/c1dead86-dab9-4ff8-a785-aec3a7fb053d/review` — Group10/InventoryGET)
-- Old status: `200` | New status: `200`
-```json
-[
-  {
-    "path": "$body.data.actions",
-    "oldVal": "<MISSING>",
-    "newVal": {
-      "canDownloadInvoice": true,
-      "canNavigate": false,
-      "canRaiseTicket": true,
-      "canRebook": true,
-      "invoiceDownloadUrl": "http://127.0.0.1:PORT/data/ev/invoices/booking/c1dead86-dab9-4ff8-a785-aec3a7fb053d/download",
-      "invoiceUrl": "http://127.0.0.1:PORT/data/ev/invoices/booking/c1dead86-dab9-4ff8-a785-aec3a7fb053d",
-      "supportUrl": "http://127.0.0.1:PORT/support/ticket?bookingId=c1dead86-dab9-4ff8-a785-aec3a7fb053d"
-    }
-  },
-  {
-    "path": "$body.data.bookingCode",
-    "oldVal": "BK-2026-330346",
-    "newVal": "<MISSING>"
-  },
-  {
-    "path": "$body.data.chargingQuantity",
-    "oldVal": 0.97,
-    "newVal": "<MISSING>"
-  },
-  {
-    "path": "$body.data.chargingType",
-    "oldVal": "CCS2",
-    "newVal": "<MISSING>"
-  },
-  {
-    "path": "$body.data.convenienceFee",
-    "oldVal": 7,
-    "newVal": "<MISSING>"
-  },
-  {
-    "path": "$body.data.date",
-    "oldVal": "2026-12-08T11:08:01.859Z",
-    "newVal": "<MISSING>"
-  },
-  {
-    "path": "$body.data.dateLabel",
-    "oldVal": "8 Dec 2026",
-    "newVal": "<MISSING>"
-  },
-  {
-    "path": "$body.data.endTime",
-    "oldVal": "2026-12-08T11:08:16.599Z",
-    "newVal": "<MISSING>"
-  },
-  {
-    "path": "$body.data.energyCharge",
-    "oldVal": 21.38,
-    "newVal": "<MISSING>"
-  },
-  {
-    "path": "$body.data.gstAmount",
-    "oldVal": 5.83,
-    "newVal": "<MISSING>"
-  },
-  {
-    "path": "$body.data.gstPercent",
-    "oldVal": 18,
-    "newVal": "<MISSING>"
-  },
-  {
-    "path": "$body.data.invoice.bookingId",
-    "oldVal": "<VOLATILE_ID:string>",
-    "newVal": "<MISSING>"
-  },
-  {
-    "path": "$body.data.invoice.businessName",
-    "oldVal": "Jigro 240kW EV Station",
-    "newVal": "<MISSING>"
-  },
-  {
-    "path": "$body.data.invoice.cgstAmount",
-    "oldVal": 0,
-    "newVal": "<MISSING>"
-  },
-  {
-    "path": "$body.data.invoice.chargingQuantity",
-    "oldVal": 0.97,
-    "newVal": "<MISSING>"
-  },
-  {
-    "path": "$body.data.invoice.clientName",
-    "oldVal": "Nitin Soni",
-    "newVal": "<MISSING>"
-  },
-  {
-    "path": "$body.data.invoice.companyLogo",
-    "oldVal": null,
-    "newVal": "<MISSING>"
-  },
-  {
-    "path": "$body.data.invoice.createdAt",
-    "oldVal": "<VOLATILE:string>",
-    "newVal": "<MISSING>"
-  },
-  {
-    "path": "$body.data.invoice.currency",
-    "oldVal": "INR",
-    "newVal": "<MISSING>"
-  },
-  {
-    "path": "$body.data.invoice.customerGstin",
-    "oldVal": null,
-    "newVal": "<MISSING>"
-  },
-  {
-    "path": "$body.data.invoice.gstAmount",
-    "oldVal": 5.83,
-    "newVal": "<MISSING>"
-  },
-  {
-    "path": "$body.data.invoice.gstPercent",
-    "oldVal": 18,
-    "newVal": "<MISSING>"
-  },
-  {
-    "path": "$body.data.invoice.hasRefund",
-    "oldVal": "<MISSING>",
-    "newVal": true
-  },
-  {
-    "path": "$body.data.invoice.id",
-    "oldVal": "<VOLATILE_ID:string>",
-    "newVal": "<MISSING>"
-  },
-  {
-    "path": "$body.data.invoice.igstAmount",
-    "oldVal": 0,
-    "newVal": "<MISSING>"
-  },
-  {
-    "path": "$body.data.invoice.invoiceId",
-    "oldVal": "<MISSING>",
-    "newVal": "<VOLATILE_ID:string>"
-  },
-  {
-    "path": "$body.data.invoice.invoiceNumber",
-    "oldVal": "INV-2026-991089",
-    "newVal": "<MISSING>"
-  },
-  {
-    "path": "$body.data.invoice.invoiceType",
-    "oldVal": "CHARGING_INVOICE",
-    "newVal": "<MISSING>"
-  },
-  {
-    "path": "$body.data.invoice.isInterState",
-    "oldVal": false,
-    "newVal": "<MISSING>"
-  },
-  {
-    "path": "$body.data.invoice.issuedAt",
-    "oldVal": "2026-12-08T11:08:02.075Z",
-    "newVal": "<MISSING>"
-  },
-  {
-    "path": "$body.data.invoice.items",
-    "oldVal": [
-      {
-        "amount": 21.38,
-        "chargingQuantity": 0.97,
-        "description": "Energy Charges (₹22/kWh)",
-        "unitPrice": 22
-      },
-      {
-        "amount": 4,
-        "description": "Session Charges",
-        "qty": 1,
-        "unitPrice": 4
-      },
-      {
-        "amount": 7,
-        "description": "Convenience Fee",
-        "qty": 1,
-        "unitPrice": 7
-      }
-    ],
-    "newVal": "<MISSING>"
-  },
-  {
-    "path": "$body.data.invoice.lineItems",
-    "oldVal": "<MISSING>",
-    "newVal": [
-      {
-        "label": "Energy Charges (0.97 kWh)",
-        "value": "₹21.38"
-      },
-      {
-        "label": "Session Charges",
-        "value": "₹4.00"
-      },
-      {
-        "label": "Convenience Fee",
-        "value": "₹7.00"
-      },
-      {
-        "label": "CGST (9%)",
-        "value": "₹2.92"
-      },
-      {
-        "label": "SGST (9%)",
-        "value": "₹2.91"
-      }
-    ]
-  },
-  {
-    "path": "$body.data.invoice.narration",
-    "oldVal": null,
-    "newVal": "<MISSING>"
-  },
-  {
-    "path": "$body.data.invoice.ownershipModel",
-    "oldVal": "MODEL_A",
-    "newVal": "<MISSING>"
-  },
-  {
-    "path": "$body.data.invoice.placeOfSupply",
-    "oldVal": null,
-    "newVal": "<MISSING>"
-  },
-  {
-    "path": "$body.data.invoice.refundAmount",
-    "oldVal": 61.79,
-    "newVal": "<MISSING>"
-  },
-  {
-    "path": "$body.data.invoice.refundAmountLabel",
-    "oldVal": "<MISSING>",
-    "newVal": "₹61.79"
-  },
-  {
-    "path": "$body.data.invoice.refundNote",
-    "oldVal": "<MISSING>",
-    "newVal": "Refunded to original payment method"
-  },
-  {
-    "path": "$body.data.invoice.sacCode",
-    "oldVal": "998714",
-    "newVal": "<MISSING>"
-  },
-  {
-    "path": "$body.data.invoice.sgstAmount",
-    "oldVal": 0,
-    "newVal": "<MISSING>"
-  },
-  {
-    "path": "$body.data.invoice.stationId",
-    "oldVal": "STN-JIGRO-240",
-    "newVal": "<MISSING>"
-  },
-  {
-    "path": "$body.data.invoice.subTotal",
-    "oldVal": 32.38,
-    "newVal": "<MISSING>"
-  },
-  {
-    "path": "$body.data.invoice.supplierAddress",
-    "oldVal": null,
-    "newVal": "<MISSING>"
-  },
-  {
-    "path": "$body.data.invoice.supplierGstin",
-    "oldVal": null,
-    "newVal": "<MISSING>"
-  },
-  {
-    "path": "$body.data.invoice.supplierLegalName",
-    "oldVal": null,
-    "newVal": "<MISSING>"
-  },
-  {
-    "path": "$body.data.invoice.supplierState",
-    "oldVal": null,
-    "newVal": "<MISSING>"
-  },
-  {
-    "path": "$body.data.invoice.tenantId",
-    "oldVal": null,
-    "newVal": "<MISSING>"
-  },
-  {
-    "path": "$body.data.invoice.totalAmount",
-    "oldVal": 38.21,
-    "newVal": "<MISSING>"
-  },
-  {
-    "path": "$body.data.invoice.totalAmountLabel",
-    "oldVal": "<MISSING>",
-    "newVal": "₹38.21"
-  },
-  {
-    "path": "$body.data.invoice.updatedAt",
-    "oldVal": "<VOLATILE:string>",
-    "newVal": "<MISSING>"
-  },
-  {
-    "path": "$body.data.invoice.userId",
-    "oldVal": "40b8e6bf-fa2f-46a1-b87a-02a6d3250c17",
-    "newVal": "<MISSING>"
-  },
-  {
-    "path": "$body.data.power",
-    "oldVal": 240,
-    "newVal": "<MISSING>"
-  },
-  {
-    "path": "$body.data.quickStats",
-    "oldVal": "<MISSING>",
-    "newVal": [
-      {
-        "label": "Duration",
-        "unit": "min",
-        "value": "1"
-      },
-      {
-        "label": "Energy",
-        "unit": "kWh",
-        "value": "0.97"
-      },
-      {
-        "label": "Amount",
-        "unit": ".21",
-        "value": "₹38"
-      }
-    ]
-  },
-  {
-    "path": "$body.data.ratePerKwh",
-    "oldVal": 22,
-    "newVal": "<MISSING>"
-  },
-  {
-    "path": "$body.data.s",
-    "oldVal": {
-      "address": "Tonk Road, Sector 5",
-      "adminCommissionType": "PER_KWH",
-      "adminId": "AD_001",
-      "adminPerKwhRate": 1.29,
-      "agreementReference": null,
-      "availableSlots": 2,
-      "changeRequestNote": null,
-      "city": "Jaipur",
-      "closeTime": null,
-      "cmsCommissionRate": 5,
-      "connectorTypes": "CCS2",
-      "contactNumber": "0000000000",
-      "convenienceFee": 15,
-      "convenienceFeeType": "fixed",
-      "createdAt": "<VOLATILE:string>",
-      "currency": "INR",
-      "customAdminRate": 5,
-      "customConvenienceFee": 7,
-      "customConvenienceFeeBeneficiary": "superadmin",
-      "customConvenienceFeeType": "fixed",
-      "customGatewayRate": 1.5,
-      "customSessionFee": 4,
-      "customSessionFeeBeneficiary": "superadmin",
-      "customSessionFeeType": "fixed",
-      "customSuperAdminRate": 11,
-      "facilities": null,
-      "gstPercent": 18,
-      "hasCustomCommission": true,
-      "hasCustomConvenienceFee": true,
-      "hasCustomSessionFee": true,
-      "id": "<VOLATILE_ID:string>",
-      "image": "/uploads/stations/1790747503967-879520252.jpg",
-      "isFastCharging": true,
-      "isOpen": true,
-      "landOwnerId": null,
-      "landOwnerType": "JAKHAR",
-      "landRentAmount": 0,
-      "landRentBasis": "FIXED_MONTHLY",
-      "landRentCollectionRole": "JAKHAR_COLLECTS",
-      "lat": 26.85,
-      "lng": 75.8,
-      "maxPower": 240,
-      "name": "Jigro 240kW EV Station",
-      "openTime": null,
-      "ownerId": "OWN-613",
-      "ownershipModel": "MODEL_C",
-      "parkingFeePerHour": 0,
-      "pincode": "302018",
-      "platformCommission": 11,
-      "priceAC": 18,
-      "priceDC": 18,
-      "pricePerUnit": 22,
-      "rating": 5,
-      "rejectionReason": null,
-      "revenue": 0,
-      "reviewCount": 36,
-      "sacCode": "998714",
-      "sector": null,
-      "sessionFee": 20,
-      "sessionFeeType": "fixed",
-      "state": "Rajasthan",
-      "stationOwnerShare": null,
-      "stationOwnerType": "JAKHAR",
-      "status": "approved",
-      "superAdminCommissionType": "PER_KWH",
-      "superAdminPerKwhRate": 2.47,
-      "tariffPlanId": "DC Fast Charge Plan",
-      "tenantId": "1",
-      "totalChargers": 1,
-      "totalSlots": 2,
-      "updatedAt": "<VOLATILE:string>",
-      "uptime": "<VOLATILE:number>"
-    },
-    "newVal": "<MISSING>"
-  },
-  {
-    "path": "$body.data.sessionCharge",
-    "oldVal": 4,
-    "newVal": "<MISSING>"
-  },
-  {
-    "path": "$body.data.sessionDetails",
-    "oldVal": "<MISSING>",
-    "newVal": {
-      "connectorName": "Gun 1",
-      "connectorSummary": "Gun 1 • 120kW Fast Charge",
-      "connectorType": "CCS2",
-      "dateLabel": "8 Dec 2026",
-      "endTime": "04:38 pm",
-      "rateLabel": "₹22.00 / kWh",
-      "startTime": "04:38 pm",
-      "timeLabel": "04:38 pm - 04:38 pm"
-    }
-  },
-  {
-    "path": "$body.data.sessionTime",
-    "oldVal": "8 Dec 2026, 04:38 pm - 04:38 pm",
-    "newVal": "<MISSING>"
-  },
-  {
-    "path": "$body.data.startTime",
-    "oldVal": "2026-12-08T11:08:02.427Z",
-    "newVal": "<MISSING>"
-  },
-  {
-    "path": "$body.data.station",
-    "oldVal": "<MISSING>",
-    "newVal": {
-      "address": "Tonk Road, Sector 5, Jaipur, Rajasthan",
-      "id": "<VOLATILE_ID:string>",
-      "image": "/uploads/stations/1790747503967-879520252.jpg",
-      "name": "Jigro 240kW EV Station",
-      "rating": 5,
-      "reviewCount": 36
-    }
-  },
-  {
-    "path": "$body.data.stationAddress",
-    "oldVal": "Tonk Road, Sector 5",
-    "newVal": "<MISSING>"
-  },
-  {
-    "path": "$body.data.stationName",
-    "oldVal": "Jigro 240kW EV Station",
-    "newVal": "<MISSING>"
-  },
-  {
-    "path": "$body.data.status",
-    "oldVal": "<MISSING>",
-    "newVal": "completed"
-  },
-  {
-    "path": "$body.data.subTotal",
-    "oldVal": 32.38,
-    "newVal": "<MISSING>"
-  },
-  {
-    "path": "$body.data.timeLabel",
-    "oldVal": "04:38 pm - 04:38 pm",
-    "newVal": "<MISSING>"
-  },
-  {
-    "path": "$body.data.totalAmount",
-    "oldVal": 38.21,
-    "newVal": "<MISSING>"
-  },
-  {
-    "path": "$body.data.vehicle",
-    "oldVal": "<MISSING>",
-    "newVal": {
-      "batteryCapacity": "100-300 kWh",
-      "brand": "Honda",
-      "id": "<VOLATILE_ID:string>",
-      "image": null,
-      "model": "QC1",
-      "name": "Honda QC1",
-      "ownerName": "Nitin Soni",
-      "status": "Active",
-      "vehicleNumber": "RJ14SR1100",
-      "vehicleType": "4-Wheeler"
-    }
-  },
-  {
-    "path": "$body.data.vehicleDetails",
-    "oldVal": {
-      "batteryCapacity": "100-300 kWh",
-      "brand": "Honda",
-      "chargingType": "",
-      "createdAt": "<VOLATILE:string>",
-      "description": null,
-      "id": "<VOLATILE_ID:string>",
-      "image": null,
-      "model": "QC1",
-      "ownerName": "Nitin Soni",
-      "range": 0,
-      "status": "Active",
-      "tenantId": null,
-      "updatedAt": "<VOLATILE:string>",
-      "userId": "40b8e6bf-fa2f-46a1-b87a-02a6d3250c17",
-      "vehicleNumber": "RJ14SR1100",
-      "vehicleType": "4-Wheeler"
-    },
-    "newVal": "<MISSING>"
-  }
-]
-```
-
-### Group10 GET /data/ev/bookings/:id/summary (`GET /data/ev/bookings/c1dead86-dab9-4ff8-a785-aec3a7fb053d/summary` — Group10/InventoryGET)
-- Old status: `200` | New status: `200`
-```json
-[
-  {
-    "path": "$body.data.actualAmount",
-    "oldVal": "<MISSING>",
-    "newVal": 38.21
-  },
-  {
-    "path": "$body.data.adminCommissionAmount",
-    "oldVal": "<MISSING>",
-    "newVal": 1.4795784
-  },
-  {
-    "path": "$body.data.adminCommissionRate",
-    "oldVal": "<MISSING>",
-    "newVal": 5
-  },
-  {
-    "path": "$body.data.adminId",
-    "oldVal": "<MISSING>",
-    "newVal": "AD_001"
-  },
-  {
-    "path": "$body.data.amount",
-    "oldVal": "<MISSING>",
-    "newVal": 100
-  },
-  {
-    "path": "$body.data.amountReserved",
-    "oldVal": "<MISSING>",
-    "newVal": 100
-  },
-  {
-    "path": "$body.data.avgPower",
-    "oldVal": "<MISSING>",
-    "newVal": null
-  },
-  {
-    "path": "$body.data.bookingDetails",
-    "oldVal": {
-      "bookingCode": "BK-2026-330346",
-      "chargingGun": "Jigro 240kW Dual Gun DC Charger • CCS2 - DC Fast",
-      "chargingType": "DC Fast Charging",
-      "dateLabel": "Tuesday, 8 Dec 2026",
-      "estimatedDurationLabel": "~1h:00min",
-      "timeSlotLabel": "04:38 pm - 04:38 pm"
-    },
-    "newVal": "<MISSING>"
-  },
-  {
-    "path": "$body.data.cancelReason",
-    "oldVal": "<MISSING>",
-    "newVal": null
-  },
-  {
-    "path": "$body.data.cancelRemarks",
-    "oldVal": "<MISSING>",
-    "newVal": null
-  },
-  {
-    "path": "$body.data.chargePercent",
-    "oldVal": "<MISSING>",
-    "newVal": 0
-  },
-  {
-    "path": "$body.data.chargerId",
-    "oldVal": "<MISSING>",
-    "newVal": "CHG-240-01"
-  },
-  {
-    "path": "$body.data.chargingType",
-    "oldVal": "<MISSING>",
-    "newVal": null
-  },
-  {
-    "path": "$body.data.commissionGstRate",
-    "oldVal": "<MISSING>",
-    "newVal": 18
-  },
-  {
-    "path": "$body.data.confirmedAt",
-    "oldVal": "<MISSING>",
-    "newVal": "2026-12-08T11:08:01.858Z"
-  },
-  {
-    "path": "$body.data.connectorId",
-    "oldVal": "<MISSING>",
-    "newVal": "1"
-  },
-  {
-    "path": "$body.data.connectorName",
-    "oldVal": "<MISSING>",
-    "newVal": "Jigro 240kW Dual Gun DC Charger"
-  },
-  {
-    "path": "$body.data.connectorType",
-    "oldVal": "<MISSING>",
-    "newVal": "\"CCS2\""
-  },
-  {
-    "path": "$body.data.convenienceFee",
-    "oldVal": "<MISSING>",
-    "newVal": 7
-  },
-  {
-    "path": "$body.data.createdAt",
-    "oldVal": "<MISSING>",
-    "newVal": "<VOLATILE:string>"
-  },
-  {
-    "path": "$body.data.currentCost",
-    "oldVal": "<MISSING>",
-    "newVal": 38.21311999999985
-  },
-  {
-    "path": "$body.data.currentPower",
-    "oldVal": "<MISSING>",
-    "newVal": null
-  },
-  {
-    "path": "$body.data.customerEmail",
-    "oldVal": "<MISSING>",
-    "newVal": null
-  },
-  {
-    "path": "$body.data.customerName",
-    "oldVal": "<MISSING>",
-    "newVal": null
-  },
-  {
-    "path": "$body.data.customerPhone",
-    "oldVal": "<MISSING>",
-    "newVal": null
-  },
-  {
-    "path": "$body.data.durationMinutes",
-    "oldVal": "<MISSING>",
-    "newVal": 1
-  },
-  {
-    "path": "$body.data.efficiency",
-    "oldVal": "<MISSING>",
-    "newVal": null
-  },
-  {
-    "path": "$body.data.endTime",
-    "oldVal": "<MISSING>",
-    "newVal": "2026-12-08T11:08:16.599Z"
-  },
-  {
-    "path": "$body.data.energy",
-    "oldVal": "<MISSING>",
-    "newVal": 0.972
-  },
-  {
-    "path": "$body.data.energyCharge",
-    "oldVal": "<MISSING>",
-    "newVal": 21.38
-  },
-  {
-    "path": "$body.data.estimatedStayMinutes",
-    "oldVal": "<MISSING>",
-    "newVal": 60
-  },
-  {
-    "path": "$body.data.finalBattery",
-    "oldVal": "<MISSING>",
-    "newVal": null
-  },
-  {
-    "path": "$body.data.finalMeterReceived",
-    "oldVal": "<MISSING>",
-    "newVal": true
-  },
-  {
-    "path": "$body.data.financialSnapshot",
-    "oldVal": "<MISSING>",
-    "newVal": "{\"units\":0.972,\"rate\":22,\"energySubtotal\":21.38135593220339,\"sessionFee\":4,\"convenienceFee\":7,\"grandTotal\":38.21,\"ownershipModel\":\"MODEL_C\",\"superAdminCommission\":15.8129912,\"adminCommission\":1.4795784,\"landOwnerCommission\":0,\"gatewayFee\":0.676317,\"ownerCommission\":20.2411134,\"landRentCut\":0,\"superAdminRate\":11,\"superAdminCommissionType\":\"PER_KWH\",\"superAdminPerKwhRate\":2.47,\"adminShareRate\":5,\"adminCommissionType\":\"PER_KWH\",\"adminPerKwhRate\":1.29,\"gatewayRate\":1.5,\"timestamp\":\"2026-12-08T11:08:01.859Z\",\"financialStatus\":\"SETTLED\"}"
-  },
-  {
-    "path": "$body.data.financialStatus",
-    "oldVal": "<MISSING>",
-    "newVal": "SETTLED"
-  },
-  {
-    "path": "$body.data.gatewayFeeAmount",
-    "oldVal": "<MISSING>",
-    "newVal": 0.676317
-  },
-  {
-    "path": "$body.data.gatewayRate",
-    "oldVal": "<MISSING>",
-    "newVal": 1.5
-  },
-  {
-    "path": "$body.data.gstAmount",
-    "oldVal": "<MISSING>",
-    "newVal": 5.83
-  },
-  {
-    "path": "$body.data.gstPercent",
-    "oldVal": "<MISSING>",
-    "newVal": 18
-  },
-  {
-    "path": "$body.data.hold",
-    "oldVal": {
-      "expired": true,
-      "label": "00:00 mins",
-      "reservedUntil": "2026-12-08T11:18:01.858Z",
-      "secondsLeft": 0
-    },
-    "newVal": "<MISSING>"
-  },
-  {
-    "path": "$body.data.initialBattery",
-    "oldVal": "<MISSING>",
-    "newVal": 0
-  },
-  {
-    "path": "$body.data.isLive",
-    "oldVal": "<MISSING>",
-    "newVal": false
-  },
-  {
-    "path": "$body.data.isPaused",
-    "oldVal": "<MISSING>",
-    "newVal": false
-  },
-  {
-    "path": "$body.data.landOwnerCommissionAmount",
-    "oldVal": "<MISSING>",
-    "newVal": 0
-  },
-  {
-    "path": "$body.data.limitAmount",
-    "oldVal": "<MISSING>",
-    "newVal": 100
-  },
-  {
-    "path": "$body.data.limitKwh",
-    "oldVal": "<MISSING>",
-    "newVal": 3.35
-  },
-  {
-    "path": "$body.data.linkedTxDbId",
-    "oldVal": "<MISSING>",
-    "newVal": 423
-  },
-  {
-    "path": "$body.data.maxPower",
-    "oldVal": "<MISSING>",
-    "newVal": null
-  },
-  {
-    "path": "$body.data.metrics",
-    "oldVal": "<MISSING>",
-    "newVal": {
-      "chargingTimeFormatted": "00:14",
-      "costConsumedSoFar": 38.21,
-      "elapsedMins": 0,
-      "elapsedSecs": 14,
-      "percentComplete": 100,
-      "powerRatingKw": 240,
-      "ratePerKwh": 22,
-      "timeRemainingMin": 1,
-      "totalPaidAmount": 100,
-      "unitsConsumed": 0.972,
-      "unitsEntitled": 3.35,
-      "unitsRemaining": 2.38
-    }
-  },
-  {
-    "path": "$body.data.ownerCommissionAmount",
-    "oldVal": "<MISSING>",
-    "newVal": 20.2411134
-  },
-  {
-    "path": "$body.data.ownerCommissionRate",
-    "oldVal": "<MISSING>",
-    "newVal": 79.35
-  },
-  {
-    "path": "$body.data.ownerId",
-    "oldVal": "<MISSING>",
-    "newVal": "OWN-613"
-  },
-  {
-    "path": "$body.data.paidFrom",
-    "oldVal": "<MISSING>",
-    "newVal": "wallet"
-  },
-  {
-    "path": "$body.data.paymentMethod",
-    "oldVal": "<MISSING>",
-    "newVal": null
-  },
-  {
-    "path": "$body.data.power",
-    "oldVal": "<MISSING>",
-    "newVal": 240
-  },
-  {
-    "path": "$body.data.pricingSummary",
-    "oldVal": {
-      "currency": "INR",
-      "lines": [
-        {
-          "amount": 21.38,
-          "amountLabel": "₹21.38",
-          "label": "Energy Charges (22.00/kWh)"
-        },
-        {
-          "amount": 4,
-          "amountLabel": "₹4.00",
-          "label": "Session Charges"
-        },
-        {
-          "amount": 7,
-          "amountLabel": "₹7.00",
-          "label": "Convenience Fee"
-        },
-        {
-          "amount": 5.83,
-          "amountLabel": "₹5.83",
-          "label": "GST (18%)"
-        }
-      ],
-      "rateLabel": "₹22.00/kWh",
-      "total": 100,
-      "totalLabel": "₹100.00"
-    },
-    "newVal": "<MISSING>"
-  },
-  {
-    "path": "$body.data.ratePerKwh",
-    "oldVal": "<MISSING>",
-    "newVal": 22
-  },
-  {
-    "path": "$body.data.rating",
-    "oldVal": "<MISSING>",
-    "newVal": 5
-  },
-  {
-    "path": "$body.data.refundedAmount",
-    "oldVal": "<MISSING>",
-    "newVal": 61.79
-  },
-  {
-    "path": "$body.data.reservedUntil",
-    "oldVal": "<MISSING>",
-    "newVal": "2026-12-08T11:18:01.858Z"
-  },
-  {
-    "path": "$body.data.reversed",
-    "oldVal": "<MISSING>",
-    "newVal": false
-  },
-  {
-    "path": "$body.data.sessionCharge",
-    "oldVal": "<MISSING>",
-    "newVal": 4
-  },
-  {
-    "path": "$body.data.slotDate",
-    "oldVal": "<MISSING>",
-    "newVal": null
-  },
-  {
-    "path": "$body.data.slotTime",
-    "oldVal": "<MISSING>",
-    "newVal": null
-  },
-  {
-    "path": "$body.data.startTime",
-    "oldVal": "<MISSING>",
-    "newVal": "2026-12-08T11:08:02.427Z"
-  },
-  {
-    "path": "$body.data.station",
-    "oldVal": {
-      "address": "Tonk Road, Sector 5, Jaipur, Rajasthan, 302018",
-      "id": "<VOLATILE_ID:string>",
-      "image": "https://images.unsplash.com/photo-1593941707882-a5bba14938c7?auto=format&fit=crop&w=600&q=80",
-      "lat": 26.85,
-      "lng": 75.8,
-      "name": "Jigro 240kW EV Station"
-    },
-    "newVal": "<MISSING>"
-  },
-  {
-    "path": "$body.data.stationAddress",
-    "oldVal": "<MISSING>",
-    "newVal": "Tonk Road, Sector 5, Jaipur"
-  },
-  {
-    "path": "$body.data.stationId",
-    "oldVal": "<MISSING>",
-    "newVal": "STN-JIGRO-240"
-  },
-  {
-    "path": "$body.data.stationName",
-    "oldVal": "<MISSING>",
-    "newVal": "Jigro 240kW EV Station"
-  },
-  {
-    "path": "$body.data.statusLabel",
-    "oldVal": "<MISSING>",
-    "newVal": "COMPLETED"
-  },
-  {
-    "path": "$body.data.superAdminCommissionAmount",
-    "oldVal": "<MISSING>",
-    "newVal": 15.8129912
-  },
-  {
-    "path": "$body.data.superAdminCommissionRate",
-    "oldVal": "<MISSING>",
-    "newVal": 11
-  },
-  {
-    "path": "$body.data.tenantId",
-    "oldVal": "<MISSING>",
-    "newVal": null
-  },
-  {
-    "path": "$body.data.transactionId",
-    "oldVal": "<MISSING>",
-    "newVal": "TXN-20261208-00083"
-  },
-  {
-    "path": "$body.data.updatedAt",
-    "oldVal": "<MISSING>",
-    "newVal": "<VOLATILE:string>"
-  },
-  {
-    "path": "$body.data.userId",
-    "oldVal": "<MISSING>",
-    "newVal": "40b8e6bf-fa2f-46a1-b87a-02a6d3250c17"
-  },
-  {
-    "path": "$body.data.vehicleId",
-    "oldVal": "<MISSING>",
-    "newVal": "f99bb411-08fa-4778-bda3-39b20ca1ed78"
-  },
-  {
-    "path": "$body.data.vehicleModel",
-    "oldVal": "<MISSING>",
-    "newVal": "Honda QC1"
-  },
-  {
-    "path": "$body.data.vehiclePlate",
-    "oldVal": "<MISSING>",
-    "newVal": "RJ14SR1100"
-  }
-]
-```
-
-### Group10 GET /data/ev/bookings/item/:id (`GET /data/ev/bookings/item/c1dead86-dab9-4ff8-a785-aec3a7fb053d` — Group10/InventoryGET)
-- Old status: `200` | New status: `200`
-```json
-[
-  {
-    "path": "$body.data.actions",
-    "oldVal": {
-      "canDownloadInvoice": true,
-      "canRate": true,
-      "canRebook": true
-    },
-    "newVal": "<MISSING>"
-  },
-  {
-    "path": "$body.data.actualAmount",
-    "oldVal": "<MISSING>",
-    "newVal": 38.21
-  },
-  {
-    "path": "$body.data.adminCommissionAmount",
-    "oldVal": "<MISSING>",
-    "newVal": 1.4795784
-  },
-  {
-    "path": "$body.data.adminCommissionRate",
-    "oldVal": "<MISSING>",
-    "newVal": 5
-  },
-  {
-    "path": "$body.data.adminId",
-    "oldVal": "<MISSING>",
-    "newVal": "AD_001"
-  },
-  {
-    "path": "$body.data.amount",
-    "oldVal": "<MISSING>",
-    "newVal": 100
-  },
-  {
-    "path": "$body.data.amountReserved",
-    "oldVal": "<MISSING>",
-    "newVal": 100
-  },
-  {
-    "path": "$body.data.avgPower",
-    "oldVal": "<MISSING>",
-    "newVal": null
-  },
-  {
-    "path": "$body.data.bookingId",
-    "oldVal": "<VOLATILE_ID:string>",
-    "newVal": "<MISSING>"
-  },
-  {
-    "path": "$body.data.cancelReason",
-    "oldVal": "<MISSING>",
-    "newVal": null
-  },
-  {
-    "path": "$body.data.cancelRemarks",
-    "oldVal": "<MISSING>",
-    "newVal": null
-  },
-  {
-    "path": "$body.data.chargePercent",
-    "oldVal": "<MISSING>",
-    "newVal": 0
-  },
-  {
-    "path": "$body.data.chargerDetails",
-    "oldVal": "<MISSING>",
-    "newVal": {
-      "additionalFeatures": null,
-      "address": null,
-      "availableSlots": 2,
-      "baySpot": null,
-      "connectorStandard": "CCS2",
-      "connectorType": null,
-      "connectors": [
-        {
-          "connectorId": 1,
-          "power": 120,
-          "status": "Offline",
-          "type": "CCS2"
-        },
-        {
-          "connectorId": 2,
-          "power": 120,
-          "status": "Offline",
-          "type": "CCS2"
-        }
-      ],
-      "coolingType": null,
-      "createdAt": "<VOLATILE:string>",
-      "currency": null,
-      "description": null,
-      "efficiency": null,
-      "floorLevel": null,
-      "frequency": null,
-      "gracePeriod": null,
-      "id": "<VOLATILE_ID:string>",
-      "idleFee": null,
-      "ikRating": null,
-      "image": null,
-      "inputVoltage": null,
-      "installationDate": null,
-      "ipRating": null,
-      "latitude": null,
-      "longitude": null,
-      "manufacturer": "JigroTech",
-      "maxTemp": null,
-      "minTemp": null,
-      "model": "JT-DC240",
-      "name": "Jigro 240kW Dual Gun DC Charger",
-      "noiseLevel": null,
-      "numberOfConnectors": 2,
-      "ocppId": "CHG-240-01",
-      "outputType": null,
-      "phaseType": null,
-      "power": 240,
-      "powerEfficiency": null,
-      "powerFactor": null,
-      "powerLabel": null,
-      "pricePerUnit": 18,
-      "pricingModel": null,
-      "serialNumber": null,
-      "stationId": "STN-JIGRO-240",
-      "status": "offline",
-      "taxType": null,
-      "taxValue": null,
-      "tenantId": null,
-      "timeBasedPricing": null,
-      "totalSlots": 2,
-      "type": "DC",
-      "updatedAt": "<VOLATILE:string>",
-      "uptime": "<VOLATILE:number>"
-    }
-  },
-  {
-    "path": "$body.data.chargerId",
-    "oldVal": "<MISSING>",
-    "newVal": "CHG-240-01"
-  },
-  {
-    "path": "$body.data.chargingDetails",
-    "oldVal": {
-      "avgPower": null,
-      "avgPowerLabel": null,
-      "durationLabel": "1min",
-      "durationMinutes": 1,
-      "efficiency": null,
-      "efficiencyLabel": null,
-      "energyDelivered": 0.972,
-      "energyDeliveredLabel": "0.972 kWh",
-      "finalBattery": null,
-      "initialBattery": 0,
-      "maxPower": null,
-      "maxPowerLabel": null
-    },
-    "newVal": "<MISSING>"
-  },
-  {
-    "path": "$body.data.chargingType",
-    "oldVal": "<MISSING>",
-    "newVal": null
-  },
-  {
-    "path": "$body.data.commissionGstRate",
-    "oldVal": "<MISSING>",
-    "newVal": 18
-  },
-  {
-    "path": "$body.data.confirmedAt",
-    "oldVal": "<MISSING>",
-    "newVal": "2026-12-08T11:08:01.858Z"
-  },
-  {
-    "path": "$body.data.connectorId",
-    "oldVal": "<MISSING>",
-    "newVal": "1"
-  },
-  {
-    "path": "$body.data.connectorName",
-    "oldVal": "<MISSING>",
-    "newVal": "Jigro 240kW Dual Gun DC Charger"
-  },
-  {
-    "path": "$body.data.connectorType",
-    "oldVal": "<MISSING>",
-    "newVal": "\"CCS2\""
-  },
-  {
-    "path": "$body.data.convenienceFee",
-    "oldVal": "<MISSING>",
-    "newVal": 7
-  },
-  {
-    "path": "$body.data.createdAt",
-    "oldVal": "<MISSING>",
-    "newVal": "<VOLATILE:string>"
-  },
-  {
-    "path": "$body.data.currentCost",
-    "oldVal": "<MISSING>",
-    "newVal": 38.21311999999985
-  },
-  {
-    "path": "$body.data.currentPower",
-    "oldVal": "<MISSING>",
-    "newVal": null
-  },
-  {
-    "path": "$body.data.customerEmail",
-    "oldVal": "<MISSING>",
-    "newVal": null
-  },
-  {
-    "path": "$body.data.customerName",
-    "oldVal": "<MISSING>",
-    "newVal": null
-  },
-  {
-    "path": "$body.data.customerPhone",
-    "oldVal": "<MISSING>",
-    "newVal": null
-  },
-  {
-    "path": "$body.data.durationMinutes",
-    "oldVal": "<MISSING>",
-    "newVal": 1
-  },
-  {
-    "path": "$body.data.efficiency",
-    "oldVal": "<MISSING>",
-    "newVal": null
-  },
-  {
-    "path": "$body.data.endTime",
-    "oldVal": "<MISSING>",
-    "newVal": "2026-12-08T11:08:16.599Z"
-  },
-  {
-    "path": "$body.data.energy",
-    "oldVal": "<MISSING>",
-    "newVal": 0.972
-  },
-  {
-    "path": "$body.data.energyCharge",
-    "oldVal": "<MISSING>",
-    "newVal": 21.38
-  },
-  {
-    "path": "$body.data.estimatedStayMinutes",
-    "oldVal": "<MISSING>",
-    "newVal": 60
-  },
-  {
-    "path": "$body.data.finalBattery",
-    "oldVal": "<MISSING>",
-    "newVal": null
-  },
-  {
-    "path": "$body.data.finalMeterReceived",
-    "oldVal": "<MISSING>",
-    "newVal": true
-  },
-  {
-    "path": "$body.data.financialSnapshot",
-    "oldVal": "<MISSING>",
-    "newVal": "{\"units\":0.972,\"rate\":22,\"energySubtotal\":21.38135593220339,\"sessionFee\":4,\"convenienceFee\":7,\"grandTotal\":38.21,\"ownershipModel\":\"MODEL_C\",\"superAdminCommission\":15.8129912,\"adminCommission\":1.4795784,\"landOwnerCommission\":0,\"gatewayFee\":0.676317,\"ownerCommission\":20.2411134,\"landRentCut\":0,\"superAdminRate\":11,\"superAdminCommissionType\":\"PER_KWH\",\"superAdminPerKwhRate\":2.47,\"adminShareRate\":5,\"adminCommissionType\":\"PER_KWH\",\"adminPerKwhRate\":1.29,\"gatewayRate\":1.5,\"timestamp\":\"2026-12-08T11:08:01.859Z\",\"financialStatus\":\"SETTLED\"}"
-  },
-  {
-    "path": "$body.data.financialStatus",
-    "oldVal": "<MISSING>",
-    "newVal": "SETTLED"
-  },
-  {
-    "path": "$body.data.gatewayFeeAmount",
-    "oldVal": "<MISSING>",
-    "newVal": 0.676317
-  },
-  {
-    "path": "$body.data.gatewayRate",
-    "oldVal": "<MISSING>",
-    "newVal": 1.5
-  },
-  {
-    "path": "$body.data.gstAmount",
-    "oldVal": "<MISSING>",
-    "newVal": 5.83
-  },
-  {
-    "path": "$body.data.gstPercent",
-    "oldVal": "<MISSING>",
-    "newVal": 18
-  },
-  {
-    "path": "$body.data.initialBattery",
-    "oldVal": "<MISSING>",
-    "newVal": 0
-  },
-  {
-    "path": "$body.data.isLive",
-    "oldVal": "<MISSING>",
-    "newVal": false
-  },
-  {
-    "path": "$body.data.isPaused",
-    "oldVal": "<MISSING>",
-    "newVal": false
-  },
-  {
-    "path": "$body.data.landOwnerCommissionAmount",
-    "oldVal": "<MISSING>",
-    "newVal": 0
-  },
-  {
-    "path": "$body.data.limitAmount",
-    "oldVal": "<MISSING>",
-    "newVal": 100
-  },
-  {
-    "path": "$body.data.limitKwh",
-    "oldVal": "<MISSING>",
-    "newVal": 3.35
-  },
-  {
-    "path": "$body.data.linkedTxDbId",
-    "oldVal": "<MISSING>",
-    "newVal": 423
-  },
-  {
-    "path": "$body.data.maxPower",
-    "oldVal": "<MISSING>",
-    "newVal": null
-  },
-  {
-    "path": "$body.data.ownerCommissionAmount",
-    "oldVal": "<MISSING>",
-    "newVal": 20.2411134
-  },
-  {
-    "path": "$body.data.ownerCommissionRate",
-    "oldVal": "<MISSING>",
-    "newVal": 79.35
-  },
-  {
-    "path": "$body.data.ownerId",
-    "oldVal": "<MISSING>",
-    "newVal": "OWN-613"
-  },
-  {
-    "path": "$body.data.paidFrom",
-    "oldVal": "<MISSING>",
-    "newVal": "wallet"
-  },
-  {
-    "path": "$body.data.paymentDetails",
-    "oldVal": {
-      "actualAmount": 38.21,
-      "actualAmountLabel": "₹38.21",
-      "amountReserved": 100,
-      "amountReservedLabel": "₹100.00",
-      "currency": "INR",
-      "gstAmount": 5.83,
-      "gstLabel": "₹5.83",
-      "gstPercent": 18,
-      "paidFrom": "wallet",
-      "refundedAmount": 61.79,
-      "refundedLabel": "₹61.79"
-    },
-    "newVal": "<MISSING>"
-  },
-  {
-    "path": "$body.data.paymentMethod",
-    "oldVal": "<MISSING>",
-    "newVal": null
-  },
-  {
-    "path": "$body.data.power",
-    "oldVal": "<MISSING>",
-    "newVal": 240
-  },
-  {
-    "path": "$body.data.ratePerKwh",
-    "oldVal": "<MISSING>",
-    "newVal": 22
-  },
-  {
-    "path": "$body.data.refundedAmount",
-    "oldVal": "<MISSING>",
-    "newVal": 61.79
-  },
-  {
-    "path": "$body.data.reservedUntil",
-    "oldVal": "<MISSING>",
-    "newVal": "2026-12-08T11:18:01.858Z"
-  },
-  {
-    "path": "$body.data.reversed",
-    "oldVal": "<MISSING>",
-    "newVal": false
-  },
-  {
-    "path": "$body.data.sessionCharge",
-    "oldVal": "<MISSING>",
-    "newVal": 4
-  },
-  {
-    "path": "$body.data.slotDate",
-    "oldVal": "<MISSING>",
-    "newVal": null
-  },
-  {
-    "path": "$body.data.slotTime",
-    "oldVal": "<MISSING>",
-    "newVal": null
-  },
-  {
-    "path": "$body.data.startTime",
-    "oldVal": "<MISSING>",
-    "newVal": "2026-12-08T11:08:02.427Z"
-  },
-  {
-    "path": "$body.data.station",
-    "oldVal": {
-      "address": "Tonk Road, Sector 5, Jaipur, Rajasthan",
-      "fullAddress": "Tonk Road, Sector 5, Jaipur, 302018",
-      "getDirectionUrl": "https://www.google.com/maps/dir/?api=1&destination=26.85,75.8",
-      "id": "<VOLATILE_ID:string>",
-      "image": "https://images.unsplash.com/photo-1593941707882-a5bba14938c7?auto=format&fit=crop&w=600&q=80",
-      "lat": 26.85,
-      "lng": 75.8,
-      "name": "Jigro 240kW EV Station"
-    },
-    "newVal": "<MISSING>"
-  },
-  {
-    "path": "$body.data.stationDetails",
-    "oldVal": "<MISSING>",
-    "newVal": {
-      "address": "Tonk Road, Sector 5",
-      "adminCommissionType": "PER_KWH",
-      "adminId": "AD_001",
-      "adminPerKwhRate": 1.29,
-      "agreementReference": null,
-      "availableSlots": 2,
-      "changeRequestNote": null,
-      "city": "Jaipur",
-      "closeTime": null,
-      "cmsCommissionRate": 5,
-      "connectorTypes": "CCS2",
-      "contactNumber": "0000000000",
-      "convenienceFee": 15,
-      "convenienceFeeType": "fixed",
-      "createdAt": "<VOLATILE:string>",
-      "currency": "INR",
-      "customAdminRate": 5,
-      "customConvenienceFee": 7,
-      "customConvenienceFeeBeneficiary": "superadmin",
-      "customConvenienceFeeType": "fixed",
-      "customGatewayRate": 1.5,
-      "customSessionFee": 4,
-      "customSessionFeeBeneficiary": "superadmin",
-      "customSessionFeeType": "fixed",
-      "customSuperAdminRate": 11,
-      "facilities": null,
-      "gstPercent": 18,
-      "hasCustomCommission": true,
-      "hasCustomConvenienceFee": true,
-      "hasCustomSessionFee": true,
-      "id": "<VOLATILE_ID:string>",
-      "image": "/uploads/stations/1790747503967-879520252.jpg",
-      "isFastCharging": true,
-      "isOpen": true,
-      "landOwnerId": null,
-      "landOwnerType": "JAKHAR",
-      "landRentAmount": 0,
-      "landRentBasis": "FIXED_MONTHLY",
-      "landRentCollectionRole": "JAKHAR_COLLECTS",
-      "lat": 26.85,
-      "lng": 75.8,
-      "maxPower": 240,
-      "name": "Jigro 240kW EV Station",
-      "openTime": null,
-      "ownerId": "OWN-613",
-      "ownershipModel": "MODEL_C",
-      "parkingFeePerHour": 0,
-      "pincode": "302018",
-      "platformCommission": 11,
-      "priceAC": 18,
-      "priceDC": 18,
-      "pricePerUnit": 22,
-      "rating": 5,
-      "rejectionReason": null,
-      "revenue": 0,
-      "reviewCount": 36,
-      "sacCode": "998714",
-      "sector": null,
-      "sessionFee": 20,
-      "sessionFeeType": "fixed",
-      "state": "Rajasthan",
-      "stationOwnerShare": null,
-      "stationOwnerType": "JAKHAR",
-      "status": "approved",
-      "superAdminCommissionType": "PER_KWH",
-      "superAdminPerKwhRate": 2.47,
-      "tariffPlanId": "DC Fast Charge Plan",
-      "tenantId": "1",
-      "totalChargers": 1,
-      "totalSlots": 2,
-      "updatedAt": "<VOLATILE:string>",
-      "uptime": "<VOLATILE:number>"
-    }
-  },
-  {
-    "path": "$body.data.stationId",
-    "oldVal": "<MISSING>",
-    "newVal": "STN-JIGRO-240"
-  },
-  {
-    "path": "$body.data.statusLabel",
-    "oldVal": "COMPLETED",
-    "newVal": "<MISSING>"
-  },
-  {
-    "path": "$body.data.statusMessage",
-    "oldVal": "Session Stopped: Wallet Budget Exhausted.",
-    "newVal": "<MISSING>"
-  },
-  {
-    "path": "$body.data.superAdminCommissionAmount",
-    "oldVal": "<MISSING>",
-    "newVal": 15.8129912
-  },
-  {
-    "path": "$body.data.superAdminCommissionRate",
-    "oldVal": "<MISSING>",
-    "newVal": 11
-  },
-  {
-    "path": "$body.data.tenantId",
-    "oldVal": "<MISSING>",
-    "newVal": null
-  },
-  {
-    "path": "$body.data.transactionId",
-    "oldVal": "<MISSING>",
-    "newVal": "TXN-20261208-00083"
-  },
-  {
-    "path": "$body.data.updatedAt",
-    "oldVal": "<MISSING>",
-    "newVal": "<VOLATILE:string>"
-  },
-  {
-    "path": "$body.data.userDetails",
-    "oldVal": "<MISSING>",
-    "newVal": {
-      "aadhaarCard": null,
-      "accountHolder": null,
-      "accountName": null,
-      "accountNumber": null,
-      "accountType": "Individual",
-      "address": null,
-      "addressProof": null,
-      "agreementAccepted": false,
-      "altPhone": null,
-      "assignedAdminId": null,
-      "avatar": "https://lh3.googleusercontent.com/a/ACg8ocJ4xGqVVKDB1UGsL3QerrEWsyvyu2pIr9HhbMRmAntqp8MmYA=s96-c",
-      "bankName": null,
-      "biometricEnabled": false,
-      "bookingEvents": true,
-      "branchName": null,
-      "businessName": null,
-      "businessType": null,
-      "cancelledCheque": null,
-      "chargerFaults": true,
-      "chargingEvents": true,
-      "cinNumber": null,
-      "city": null,
-      "company": null,
-      "contacts": null,
-      "countryCode": "+91",
-      "createdAt": "<VOLATILE:string>",
-      "createdBy": null,
-      "currentSessionId": "<VOLATILE:string>",
-      "customerReviews": true,
-      "defaultRentAmount": 0,
-      "defaultRentBasis": "FIXED_MONTHLY",
-      "defaultRentCollectionRole": "JAKHAR_COLLECTS",
-      "department": null,
-      "email": "nitin.soni@jigrotech.com",
-      "fcmToken": "cXdzsTL-TAyPh467gyodfo:APA91bHNeJQSdYxCBeVp-2sIXOEYGDuAzyR3XSdSnQUQX1iD2KbdLtiBKm4K9f2ZrlV2OvU-FqZFytlpFZtgfD1yIVXmNqDN1BA44IRB_ZtyS2F2ciD9m0s",
-      "gstCertificate": null,
-      "gstin": null,
-      "id": "<VOLATILE_ID:string>",
-      "identityProof": null,
-      "ifsc": null,
-      "incorporationCertificate": null,
-      "industryType": null,
-      "is2FAEnabled": false,
-      "isEmailVerified": false,
-      "isMobileVerified": false,
-      "lastLogin": "<VOLATILE:string>",
-      "latitude": 26.8841123,
-      "loginAlerts": true,
-      "longitude": 75.7377099,
-      "micrCode": null,
-      "mobile": "7878026183",
-      "mpin": null,
-      "name": "Nitin Soni",
-      "otp": null,
-      "otpExpiresAt": null,
-      "pan": null,
-      "panCard": null,
-      "password": null,
-      "passwordUpdatedAt": null,
-      "permissionsMatrix": null,
-      "phone": "7878026183",
-      "photo": null,
-      "pincode": null,
-      "referralCode": null,
-      "remarks": null,
-      "role": "EV_USER",
-      "sessionTimeout": 1440,
-      "settlementUpdates": true,
-      "state": null,
-      "status": "Active",
-      "tenantId": 1,
-      "tradeLicense": null,
-      "updatedAt": "<VOLATILE:string>",
-      "upiId": null,
-      "vehicles": null,
-      "walletBalance": "3364.81"
-    }
-  },
-  {
-    "path": "$body.data.userId",
-    "oldVal": "<MISSING>",
-    "newVal": "40b8e6bf-fa2f-46a1-b87a-02a6d3250c17"
-  },
-  {
-    "path": "$body.data.vehicle",
-    "oldVal": {
-      "displayName": "Honda QC1 - Nitin Soni",
-      "id": "<VOLATILE_ID:string>",
-      "name": "Honda QC1",
-      "ownerName": "Nitin Soni",
-      "regLabel": "Reg No: RJ14SR1100",
-      "vehicleNumber": "RJ14SR1100"
-    },
-    "newVal": "<MISSING>"
-  },
-  {
-    "path": "$body.data.vehicleDetails",
-    "oldVal": "<MISSING>",
-    "newVal": {
-      "batteryCapacity": "100-300 kWh",
-      "brand": "Honda",
-      "chargingType": "",
-      "createdAt": "<VOLATILE:string>",
-      "description": null,
-      "id": "<VOLATILE_ID:string>",
-      "image": null,
-      "model": "QC1",
-      "ownerName": "Nitin Soni",
-      "range": 0,
-      "status": "Active",
-      "tenantId": null,
-      "updatedAt": "<VOLATILE:string>",
-      "userId": "40b8e6bf-fa2f-46a1-b87a-02a6d3250c17",
-      "vehicleNumber": "RJ14SR1100",
-      "vehicleType": "4-Wheeler"
-    }
-  },
-  {
-    "path": "$body.data.vehicleId",
-    "oldVal": "<MISSING>",
-    "newVal": "f99bb411-08fa-4778-bda3-39b20ca1ed78"
-  },
-  {
-    "path": "$body.data.vehicleModel",
-    "oldVal": "<MISSING>",
-    "newVal": "Honda QC1"
-  },
-  {
-    "path": "$body.data.vehiclePlate",
-    "oldVal": "<MISSING>",
-    "newVal": "RJ14SR1100"
-  }
-]
-```
-
 ### Group10 GET /data/ev/cron/booking-automation (`GET /data/ev/cron/booking-automation` — Group10/InventoryGET)
 - Old status: `200` | New status: `200`
 ```json
 [
   {
     "path": "$body.data.executedAt",
-    "oldVal": "2026-12-09T08:33:23.866Z",
-    "newVal": "2026-12-09T08:33:23.867Z"
-  }
-]
-```
-
-### Group10 GET /data/ev/cron/run (`GET /data/ev/cron/run` — Group10/InventoryGET)
-- Old status: `200` | New status: `200`
-```json
-[
-  {
-    "path": "$body.data.executedAt",
-    "oldVal": "2026-12-09T08:33:23.882Z",
-    "newVal": "2026-12-09T08:33:23.880Z"
+    "oldVal": "2026-12-09T11:02:53.954Z",
+    "newVal": "2026-12-09T11:02:53.950Z"
   }
 ]
 ```
@@ -4840,245 +2966,14 @@ New Server: Express (`migrated`, port `28080`, DB `jakhar_parity_new`)
 ]
 ```
 
-### Group10 GET /data/ev/sessions/:id (`GET /data/ev/sessions/c1dead86-dab9-4ff8-a785-aec3a7fb053d` — Group10/InventoryGET)
-- Old status: `200` | New status: `200`
-```json
-[
-  {
-    "path": "$body.data.actions.canNavigate",
-    "oldVal": "<MISSING>",
-    "newVal": false
-  },
-  {
-    "path": "$body.data.actions.canRaiseTicket",
-    "oldVal": "<MISSING>",
-    "newVal": true
-  },
-  {
-    "path": "$body.data.actions.canRate",
-    "oldVal": true,
-    "newVal": "<MISSING>"
-  },
-  {
-    "path": "$body.data.actions.invoiceDownloadUrl",
-    "oldVal": "<MISSING>",
-    "newVal": "http://127.0.0.1:PORT/data/ev/invoices/booking/c1dead86-dab9-4ff8-a785-aec3a7fb053d/download"
-  },
-  {
-    "path": "$body.data.actions.invoiceUrl",
-    "oldVal": "<MISSING>",
-    "newVal": "http://127.0.0.1:PORT/data/ev/invoices/booking/c1dead86-dab9-4ff8-a785-aec3a7fb053d"
-  },
-  {
-    "path": "$body.data.actions.supportUrl",
-    "oldVal": "<MISSING>",
-    "newVal": "http://127.0.0.1:PORT/support/ticket?bookingId=c1dead86-dab9-4ff8-a785-aec3a7fb053d"
-  },
-  {
-    "path": "$body.data.bookingCode",
-    "oldVal": "BK-2026-330346",
-    "newVal": "<MISSING>"
-  },
-  {
-    "path": "$body.data.chargingDetails",
-    "oldVal": {
-      "avgPower": null,
-      "avgPowerLabel": null,
-      "durationLabel": "1min",
-      "durationMinutes": 1,
-      "efficiency": null,
-      "efficiencyLabel": null,
-      "energyDelivered": 0.972,
-      "energyDeliveredLabel": "0.972 kWh",
-      "finalBattery": null,
-      "initialBattery": 0,
-      "maxPower": null,
-      "maxPowerLabel": null
-    },
-    "newVal": "<MISSING>"
-  },
-  {
-    "path": "$body.data.displayBookingId",
-    "oldVal": "<MISSING>",
-    "newVal": "BK-2026-330346"
-  },
-  {
-    "path": "$body.data.id",
-    "oldVal": "<VOLATILE_ID:string>",
-    "newVal": "<MISSING>"
-  },
-  {
-    "path": "$body.data.invoice",
-    "oldVal": "<MISSING>",
-    "newVal": {
-      "hasRefund": true,
-      "invoiceId": "<VOLATILE_ID:string>",
-      "lineItems": [
-        {
-          "label": "Energy Charges (0.97 kWh)",
-          "value": "₹21.38"
-        },
-        {
-          "label": "Session Charges",
-          "value": "₹4.00"
-        },
-        {
-          "label": "Convenience Fee",
-          "value": "₹7.00"
-        },
-        {
-          "label": "CGST (9%)",
-          "value": "₹2.92"
-        },
-        {
-          "label": "SGST (9%)",
-          "value": "₹2.91"
-        }
-      ],
-      "refundAmountLabel": "₹61.79",
-      "refundNote": "Refunded to original payment method",
-      "status": "refunded",
-      "totalAmountLabel": "₹38.21"
-    }
-  },
-  {
-    "path": "$body.data.paymentDetails",
-    "oldVal": {
-      "actualAmount": 38.21,
-      "actualAmountLabel": "₹38.21",
-      "amountReserved": 100,
-      "amountReservedLabel": "₹100.00",
-      "currency": "INR",
-      "gstAmount": 5.83,
-      "gstLabel": "₹5.83",
-      "gstPercent": 18,
-      "paidFrom": "wallet",
-      "refundedAmount": 61.79,
-      "refundedLabel": "₹61.79"
-    },
-    "newVal": "<MISSING>"
-  },
-  {
-    "path": "$body.data.paymentStatus",
-    "oldVal": {
-      "amount": 38.21,
-      "amountLabel": "₹38.21",
-      "completed": false,
-      "paidVia": "wallet",
-      "status": "refunded"
-    },
-    "newVal": "<MISSING>"
-  },
-  {
-    "path": "$body.data.quickStats",
-    "oldVal": "<MISSING>",
-    "newVal": [
-      {
-        "label": "Duration",
-        "unit": "min",
-        "value": "1"
-      },
-      {
-        "label": "Energy",
-        "unit": "kWh",
-        "value": "0.97"
-      },
-      {
-        "label": "Amount",
-        "unit": ".21",
-        "value": "₹38"
-      }
-    ]
-  },
-  {
-    "path": "$body.data.rating",
-    "oldVal": 5,
-    "newVal": "<MISSING>"
-  },
-  {
-    "path": "$body.data.sessionDetails",
-    "oldVal": "<MISSING>",
-    "newVal": {
-      "connectorName": "Gun 1",
-      "connectorSummary": "Gun 1 • 120kW Fast Charge",
-      "connectorType": "CCS2",
-      "dateLabel": "8 Dec 2026",
-      "endTime": "04:38 pm",
-      "rateLabel": "₹22.00 / kWh",
-      "startTime": "04:38 pm",
-      "timeLabel": "04:38 pm - 04:38 pm"
-    }
-  },
-  {
-    "path": "$body.data.station.fullAddress",
-    "oldVal": "Tonk Road, Sector 5, Jaipur, 302018",
-    "newVal": "<MISSING>"
-  },
-  {
-    "path": "$body.data.station.getDirectionUrl",
-    "oldVal": "https://www.google.com/maps/dir/?api=1&destination=26.85,75.8",
-    "newVal": "<MISSING>"
-  },
-  {
-    "path": "$body.data.station.image",
-    "oldVal": "https://images.unsplash.com/photo-1593941707882-a5bba14938c7?auto=format&fit=crop&w=600&q=80",
-    "newVal": "/uploads/stations/1790747503967-879520252.jpg"
-  },
-  {
-    "path": "$body.data.station.lat",
-    "oldVal": 26.85,
-    "newVal": "<MISSING>"
-  },
-  {
-    "path": "$body.data.station.lng",
-    "oldVal": 75.8,
-    "newVal": "<MISSING>"
-  },
-  {
-    "path": "$body.data.station.rating",
-    "oldVal": "<MISSING>",
-    "newVal": 5
-  },
-  {
-    "path": "$body.data.station.reviewCount",
-    "oldVal": "<MISSING>",
-    "newVal": 36
-  },
-  {
-    "path": "$body.data.statusLabel",
-    "oldVal": "COMPLETED",
-    "newVal": "<MISSING>"
-  },
-  {
-    "path": "$body.data.statusMessage",
-    "oldVal": "Session Stopped: Wallet Budget Exhausted.",
-    "newVal": "<MISSING>"
-  }
-]
-```
-
-### Group10 GET /data/ev/wallet/cards (`GET /data/ev/wallet/cards` — Group10/InventoryGET)
-- Old status: `200` | New status: `200`
-```json
-[
-  {
-    "path": "$body.data",
-    "oldVal": {
-      "cards": []
-    },
-    "newVal": []
-  }
-]
-```
-
 ### Group10 GET /data/ev/wallet/topups (`GET /data/ev/wallet/topups` — Group10/InventoryGET)
 - Old status: `200` | New status: `200`
 ```json
 [
   {
     "path": "$body.data.data[2].gatewayRef",
-    "oldVal": "pay_0a911f46b3d54454ae",
-    "newVal": "pay_c4dafdb195194629be"
+    "oldVal": "pay_a99062af126b4c4888",
+    "newVal": "pay_3a23c9ff59bd4826af"
   }
 ]
 ```
@@ -5089,35 +2984,23 @@ New Server: Express (`migrated`, port `28080`, DB `jakhar_parity_new`)
 [
   {
     "path": "$body[0].description",
-    "oldVal": "PayU payout transfer of ₹100 — ref: po_da3fe3b68f54478c8655",
-    "newVal": "PayU payout transfer of ₹100 — ref: po_ad326f557f854e4e9016"
+    "oldVal": "PayU payout transfer of ₹100 — ref: po_0789bf3d8d6b4c5a9845",
+    "newVal": "PayU payout transfer of ₹100 — ref: po_3d13b62d03ce40d88721"
   },
   {
     "path": "$body[0].reference",
-    "oldVal": "po_da3fe3b68f54478c8655",
-    "newVal": "po_ad326f557f854e4e9016"
+    "oldVal": "po_0789bf3d8d6b4c5a9845",
+    "newVal": "po_3d13b62d03ce40d88721"
   },
   {
     "path": "$body[2].reference",
-    "oldVal": "wtu3c92cd91c6064ae78291",
-    "newVal": "wtu1e75f5b7c0654422a9af"
+    "oldVal": "wtu674900f8cdd747c8a221",
+    "newVal": "wtu33e81ca23f36478fa7b8"
   },
   {
     "path": "$body[3].reference",
-    "oldVal": "wtu0e94110d05bf4bc0b7b0",
-    "newVal": "wtuf1d3dcaae5414b3a84af"
-  }
-]
-```
-
-### Group10 GET /data/land-owner/settlements (`GET /data/land-owner/settlements` — Group10/InventoryGET)
-- Old status: `200` | New status: `200`
-```json
-[
-  {
-    "path": "$body.cutoffDate",
-    "oldVal": "2026-12-02T08:33:24.880Z",
-    "newVal": "2026-12-02T08:33:24.879Z"
+    "oldVal": "wtu33728c83a6e64c3e9b9e",
+    "newVal": "wtu01381d4fd0de450287bd"
   }
 ]
 ```
@@ -5139,74 +3022,129 @@ New Server: Express (`migrated`, port `28080`, DB `jakhar_parity_new`)
 ```json
 [
   {
-    "path": "$body[1].category",
-    "oldVal": "campaign",
-    "newVal": "<MISSING>"
+    "path": "$body.length",
+    "oldVal": 10,
+    "newVal": 11
   },
   {
     "path": "$body[1].desc",
-    "oldVal": "Station Owner (Aditya Jakhar) raised ticket #SO-TK-1796805197616: Owner parity ticket",
-    "newVal": "Ticket #SO-TK-1796805197622 (Aditya Jakhar): Owner parity ticket"
-  },
-  {
-    "path": "$body[1].isCampaign",
-    "oldVal": true,
-    "newVal": "<MISSING>"
+    "oldVal": "Station Owner (Aditya Jakhar) raised ticket #SO-TK-1796814169271: Owner parity ticket",
+    "newVal": "Station Owner (Aditya Jakhar) raised ticket #SO-TK-1796814169267: Owner parity ticket"
   },
   {
     "path": "$body[1].message",
-    "oldVal": "Station Owner (Aditya Jakhar) raised ticket #SO-TK-1796805197616: Owner parity ticket",
-    "newVal": "Ticket #SO-TK-1796805197622 (Aditya Jakhar): Owner parity ticket"
+    "oldVal": "Station Owner (Aditya Jakhar) raised ticket #SO-TK-1796814169271: Owner parity ticket",
+    "newVal": "Station Owner (Aditya Jakhar) raised ticket #SO-TK-1796814169267: Owner parity ticket"
   },
   {
-    "path": "$body[1].route",
-    "oldVal": "/notifications",
-    "newVal": "/tickets"
+    "path": "$body[2].desc",
+    "oldVal": "Ticket #SO-TK-1796814169271 (Aditya Jakhar): Owner parity ticket",
+    "newVal": "Ticket #SO-TK-1796814169267 (Aditya Jakhar): Owner parity ticket"
   },
   {
-    "path": "$body[2].category",
+    "path": "$body[2].message",
+    "oldVal": "Ticket #SO-TK-1796814169271 (Aditya Jakhar): Owner parity ticket",
+    "newVal": "Ticket #SO-TK-1796814169267 (Aditya Jakhar): Owner parity ticket"
+  },
+  {
+    "path": "$body[3].category",
     "oldVal": "<MISSING>",
     "newVal": "campaign"
   },
   {
-    "path": "$body[2].desc",
-    "oldVal": "Ticket #SO-TK-1796805197616 (Aditya Jakhar): Owner parity ticket",
-    "newVal": "Use code PARITYOWN95829 to get discount on your next charge!"
+    "path": "$body[3].desc",
+    "oldVal": "Ticket #60e8d75a-e9cf-48ba-9d6a-3bfd8c60a11e (Harshit Saini): Charging Issue - Charger not starting",
+    "newVal": "Use code PARITYOWN68477 to get discount on your next charge!"
   },
   {
-    "path": "$body[2].isCampaign",
+    "path": "$body[3].isCampaign",
     "oldVal": "<MISSING>",
     "newVal": true
   },
   {
-    "path": "$body[2].message",
-    "oldVal": "Ticket #SO-TK-1796805197616 (Aditya Jakhar): Owner parity ticket",
-    "newVal": "Use code PARITYOWN95829 to get discount on your next charge!"
+    "path": "$body[3].message",
+    "oldVal": "Ticket #60e8d75a-e9cf-48ba-9d6a-3bfd8c60a11e (Harshit Saini): Charging Issue - Charger not starting",
+    "newVal": "Use code PARITYOWN68477 to get discount on your next charge!"
   },
   {
-    "path": "$body[2].route",
+    "path": "$body[3].route",
     "oldVal": "/tickets",
     "newVal": "/notifications"
   },
   {
-    "path": "$body[2].title",
-    "oldVal": "Station Owner Support Ticket",
-    "newVal": "🎉 New Special Offer: PARITYOWN95829"
+    "path": "$body[3].title",
+    "oldVal": "Support Ticket Alert",
+    "newVal": "🎉 New Special Offer: PARITYOWN68477"
   },
   {
-    "path": "$body[2].type",
+    "path": "$body[3].type",
     "oldVal": "support_ticket",
     "newVal": "offer"
   },
   {
-    "path": "$body[3].desc",
-    "oldVal": "Ticket #be6fdd9e-f8d9-454d-b320-5df0a17f658e (Harshit Saini): Charging Issue - Charger not starting",
-    "newVal": "Ticket #6e8ebfd2-9269-4abf-ae95-616ad5ca9a99 (Harshit Saini): Charging Issue - Charger not starting"
+    "path": "$body[4].desc",
+    "oldVal": "Charger CHG-240-01 on Station STN-JIGRO-240 is currently offline.",
+    "newVal": "Ticket #a79812f5-dca0-4a59-b013-4724022e2d04 (Harshit Saini): Charging Issue - Charger not starting"
   },
   {
-    "path": "$body[3].message",
-    "oldVal": "Ticket #be6fdd9e-f8d9-454d-b320-5df0a17f658e (Harshit Saini): Charging Issue - Charger not starting",
-    "newVal": "Ticket #6e8ebfd2-9269-4abf-ae95-616ad5ca9a99 (Harshit Saini): Charging Issue - Charger not starting"
+    "path": "$body[4].message",
+    "oldVal": "Charger CHG-240-01 on Station STN-JIGRO-240 is currently offline.",
+    "newVal": "Ticket #a79812f5-dca0-4a59-b013-4724022e2d04 (Harshit Saini): Charging Issue - Charger not starting"
+  },
+  {
+    "path": "$body[4].route",
+    "oldVal": "/network/chargers",
+    "newVal": "/tickets"
+  },
+  {
+    "path": "$body[4].title",
+    "oldVal": "Charger Fault Alert",
+    "newVal": "Support Ticket Alert"
+  },
+  {
+    "path": "$body[4].type",
+    "oldVal": "charger_fault",
+    "newVal": "support_ticket"
+  },
+  {
+    "path": "$body[5].category",
+    "oldVal": "campaign",
+    "newVal": "<MISSING>"
+  },
+  {
+    "path": "$body[5].desc",
+    "oldVal": "Station Owner (Quemby Heath) raised ticket #SO-TK-1796711072127: Charger Fault - Twest etst",
+    "newVal": "Charger CHG-240-01 on Station STN-JIGRO-240 is currently offline."
+  },
+  {
+    "path": "$body[5].isCampaign",
+    "oldVal": true,
+    "newVal": "<MISSING>"
+  },
+  {
+    "path": "$body[5].message",
+    "oldVal": "Station Owner (Quemby Heath) raised ticket #SO-TK-1796711072127: Charger Fault - Twest etst",
+    "newVal": "Charger CHG-240-01 on Station STN-JIGRO-240 is currently offline."
+  },
+  {
+    "path": "$body[5].route",
+    "oldVal": "/notifications",
+    "newVal": "/network/chargers"
+  },
+  {
+    "path": "$body[5].title",
+    "oldVal": "Station Owner Support Ticket",
+    "newVal": "Charger Fault Alert"
+  },
+  {
+    "path": "$body[5].type",
+    "oldVal": "support_ticket",
+    "newVal": "charger_fault"
+  },
+  {
+    "path": "$body[6].desc",
+    "oldVal": "Station Owner (Quemby Heath) raised ticket #SO-TK-1796709607297: Settlement Issue - Issue find\n",
+    "newVal": "Station Owner (Quemby Heath) raised ticket #SO-TK-1796711072127: Charger Fault - Twest etst"
   }
 ]
 ```
@@ -5222,8 +3160,8 @@ New Server: Express (`migrated`, port `28080`, DB `jakhar_parity_new`)
   },
   {
     "path": "$body.stationPerformance[1].commission",
-    "oldVal": 5.1,
-    "newVal": 9.3
+    "oldVal": 7,
+    "newVal": 9.9
   }
 ]
 ```
@@ -5232,6 +3170,11 @@ New Server: Express (`migrated`, port `28080`, DB `jakhar_parity_new`)
 - Old status: `200` | New status: `200`
 ```json
 [
+  {
+    "path": "$body.length",
+    "oldVal": 6,
+    "newVal": 7
+  },
   {
     "path": "$body[0].actionLabel",
     "oldVal": "<MISSING>",
@@ -5245,12 +3188,12 @@ New Server: Express (`migrated`, port `28080`, DB `jakhar_parity_new`)
   {
     "path": "$body[0].description",
     "oldVal": "Testing stubbed FCM & notification dispatch",
-    "newVal": "Use code PARITYOWN95829 to get discount on your next charge!"
+    "newVal": "Use code PARITYOWN68477 to get discount on your next charge!"
   },
   {
     "path": "$body[0].message",
     "oldVal": "<MISSING>",
-    "newVal": "Use code PARITYOWN95829 to get discount on your next charge!"
+    "newVal": "Use code PARITYOWN68477 to get discount on your next charge!"
   },
   {
     "path": "$body[0].tenantId",
@@ -5260,7 +3203,7 @@ New Server: Express (`migrated`, port `28080`, DB `jakhar_parity_new`)
   {
     "path": "$body[0].title",
     "oldVal": "Parity Push Broadcast",
-    "newVal": "🎉 New Special Offer: PARITYOWN95829"
+    "newVal": "🎉 New Special Offer: PARITYOWN68477"
   },
   {
     "path": "$body[0].type",
@@ -5283,14 +3226,29 @@ New Server: Express (`migrated`, port `28080`, DB `jakhar_parity_new`)
     "newVal": null
   },
   {
+    "path": "$body[1].description",
+    "oldVal": "Nitin Soni gave a 5-star review for Jigro 240kW EV Station.",
+    "newVal": "Testing stubbed FCM & notification dispatch"
+  },
+  {
     "path": "$body[1].message",
     "oldVal": "<MISSING>",
-    "newVal": "Nitin Soni gave a 5-star review for Jigro 240kW EV Station."
+    "newVal": "Testing stubbed FCM & notification dispatch"
   },
   {
     "path": "$body[1].tenantId",
     "oldVal": "<MISSING>",
     "newVal": null
+  },
+  {
+    "path": "$body[1].title",
+    "oldVal": "New Review",
+    "newVal": "Parity Push Broadcast"
+  },
+  {
+    "path": "$body[1].type",
+    "oldVal": "review",
+    "newVal": "Push"
   },
   {
     "path": "$body[1].userId",
@@ -5325,17 +3283,22 @@ New Server: Express (`migrated`, port `28080`, DB `jakhar_parity_new`)
   {
     "path": "$body[3].actionLabel",
     "oldVal": "<MISSING>",
-    "newVal": "View Ticket"
+    "newVal": null
   },
   {
     "path": "$body[3].actionRef",
     "oldVal": "<MISSING>",
-    "newVal": "/help-support"
+    "newVal": null
+  },
+  {
+    "path": "$body[3].description",
+    "oldVal": "Support ticket #SO-TK-1796711072127 (Charger Fault - Twest etst) has been marked as Resolved by Support Admin.",
+    "newVal": "Nitin Soni gave a 5-star review for Jigro 240kW EV Station."
   },
   {
     "path": "$body[3].message",
     "oldVal": "<MISSING>",
-    "newVal": "Support ticket #SO-TK-1796711072127 (Charger Fault - Twest etst) has been marked as Resolved by Support Admin."
+    "newVal": "Nitin Soni gave a 5-star review for Jigro 240kW EV Station."
   },
   {
     "path": "$body[3].tenantId",
@@ -5346,420 +3309,6 @@ New Server: Express (`migrated`, port `28080`, DB `jakhar_parity_new`)
     "path": "$body[3].userId",
     "oldVal": "<MISSING>",
     "newVal": "OWN-613"
-  },
-  {
-    "path": "$body[4].actionLabel",
-    "oldVal": "<MISSING>",
-    "newVal": "View Ticket"
-  },
-  {
-    "path": "$body[4].actionRef",
-    "oldVal": "<MISSING>",
-    "newVal": "/help-support"
-  },
-  {
-    "path": "$body[4].message",
-    "oldVal": "<MISSING>",
-    "newVal": "Support ticket #SO-TK-1796708943516 (Charger Fault - Charger Fault) has been marked as Resolved by Support Admin."
-  },
-  {
-    "path": "$body[4].tenantId",
-    "oldVal": "<MISSING>",
-    "newVal": null
-  },
-  {
-    "path": "$body[4].userId",
-    "oldVal": "<MISSING>",
-    "newVal": "OWN-613"
-  }
-]
-```
-
-### Group10 GET /data/superadmin/approvals (`GET /data/superadmin/approvals` — Group10/InventoryGET)
-- Old status: `200` | New status: `200`
-```json
-[
-  {
-    "path": "$body",
-    "oldVal": {
-      "genericApprovals": [],
-      "refunds": [],
-      "stations": [
-        {
-          "address": null,
-          "adminCommissionType": "PERCENTAGE",
-          "adminId": "ADM-304",
-          "adminPerKwhRate": 0,
-          "agreementReference": null,
-          "availableSlots": 0,
-          "changeRequestNote": null,
-          "city": null,
-          "closeTime": null,
-          "cmsCommissionRate": 5,
-          "connectorTypes": null,
-          "contactNumber": null,
-          "convenienceFee": 11,
-          "convenienceFeeType": "fixed",
-          "createdAt": "<VOLATILE:string>",
-          "currency": "INR",
-          "customAdminRate": 6,
-          "customConvenienceFee": 11,
-          "customConvenienceFeeBeneficiary": "superadmin",
-          "customConvenienceFeeType": "fixed",
-          "customGatewayRate": 1.4,
-          "customSessionFee": 17,
-          "customSessionFeeBeneficiary": "superadmin",
-          "customSessionFeeType": "fixed",
-          "customSuperAdminRate": 9,
-          "facilities": null,
-          "gstPercent": 18,
-          "hasCustomCommission": true,
-          "hasCustomConvenienceFee": true,
-          "hasCustomSessionFee": true,
-          "id": "<VOLATILE_ID:string>",
-          "image": null,
-          "isFastCharging": false,
-          "isOpen": true,
-          "landOwnerId": "LND-797074",
-          "landOwnerType": "JAKHAR",
-          "landRentAmount": 2.4,
-          "landRentBasis": "PERCENT_REVENUE",
-          "landRentCollectionRole": "AGENT",
-          "lat": null,
-          "lng": null,
-          "maxPower": 0,
-          "name": "Third Station",
-          "openTime": null,
-          "ownerId": "OWN-3618",
-          "ownershipModel": "MODEL_C",
-          "parkingFeePerHour": 20,
-          "pincode": null,
-          "platformCommission": 9,
-          "priceAC": 12,
-          "priceDC": 18,
-          "pricePerUnit": 19,
-          "rating": 0,
-          "rejectionReason": null,
-          "revenue": 0,
-          "reviewCount": 0,
-          "sacCode": "998714",
-          "sector": null,
-          "sessionFee": 17,
-          "sessionFeeType": "fixed",
-          "state": null,
-          "stationOwnerShare": null,
-          "stationOwnerType": "JAKHAR",
-          "status": "pending",
-          "superAdminCommissionType": "PERCENTAGE",
-          "superAdminPerKwhRate": 0,
-          "tariffPlanId": null,
-          "tenantId": null,
-          "totalChargers": 0,
-          "totalSlots": 20,
-          "updatedAt": "<VOLATILE:string>",
-          "uptime": "<VOLATILE:number>"
-        }
-      ],
-      "wallets": [
-        {
-          "amount": 100,
-          "category": "topup",
-          "createdAt": "<VOLATILE:string>",
-          "description": "PayU top-up initiated ₹100.00",
-          "id": "<VOLATILE_ID:string>",
-          "paymentMode": null,
-          "reference": "wtu802221889bcc4c35a4d7",
-          "status": "Pending",
-          "tenantId": null,
-          "title": "Wallet Top-Up (PayU)",
-          "type": "credit",
-          "updatedAt": "<VOLATILE:string>",
-          "userId": "4ce3b644-4ac7-4334-9e3a-037fe0eb4503"
-        },
-        {
-          "amount": 9999,
-          "category": "topup",
-          "createdAt": "<VOLATILE:string>",
-          "description": "PayU top-up initiated ₹9999.00",
-          "id": "<VOLATILE_ID:string>",
-          "paymentMode": null,
-          "reference": "wtu9c3dc364e5164367bd6f",
-          "status": "Pending",
-          "tenantId": null,
-          "title": "Wallet Top-Up (PayU)",
-          "type": "credit",
-          "updatedAt": "<VOLATILE:string>",
-          "userId": "ea698f1d-09fe-430a-8874-6cb4c233ae54"
-        },
-        {
-          "amount": 1000,
-          "category": "topup",
-          "createdAt": "<VOLATILE:string>",
-          "description": "PayU top-up initiated ₹1000.00",
-          "id": "<VOLATILE_ID:string>",
-          "paymentMode": null,
-          "reference": "wtuba903dc3dc1c420db7e1",
-          "status": "Pending",
-          "tenantId": null,
-          "title": "Wallet Top-Up (PayU)",
-          "type": "credit",
-          "updatedAt": "<VOLATILE:string>",
-          "userId": "39484eae-67d2-4284-836e-535668cfd83e"
-        },
-        {
-          "amount": 500,
-          "category": "topup",
-          "createdAt": "<VOLATILE:string>",
-          "description": "PayU top-up initiated ₹500.00",
-          "id": "<VOLATILE_ID:string>",
-          "paymentMode": null,
-          "reference": "wtu1d9b195edd274481bdb0",
-          "status": "Pending",
-          "tenantId": null,
-          "title": "Wallet Top-Up (PayU)",
-          "type": "credit",
-          "updatedAt": "<VOLATILE:string>",
-          "userId": "39484eae-67d2-4284-836e-535668cfd83e"
-        },
-        {
-          "amount": 10,
-          "category": "topup",
-          "createdAt": "<VOLATILE:string>",
-          "description": "PayU top-up initiated ₹10.00",
-          "id": "<VOLATILE_ID:string>",
-          "paymentMode": null,
-          "reference": "wtu7e2e188bb4bd4f449b32",
-          "status": "Pending",
-          "tenantId": null,
-          "title": "Wallet Top-Up (PayU)",
-          "type": "credit",
-          "updatedAt": "<VOLATILE:string>",
-          "userId": "39484eae-67d2-4284-836e-535668cfd83e"
-        },
-        {
-          "amount": 1000,
-          "category": "topup",
-          "createdAt": "<VOLATILE:string>",
-          "description": "PayU top-up initiated ₹1000.00",
-          "id": "<VOLATILE_ID:string>",
-          "paymentMode": null,
-          "reference": "wtubdb6b839f93a44cfbf1a",
-          "status": "Pending",
-          "tenantId": null,
-          "title": "Wallet Top-Up (PayU)",
-          "type": "credit",
-          "updatedAt": "<VOLATILE:string>",
-          "userId": "39484eae-67d2-4284-836e-535668cfd83e"
-        },
-        {
-          "amount": 1000,
-          "category": "topup",
-          "createdAt": "<VOLATILE:string>",
-          "description": "PayU top-up initiated ₹1000.00",
-          "id": "<VOLATILE_ID:string>",
-          "paymentMode": null,
-          "reference": "wtu82813e3b93b24d26a48d",
-          "status": "Pending",
-          "tenantId": null,
-          "title": "Wallet Top-Up (PayU)",
-          "type": "credit",
-          "updatedAt": "<VOLATILE:string>",
-          "userId": "39484eae-67d2-4284-836e-535668cfd83e"
-        },
-        {
-          "amount": 10,
-          "category": "topup",
-          "createdAt": "<VOLATILE:string>",
-          "description": "PayU top-up initiated ₹10.00",
-          "id": "<VOLATILE_ID:string>",
-          "paymentMode": null,
-          "reference": "wtuc418230120d04c10995e",
-          "status": "Pending",
-          "tenantId": null,
-          "title": "Wallet Top-Up (PayU)",
-          "type": "credit",
-          "updatedAt": "<VOLATILE:string>",
-          "userId": "39484eae-67d2-4284-836e-535668cfd83e"
-        },
-        {
-          "amount": 1,
-          "category": "topup",
-          "createdAt": "<VOLATILE:string>",
-          "description": "PayU top-up initiated ₹1.00",
-          "id": "<VOLATILE_ID:string>",
-          "paymentMode": null,
-          "reference": "wtudf43cc5dc587415cb2db",
-          "status": "Pending",
-          "tenantId": null,
-          "title": "Wallet Top-Up (PayU)",
-          "type": "credit",
-          "updatedAt": "<VOLATILE:string>",
-          "userId": "39484eae-67d2-4284-836e-535668cfd83e"
-        },
-        {
-          "amount": 1,
-          "category": "topup",
-          "createdAt": "<VOLATILE:string>",
-          "description": "PayU top-up initiated ₹1.00",
-          "id": "<VOLATILE_ID:string>",
-          "paymentMode": null,
-          "reference": "wtuf28cbcbcca904fcabfd4",
-          "status": "Pending",
-          "tenantId": null,
-          "title": "Wallet Top-Up (PayU)",
-          "type": "credit",
-          "updatedAt": "<VOLATILE:string>",
-          "userId": "39484eae-67d2-4284-836e-535668cfd83e"
-        },
-        {
-          "amount": 1,
-          "category": "topup",
-          "createdAt": "<VOLATILE:string>",
-          "description": "Wallet top-up via PayU (₹1.00)",
-          "id": "<VOLATILE_ID:string>",
-          "paymentMode": null,
-          "reference": "wtu77619115cb4b4847add7",
-          "status": "Pending",
-          "tenantId": null,
-          "title": "Wallet Top-Up",
-          "type": "credit",
-          "updatedAt": "<VOLATILE:string>",
-          "userId": "39484eae-67d2-4284-836e-535668cfd83e"
-        },
-        {
-          "amount": 150,
-          "category": "topup",
-          "createdAt": "<VOLATILE:string>",
-          "description": "PayU top-up initiated ₹150.00",
-          "id": "<VOLATILE_ID:string>",
-          "paymentMode": "PayU",
-          "reference": "wtu0e94110d05bf4bc0b7b0",
-          "status": "Pending",
-          "tenantId": null,
-          "title": "Wallet Top-Up (PayU)",
-          "type": "credit",
-          "updatedAt": "<VOLATILE:string>",
-          "userId": "4d069cf8-3b5f-4457-9187-bbbaecc054c0"
-        },
-        {
-          "amount": 120,
-          "category": "topup",
-          "createdAt": "<VOLATILE:string>",
-          "description": "Wallet top-up via PayU (₹120.00)",
-          "id": "<VOLATILE_ID:string>",
-          "paymentMode": null,
-          "reference": "wtu3c92cd91c6064ae78291",
-          "status": "Pending",
-          "tenantId": null,
-          "title": "Wallet Top-Up",
-          "type": "credit",
-          "updatedAt": "<VOLATILE:string>",
-          "userId": "4d069cf8-3b5f-4457-9187-bbbaecc054c0"
-        }
-      ]
-    },
-    "newVal": [
-      {
-        "address": null,
-        "adminCommissionType": "PERCENTAGE",
-        "adminId": "ADM-304",
-        "adminPerKwhRate": 0,
-        "agreementReference": null,
-        "availableSlots": 0,
-        "changeRequestNote": null,
-        "city": null,
-        "closeTime": null,
-        "cmsCommissionRate": 5,
-        "connectorTypes": null,
-        "contactNumber": null,
-        "convenienceFee": 11,
-        "convenienceFeeType": "fixed",
-        "createdAt": "<VOLATILE:string>",
-        "currency": "INR",
-        "customAdminRate": 6,
-        "customConvenienceFee": 11,
-        "customConvenienceFeeBeneficiary": "superadmin",
-        "customConvenienceFeeType": "fixed",
-        "customGatewayRate": 1.4,
-        "customSessionFee": 17,
-        "customSessionFeeBeneficiary": "superadmin",
-        "customSessionFeeType": "fixed",
-        "customSuperAdminRate": 9,
-        "facilities": null,
-        "gstPercent": 18,
-        "hasCustomCommission": true,
-        "hasCustomConvenienceFee": true,
-        "hasCustomSessionFee": true,
-        "id": "<VOLATILE_ID:string>",
-        "image": null,
-        "isFastCharging": false,
-        "isOpen": true,
-        "landOwnerId": "LND-797074",
-        "landOwnerType": "JAKHAR",
-        "landRentAmount": 2.4,
-        "landRentBasis": "PERCENT_REVENUE",
-        "landRentCollectionRole": "AGENT",
-        "lat": null,
-        "lng": null,
-        "maxPower": 0,
-        "name": "Third Station",
-        "openTime": null,
-        "ownerId": "OWN-3618",
-        "ownershipModel": "MODEL_C",
-        "parkingFeePerHour": 20,
-        "pincode": null,
-        "platformCommission": 9,
-        "priceAC": 12,
-        "priceDC": 18,
-        "pricePerUnit": 19,
-        "priority": "High",
-        "rating": 0,
-        "rejectionReason": null,
-        "requestType": "station",
-        "revenue": 0,
-        "reviewCount": 0,
-        "sacCode": "998714",
-        "sector": null,
-        "sessionFee": 17,
-        "sessionFeeType": "fixed",
-        "state": null,
-        "stationOwnerShare": null,
-        "stationOwnerType": "JAKHAR",
-        "status": "pending",
-        "submittedBy": "OWN-3618",
-        "summary": "Station Onboarding: Third Station (null)",
-        "superAdminCommissionType": "PERCENTAGE",
-        "superAdminPerKwhRate": 0,
-        "tariffPlanId": null,
-        "tenantId": null,
-        "totalChargers": 0,
-        "totalSlots": 20,
-        "updatedAt": "<VOLATILE:string>",
-        "uptime": "<VOLATILE:number>"
-      },
-      {
-        "amount": 150,
-        "completedAt": null,
-        "createdAt": "<VOLATILE:string>",
-        "failureReason": null,
-        "gatewayRef": "Not Found",
-        "id": "<VOLATILE_ID:string>",
-        "paymentGateway": "payu",
-        "paymentMethod": "payu",
-        "paymentMethodId": null,
-        "paymentMethodLabel": "PayU",
-        "priority": "Low",
-        "requestType": "wallet",
-        "status": "pending",
-        "submittedBy": "Harshit Saini",
-        "summary": "Wallet top-up of ₹150 via payu — Status: pending",
-        "tenantId": null,
-        "updatedAt": "<VOLATILE:string>",
-        "upiId": null,
-        "userId": "4d069cf8-3b5f-4457-9187-bbbaecc054c0",
-        "walletTransactionId": null
-      }
-    ]
   }
 ]
 ```
@@ -6316,7 +3865,7 @@ New Server: Express (`migrated`, port `28080`, DB `jakhar_parity_new`)
     "oldVal": [
       {
         "cost": "₹480",
-        "date": "2026-12-09T07:33:25.794Z",
+        "date": "2026-12-09T10:02:55.782Z",
         "duration": "45 min",
         "energy": "32 kWh",
         "id": "<VOLATILE_ID:string>",
@@ -6325,7 +3874,7 @@ New Server: Express (`migrated`, port `28080`, DB `jakhar_parity_new`)
       },
       {
         "cost": "₹225",
-        "date": "2026-12-09T06:33:25.794Z",
+        "date": "2026-12-09T09:02:55.782Z",
         "duration": "20 min",
         "energy": "15 kWh",
         "id": "<VOLATILE_ID:string>",
@@ -6334,7 +3883,7 @@ New Server: Express (`migrated`, port `28080`, DB `jakhar_parity_new`)
       },
       {
         "cost": "₹675",
-        "date": "2026-12-09T04:33:25.794Z",
+        "date": "2026-12-09T07:02:55.782Z",
         "duration": "60 min",
         "energy": "45 kWh",
         "id": "<VOLATILE_ID:string>",
@@ -7508,13 +5057,13 @@ New Server: Express (`migrated`, port `28080`, DB `jakhar_parity_new`)
   },
   {
     "path": "$body[0].date",
-    "oldVal": "2026-12-09T08:33:17.616Z",
+    "oldVal": "2026-12-09T11:02:49.272Z",
     "newVal": "<MISSING>"
   },
   {
     "path": "$body[0].description",
     "oldVal": "Owner parity ticket",
-    "newVal": "New support ticket #SO-TK-1796805197622 raised"
+    "newVal": "New support ticket #SO-TK-1796814169267 raised"
   },
   {
     "path": "$body[0].id",
@@ -7523,7 +5072,7 @@ New Server: Express (`migrated`, port `28080`, DB `jakhar_parity_new`)
   },
   {
     "path": "$body[0].title",
-    "oldVal": "Ticket SO-TK-1796805197616 - open",
+    "oldVal": "Ticket SO-TK-1796814169271 - open",
     "newVal": "<MISSING>"
   },
   {
@@ -7575,13 +5124,13 @@ New Server: Express (`migrated`, port `28080`, DB `jakhar_parity_new`)
   },
   {
     "path": "$body[1].date",
-    "oldVal": "2026-12-09T08:33:10.146Z",
+    "oldVal": "2026-12-09T11:02:44.077Z",
     "newVal": "<MISSING>"
   },
   {
     "path": "$body[1].description",
     "oldVal": "Charging Issue - Charger not starting",
-    "newVal": "New support ticket #6e8ebfd2-9269-4abf-ae95-616ad5ca9a99 raised"
+    "newVal": "New support ticket #a79812f5-dca0-4a59-b013-4724022e2d04 raised"
   },
   {
     "path": "$body[1].id",
@@ -7590,7 +5139,7 @@ New Server: Express (`migrated`, port `28080`, DB `jakhar_parity_new`)
   },
   {
     "path": "$body[1].title",
-    "oldVal": "Ticket be6fdd9e-f8d9-454d-b320-5df0a17f658e - open",
+    "oldVal": "Ticket 60e8d75a-e9cf-48ba-9d6a-3bfd8c60a11e - open",
     "newVal": "<MISSING>"
   },
   {
@@ -8024,7 +5573,7 @@ New Server: Express (`migrated`, port `28080`, DB `jakhar_parity_new`)
   },
   {
     "path": "$body.kpis.weekly",
-    "oldVal": 4044.13,
+    "oldVal": 3844.32,
     "newVal": 3358.96
   },
   {
@@ -8126,8 +5675,8 @@ New Server: Express (`migrated`, port `28080`, DB `jakhar_parity_new`)
   },
   {
     "path": "$body[0].description",
-    "oldVal": "PayU payout transfer of ₹100 — ref: po_da3fe3b68f54478c8655",
-    "newVal": "PayU payout transfer of ₹100 — ref: po_ad326f557f854e4e9016"
+    "oldVal": "PayU payout transfer of ₹100 — ref: po_0789bf3d8d6b4c5a9845",
+    "newVal": "PayU payout transfer of ₹100 — ref: po_3d13b62d03ce40d88721"
   },
   {
     "path": "$body[0].email",
@@ -8141,8 +5690,8 @@ New Server: Express (`migrated`, port `28080`, DB `jakhar_parity_new`)
   },
   {
     "path": "$body[0].reference",
-    "oldVal": "po_da3fe3b68f54478c8655",
-    "newVal": "po_ad326f557f854e4e9016"
+    "oldVal": "po_0789bf3d8d6b4c5a9845",
+    "newVal": "po_3d13b62d03ce40d88721"
   },
   {
     "path": "$body[0].userAvatar",
@@ -8186,8 +5735,8 @@ New Server: Express (`migrated`, port `28080`, DB `jakhar_parity_new`)
   },
   {
     "path": "$body[2].reference",
-    "oldVal": "wtu3c92cd91c6064ae78291",
-    "newVal": "wtu1e75f5b7c0654422a9af"
+    "oldVal": "wtu674900f8cdd747c8a221",
+    "newVal": "wtu33e81ca23f36478fa7b8"
   },
   {
     "path": "$body[2].userAvatar",
@@ -8211,8 +5760,8 @@ New Server: Express (`migrated`, port `28080`, DB `jakhar_parity_new`)
   },
   {
     "path": "$body[3].reference",
-    "oldVal": "wtu0e94110d05bf4bc0b7b0",
-    "newVal": "wtuf1d3dcaae5414b3a84af"
+    "oldVal": "wtu33728c83a6e64c3e9b9e",
+    "newVal": "wtu01381d4fd0de450287bd"
   },
   {
     "path": "$body[3].userAvatar",
@@ -8294,74 +5843,129 @@ New Server: Express (`migrated`, port `28080`, DB `jakhar_parity_new`)
 ```json
 [
   {
-    "path": "$body[1].category",
-    "oldVal": "campaign",
-    "newVal": "<MISSING>"
+    "path": "$body.length",
+    "oldVal": 10,
+    "newVal": 11
   },
   {
     "path": "$body[1].desc",
-    "oldVal": "Station Owner (Aditya Jakhar) raised ticket #SO-TK-1796805197616: Owner parity ticket",
-    "newVal": "Ticket #SO-TK-1796805197622 (Aditya Jakhar): Owner parity ticket"
-  },
-  {
-    "path": "$body[1].isCampaign",
-    "oldVal": true,
-    "newVal": "<MISSING>"
+    "oldVal": "Station Owner (Aditya Jakhar) raised ticket #SO-TK-1796814169271: Owner parity ticket",
+    "newVal": "Station Owner (Aditya Jakhar) raised ticket #SO-TK-1796814169267: Owner parity ticket"
   },
   {
     "path": "$body[1].message",
-    "oldVal": "Station Owner (Aditya Jakhar) raised ticket #SO-TK-1796805197616: Owner parity ticket",
-    "newVal": "Ticket #SO-TK-1796805197622 (Aditya Jakhar): Owner parity ticket"
+    "oldVal": "Station Owner (Aditya Jakhar) raised ticket #SO-TK-1796814169271: Owner parity ticket",
+    "newVal": "Station Owner (Aditya Jakhar) raised ticket #SO-TK-1796814169267: Owner parity ticket"
   },
   {
-    "path": "$body[1].route",
-    "oldVal": "/notifications",
-    "newVal": "/tickets"
+    "path": "$body[2].desc",
+    "oldVal": "Ticket #SO-TK-1796814169271 (Aditya Jakhar): Owner parity ticket",
+    "newVal": "Ticket #SO-TK-1796814169267 (Aditya Jakhar): Owner parity ticket"
   },
   {
-    "path": "$body[2].category",
+    "path": "$body[2].message",
+    "oldVal": "Ticket #SO-TK-1796814169271 (Aditya Jakhar): Owner parity ticket",
+    "newVal": "Ticket #SO-TK-1796814169267 (Aditya Jakhar): Owner parity ticket"
+  },
+  {
+    "path": "$body[3].category",
     "oldVal": "<MISSING>",
     "newVal": "campaign"
   },
   {
-    "path": "$body[2].desc",
-    "oldVal": "Ticket #SO-TK-1796805197616 (Aditya Jakhar): Owner parity ticket",
-    "newVal": "Use code PARITYOWN95829 to get discount on your next charge!"
+    "path": "$body[3].desc",
+    "oldVal": "Ticket #60e8d75a-e9cf-48ba-9d6a-3bfd8c60a11e (Harshit Saini): Charging Issue - Charger not starting",
+    "newVal": "Use code PARITYOWN68477 to get discount on your next charge!"
   },
   {
-    "path": "$body[2].isCampaign",
+    "path": "$body[3].isCampaign",
     "oldVal": "<MISSING>",
     "newVal": true
   },
   {
-    "path": "$body[2].message",
-    "oldVal": "Ticket #SO-TK-1796805197616 (Aditya Jakhar): Owner parity ticket",
-    "newVal": "Use code PARITYOWN95829 to get discount on your next charge!"
+    "path": "$body[3].message",
+    "oldVal": "Ticket #60e8d75a-e9cf-48ba-9d6a-3bfd8c60a11e (Harshit Saini): Charging Issue - Charger not starting",
+    "newVal": "Use code PARITYOWN68477 to get discount on your next charge!"
   },
   {
-    "path": "$body[2].route",
+    "path": "$body[3].route",
     "oldVal": "/tickets",
     "newVal": "/notifications"
   },
   {
-    "path": "$body[2].title",
-    "oldVal": "Station Owner Support Ticket",
-    "newVal": "🎉 New Special Offer: PARITYOWN95829"
+    "path": "$body[3].title",
+    "oldVal": "Support Ticket Alert",
+    "newVal": "🎉 New Special Offer: PARITYOWN68477"
   },
   {
-    "path": "$body[2].type",
+    "path": "$body[3].type",
     "oldVal": "support_ticket",
     "newVal": "offer"
   },
   {
-    "path": "$body[3].desc",
-    "oldVal": "Ticket #be6fdd9e-f8d9-454d-b320-5df0a17f658e (Harshit Saini): Charging Issue - Charger not starting",
-    "newVal": "Ticket #6e8ebfd2-9269-4abf-ae95-616ad5ca9a99 (Harshit Saini): Charging Issue - Charger not starting"
+    "path": "$body[4].desc",
+    "oldVal": "Charger CHG-240-01 on Station STN-JIGRO-240 is currently offline.",
+    "newVal": "Ticket #a79812f5-dca0-4a59-b013-4724022e2d04 (Harshit Saini): Charging Issue - Charger not starting"
   },
   {
-    "path": "$body[3].message",
-    "oldVal": "Ticket #be6fdd9e-f8d9-454d-b320-5df0a17f658e (Harshit Saini): Charging Issue - Charger not starting",
-    "newVal": "Ticket #6e8ebfd2-9269-4abf-ae95-616ad5ca9a99 (Harshit Saini): Charging Issue - Charger not starting"
+    "path": "$body[4].message",
+    "oldVal": "Charger CHG-240-01 on Station STN-JIGRO-240 is currently offline.",
+    "newVal": "Ticket #a79812f5-dca0-4a59-b013-4724022e2d04 (Harshit Saini): Charging Issue - Charger not starting"
+  },
+  {
+    "path": "$body[4].route",
+    "oldVal": "/network/chargers",
+    "newVal": "/tickets"
+  },
+  {
+    "path": "$body[4].title",
+    "oldVal": "Charger Fault Alert",
+    "newVal": "Support Ticket Alert"
+  },
+  {
+    "path": "$body[4].type",
+    "oldVal": "charger_fault",
+    "newVal": "support_ticket"
+  },
+  {
+    "path": "$body[5].category",
+    "oldVal": "campaign",
+    "newVal": "<MISSING>"
+  },
+  {
+    "path": "$body[5].desc",
+    "oldVal": "Station Owner (Quemby Heath) raised ticket #SO-TK-1796711072127: Charger Fault - Twest etst",
+    "newVal": "Charger CHG-240-01 on Station STN-JIGRO-240 is currently offline."
+  },
+  {
+    "path": "$body[5].isCampaign",
+    "oldVal": true,
+    "newVal": "<MISSING>"
+  },
+  {
+    "path": "$body[5].message",
+    "oldVal": "Station Owner (Quemby Heath) raised ticket #SO-TK-1796711072127: Charger Fault - Twest etst",
+    "newVal": "Charger CHG-240-01 on Station STN-JIGRO-240 is currently offline."
+  },
+  {
+    "path": "$body[5].route",
+    "oldVal": "/notifications",
+    "newVal": "/network/chargers"
+  },
+  {
+    "path": "$body[5].title",
+    "oldVal": "Station Owner Support Ticket",
+    "newVal": "Charger Fault Alert"
+  },
+  {
+    "path": "$body[5].type",
+    "oldVal": "support_ticket",
+    "newVal": "charger_fault"
+  },
+  {
+    "path": "$body[6].desc",
+    "oldVal": "Station Owner (Quemby Heath) raised ticket #SO-TK-1796709607297: Settlement Issue - Issue find\n",
+    "newVal": "Station Owner (Quemby Heath) raised ticket #SO-TK-1796711072127: Charger Fault - Twest etst"
   }
 ]
 ```
@@ -8544,8 +6148,8 @@ New Server: Express (`migrated`, port `28080`, DB `jakhar_parity_new`)
   },
   {
     "path": "$body[0].date",
-    "oldVal": "2026-12-09T08:33:10.326Z",
-    "newVal": "2026-12-09T08:33:10.285Z"
+    "oldVal": "2026-12-09T11:02:44.261Z",
+    "newVal": "2026-12-09T11:02:44.221Z"
   },
   {
     "path": "$body[0].details",
@@ -9282,35 +6886,34 @@ New Server: Express (`migrated`, port `28080`, DB `jakhar_parity_new`)
     "newVal": "English (IN)"
   },
   {
-    "path": "$body.gstRate",
-    "oldVal": "<MISSING>",
-    "newVal": 18
-  },
-  {
     "path": "$body.logoUrl",
     "oldVal": "<MISSING>",
     "newVal": "https://cdn.jakharpower.in/logo.svg"
   },
   {
-    "path": "$body.maintenanceMode",
+    "path": "$body.name",
+    "oldVal": "Fuzz 388",
+    "newVal": "<MISSING>"
+  },
+  {
+    "path": "$body.notes",
+    "oldVal": "parity-fuzz",
+    "newVal": "<MISSING>"
+  },
+  {
+    "path": "$body.otpExpiry",
     "oldVal": "<MISSING>",
-    "newVal": false
+    "newVal": "60"
   },
   {
-    "path": "$body.notifications",
-    "oldVal": {
-      "emailEnabled": true,
-      "smsEnabled": false
-    },
-    "newVal": "<MISSING>"
+    "path": "$body.otpLength",
+    "oldVal": "<MISSING>",
+    "newVal": "6"
   },
   {
-    "path": "$body.platform",
-    "oldVal": {
-      "maintenanceMode": false,
-      "version": "1.0.0"
-    },
-    "newVal": "<MISSING>"
+    "path": "$body.passwordMinLength",
+    "oldVal": "<MISSING>",
+    "newVal": "10"
   },
   {
     "path": "$body.platformName",
@@ -9318,11 +6921,13 @@ New Server: Express (`migrated`, port `28080`, DB `jakhar_parity_new`)
     "newVal": "Jakhar's Power Point"
   },
   {
-    "path": "$body.pricing",
-    "oldVal": {
-      "baseFee": 5,
-      "margin": 10
-    },
+    "path": "$body.sessionTimeout",
+    "oldVal": "<MISSING>",
+    "newVal": "30"
+  },
+  {
+    "path": "$body.status",
+    "oldVal": "active",
     "newVal": "<MISSING>"
   },
   {
@@ -9334,6 +6939,11 @@ New Server: Express (`migrated`, port `28080`, DB `jakhar_parity_new`)
     "path": "$body.timeZone",
     "oldVal": "<MISSING>",
     "newVal": "Asia/Kolkata (IST)"
+  },
+  {
+    "path": "$body.value",
+    "oldVal": "test",
+    "newVal": "<MISSING>"
   }
 ]
 ```
@@ -10393,7 +8003,7 @@ New Server: Express (`migrated`, port `28080`, DB `jakhar_parity_new`)
   },
   {
     "path": "$body[0].d",
-    "oldVal": "2026-12-09T08:33:17.741Z",
+    "oldVal": "2026-12-09T11:02:49.391Z",
     "newVal": "2026-09-17T05:31:37.842Z"
   },
   {
@@ -10642,14 +8252,9 @@ New Server: Express (`migrated`, port `28080`, DB `jakhar_parity_new`)
 ```json
 [
   {
-    "path": "$headers.content-type",
-    "oldVal": "text/html",
-    "newVal": "application/json"
-  },
-  {
     "path": "$text",
     "oldVal": "\n<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n  <meta charset=\"UTF-8\">\n  <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">\n  <title>PayU Payout — Interactive Testing Dashboard</title>\n  <link rel=\"preconnect\" href=\"https://fonts.googleapis.com\">\n  <link rel=\"preconnect\" href=\"https:/",
-    "newVal": "{\"status\":\"payout-test-ready\"}"
+    "newVal": "<!DOCTYPE html>\n<html lang=\"en\">\n<head><meta charset=\"UTF-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\"><title>PayU Payout — Interactive Testing Dashboard</title></head>\n<body><h1>PayU Payout Interactive Testing Dashboard</h1><p>Use /data/ev/payu/payout/* endpoints to test"
   }
 ]
 ```
@@ -10659,14 +8264,9 @@ New Server: Express (`migrated`, port `28080`, DB `jakhar_parity_new`)
 ```json
 [
   {
-    "path": "$headers.content-type",
-    "oldVal": "text/html",
-    "newVal": "application/json"
-  },
-  {
     "path": "$text",
     "oldVal": "\n<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n  <meta charset=\"UTF-8\">\n  <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">\n  <title>PayU Payment Gateway — Interactive Tester</title>\n  <link rel=\"preconnect\" href=\"https://fonts.googleapis.com\">\n  <link rel=\"preconnect\" href=\"https://f",
-    "newVal": "{\"status\":\"payu-test-ready\"}"
+    "newVal": "<!DOCTYPE html>\n<html lang=\"en\">\n<head><meta charset=\"UTF-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\"><title>PayU Payment Gateway — Interactive Tester</title></head>\n<body><h1>PayU Payment Gateway Interactive Tester</h1><p>Use /data/ev/payu/initiate to test sandbox check"
   }
 ]
 ```
