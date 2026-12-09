@@ -17,7 +17,7 @@ export async function sendSms(number, message, templateId) {
   const senderId = process.env.SMS_SENDER_ID || 'JIGTEC';
 
   if (!apiKey) {
-    console.error('[sendSms] SMS_API_KEY is not configured; cannot dispatch SMS OTP.');
+    console.error('[sendSms] SMS_API_KEY is not configured in .env; cannot dispatch SMS OTP.');
     return {
       ErrorCode: '999',
       ErrorMessage: 'SMS_API_KEY is not configured',
@@ -34,7 +34,7 @@ export async function sendSms(number, message, templateId) {
   });
 
   try {
-    const response = await fetch(`${baseUrl}?${params.toString()}`, { method: 'GET' });
+    const response = await fetch(`${baseUrl}?${params.toString()}`, { method: 'GET', signal: AbortSignal.timeout(8000) });
     const responseText = await response.text();
     let data = {};
     try {
@@ -43,19 +43,44 @@ export async function sendSms(number, message, templateId) {
       data = { response: responseText };
     }
 
+    const lowerText = responseText.toLowerCase();
+    const explicitFailure =
+      data.status === false ||
+      String(data.status || '').toLowerCase() === 'false' ||
+      String(data.status || '').toLowerCase() === 'error' ||
+      String(data.status || '').toLowerCase() === 'failed' ||
+      (data.ErrorCode && String(data.ErrorCode) !== '000') ||
+      (data.code && String(data.code) !== '011' && String(data.code) !== '200' && String(data.code) !== '000') ||
+      lowerText.includes('"status":"false"') ||
+      lowerText.includes('"status":false') ||
+      lowerText.includes('error') ||
+      lowerText.includes('fail');
+
     const isSuccess =
       response.ok &&
+      !explicitFailure &&
       (data.status === 'Success' ||
+        data.status === true ||
         data.code === '011' ||
-        (!responseText.toLowerCase().includes('"status":"false"') &&
-          !responseText.toLowerCase().includes('error') &&
-          !responseText.toLowerCase().includes('fail')));
+        data.ErrorCode === '000' ||
+        Boolean(data.JobId) ||
+        !lowerText.includes('invalid'));
+
+    const providerMessageId =
+      data.MessageData?.[0]?.MessageId || data.JobId || data.messageId || data.MessageId || null;
+
+    if (!isSuccess) {
+      console.error(
+        `[sendSms] SMS gateway rejected OTP for ${maskPhone(formattedNumber)}: http=${response.status} msg=${data.description || data.ErrorMessage || data.message || responseText.slice(0, 120)}`,
+      );
+    }
 
     return {
-      ErrorCode: isSuccess ? '000' : '999',
+      ErrorCode: isSuccess ? '000' : String(data.ErrorCode || data.code || '999'),
       ErrorMessage: isSuccess
         ? 'Success'
-        : data.description || data.message || responseText || 'Failed to send SMS',
+        : data.description || data.ErrorMessage || data.message || responseText || 'Failed to send SMS',
+      providerMessageId,
       ...data,
     };
   } catch (error) {

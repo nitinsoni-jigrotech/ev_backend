@@ -13,6 +13,7 @@ import {
   sha256Hex,
 } from '../../utils/crypto.js';
 import { sendOtp } from '../../utils/email.js';
+import { initFirebase, verifyGoogleTokenInfo, verifyOidcJwtViaJwks } from '../../utils/firebase.js';
 import { AuthError, Errors } from './authV1Errors.js';
 import {
   assertAcceptableNewMpin,
@@ -1646,16 +1647,100 @@ export class AuthV1Service {
     let decodedToken;
     try {
       if (typeof this.deps.verifySocialToken === 'function') {
-        decodedToken = await this.deps.verifySocialToken(input.idToken);
+        decodedToken = await this.deps.verifySocialToken(input.idToken, input.provider);
       } else {
-        const { getAuth } = await import('firebase-admin/auth');
-        decodedToken = await getAuth().verifyIdToken(input.idToken);
+        const unverified = jwt.decode(input.idToken);
+        const rawIss = String(unverified?.iss || '');
+        const googleClientIds = [
+          process.env.GOOGLE_CLIENT_ID,
+          process.env.GOOGLE_WEB_CLIENT_ID,
+          process.env.GOOGLE_ANDROID_CLIENT_ID,
+          process.env.GOOGLE_IOS_CLIENT_ID,
+        ].filter(Boolean);
+        const appleClientIds = [
+          process.env.APPLE_CLIENT_ID,
+          process.env.APPLE_BUNDLE_ID,
+        ].filter(Boolean);
+
+        const isDirectGoogleIss =
+          rawIss === 'https://accounts.google.com' || rawIss === 'accounts.google.com';
+        const isDirectAppleIss = rawIss === 'https://appleid.apple.com';
+
+        if (input.provider === 'google' && isDirectGoogleIss) {
+          if (typeof this.deps.verifyGoogleOidcToken === 'function') {
+            decodedToken = await this.deps.verifyGoogleOidcToken(input.idToken, googleClientIds);
+          } else if (process.env.GOOGLE_TOKENINFO_URL) {
+            decodedToken = await verifyGoogleTokenInfo({
+              idToken: input.idToken,
+              expectedAudiences: googleClientIds,
+              tokenInfoUrl: process.env.GOOGLE_TOKENINFO_URL,
+            });
+          } else if (googleClientIds.length > 0) {
+            decodedToken = await verifyOidcJwtViaJwks({
+              idToken: input.idToken,
+              expectedIssuers: ['https://accounts.google.com', 'accounts.google.com'],
+              expectedAudiences: googleClientIds,
+              jwksUri: process.env.GOOGLE_JWKS_URI || 'https://www.googleapis.com/oauth2/v3/certs',
+            });
+          } else {
+            this.deps.logger?.warn?.(
+              `[auth-v1] Social google token has direct Google issuer (${rawIss}) but GOOGLE_CLIENT_ID/GOOGLE_WEB_CLIENT_ID is missing in .env`,
+            );
+            const app = initFirebase(this.deps.logger);
+            if (!app) throw Errors.socialProviderUnavailable();
+            const { getAuth } = await import('firebase-admin/auth');
+            decodedToken = await getAuth().verifyIdToken(input.idToken);
+          }
+        } else if (input.provider === 'apple' && isDirectAppleIss) {
+          if (typeof this.deps.verifyAppleOidcToken === 'function') {
+            decodedToken = await this.deps.verifyAppleOidcToken(input.idToken, appleClientIds);
+          } else if (appleClientIds.length > 0) {
+            decodedToken = await verifyOidcJwtViaJwks({
+              idToken: input.idToken,
+              expectedIssuers: ['https://appleid.apple.com'],
+              expectedAudiences: appleClientIds,
+              jwksUri: process.env.APPLE_JWKS_URI || 'https://appleid.apple.com/auth/keys',
+            });
+          } else {
+            this.deps.logger?.warn?.(
+              '[auth-v1] Social apple token has direct Apple issuer (https://appleid.apple.com) but APPLE_CLIENT_ID/APPLE_BUNDLE_ID is missing in .env',
+            );
+            const app = initFirebase(this.deps.logger);
+            if (!app) throw Errors.socialProviderUnavailable();
+            const { getAuth } = await import('firebase-admin/auth');
+            decodedToken = await getAuth().verifyIdToken(input.idToken);
+          }
+        } else {
+          const app = initFirebase(this.deps.logger);
+          if (!app) {
+            this.deps.logger?.error?.(
+              `[auth-v1] Social ${input.provider} failed: Firebase Admin is not initialized (check FIREBASE_SERVICE_ACCOUNT_PATH in .env).`,
+            );
+            throw Errors.socialProviderUnavailable();
+          }
+          const { getAuth } = await import('firebase-admin/auth');
+          decodedToken = await getAuth().verifyIdToken(input.idToken);
+        }
       }
     } catch (error) {
+      if (error instanceof AuthError) throw error;
       const name = error?.name ?? '';
-      if (name === 'FirebaseAppError' || name === 'FirebaseError') {
+      const code = String(error?.code ?? '');
+      if (
+        name === 'FirebaseAppError' ||
+        name === 'FirebaseError' ||
+        code === 'app/no-app' ||
+        code.startsWith('app/') ||
+        code === 'oidc/missing-audience-config'
+      ) {
+        this.deps.logger?.error?.(
+          `[auth-v1] Social ${input.provider} provider unavailable: code=${code || name} message=${String(error?.message || '').slice(0, 140)}`,
+        );
         throw Errors.socialProviderUnavailable();
       }
+      this.deps.logger?.warn?.(
+        `[auth-v1] Social ${input.provider} token verification failed: code=${code || name || 'unknown'} reason=${String(error?.message || '').slice(0, 140)}`,
+      );
       throw Errors.socialTokenInvalid();
     }
 
@@ -1663,7 +1748,12 @@ export class AuthV1Service {
       decodedToken.email ||
       input.email ||
       (input.provider === 'apple' ? `${decodedToken.uid}@apple.firebase.local` : undefined);
-    if (!userEmail) throw Errors.socialTokenInvalid();
+    if (!userEmail) {
+      this.deps.logger?.warn?.(
+        `[auth-v1] Social ${input.provider} rejected: verified token missing email claim`,
+      );
+      throw Errors.socialTokenInvalid();
+    }
     userEmail = userEmail.trim().toLowerCase();
 
     const userName = decodedToken.name || input.fullName || userEmail.split('@')[0];

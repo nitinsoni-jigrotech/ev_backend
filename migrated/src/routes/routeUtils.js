@@ -40,6 +40,49 @@ import {
 } from '../services/jakhar-admin/index.js';
 import { SampleAisModule } from '../services/core-ocpp/index.js';
 import { MemoryCache } from '../utils/cache.js';
+import { initFirebase } from '../utils/firebase.js';
+import { isSafeTestMode } from '../utils/safeMode.js';
+
+export function logAuthEnvDiagnostics({ logger = console, env = process.env } = {}) {
+  const safeMode = isSafeTestMode(env);
+  if (safeMode) {
+    logger.info?.(
+      `[AUTH ENV] SAFE_TEST_MODE=true: real SMS/Email/FCM/Payment calls are suppressed; use AUTH_V1_TEST_NUMBERS (${env.AUTH_V1_TEST_NUMBERS ? 'configured' : 'unset'}) for OTP login.`,
+    );
+  }
+  const fb = initFirebase(logger);
+  if (!fb) {
+    logger.warn?.(
+      '[AUTH ENV] Missing/unreadable FIREBASE_SERVICE_ACCOUNT_PATH: Firebase Google/Apple social login & FCM push will fail.',
+    );
+  }
+  if (!env.GOOGLE_CLIENT_ID && !env.GOOGLE_WEB_CLIENT_ID) {
+    logger.warn?.(
+      '[AUTH ENV] GOOGLE_CLIENT_ID / GOOGLE_WEB_CLIENT_ID not set: direct Google OAuth ID tokens (non-Firebase) are not accepted; only Firebase ID tokens work.',
+    );
+  }
+  if (!env.APPLE_CLIENT_ID && !env.APPLE_BUNDLE_ID) {
+    logger.warn?.(
+      '[AUTH ENV] APPLE_CLIENT_ID / APPLE_BUNDLE_ID not set: direct Apple Identity tokens (non-Firebase) are not accepted; only Firebase Apple ID tokens work.',
+    );
+  }
+  if (!env.JWT_SECRET) {
+    logger.warn?.('[AUTH ENV] Missing JWT_SECRET: /v1 and legacy JWT auth will fail.');
+  }
+  if (!env.AUTH_V1_OTP_PEPPER) {
+    logger.warn?.('[AUTH ENV] Missing AUTH_V1_OTP_PEPPER: using dev-only derived pepper.');
+  }
+  if (!safeMode && (!env.SMS_API_KEY || !env.SMS_GATEWAY_URL)) {
+    logger.warn?.(
+      '[AUTH ENV] Missing SMS_API_KEY or SMS_GATEWAY_URL while SAFE_TEST_MODE=false: live phone OTP SMS will fail.',
+    );
+  }
+  if (!safeMode && (!env.EMAIL_USER || !env.EMAIL_PASS)) {
+    logger.warn?.(
+      '[AUTH ENV] Missing EMAIL_USER or EMAIL_PASS while SAFE_TEST_MODE=false: email OTP / verification emails will fail.',
+    );
+  }
+}
 
 export function asyncHandler(fn) {
   return function wrappedAsyncHandler(req, res, next) {
@@ -109,6 +152,12 @@ export function normalizeUploadedRequestFiles(req) {
 
 export function buildRouteContainer(deps = {}) {
   const logger = deps.logger || console;
+  if (!deps.skipFirebaseInit) {
+    initFirebase(logger);
+  }
+  if (!deps.skipAuthEnvLog) {
+    logAuthEnvDiagnostics({ logger });
+  }
   const models = deps.models || createJakharModels(logger);
   const repositories = deps.repositories || new RepositoryStore(logger);
   const cache = deps.cache || new MemoryCache();

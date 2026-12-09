@@ -35,6 +35,7 @@ import { MemoryCache, RedisCache } from './utils/cache.js';
 import { createLogger } from './utils/logger.js';
 import { OCPPValidator } from './utils/ocppValidator.js';
 import { validatePaymentEnvironmentOnStartup } from './utils/payu.js';
+import { initFirebase } from './utils/firebase.js';
 import { LocalStorage } from './utils/storage.js';
 import {
   Authenticator,
@@ -86,6 +87,7 @@ export class CitrineExpressServer {
 
     this.logger = this.logger || createLogger(this.systemConfig);
     validatePaymentEnvironmentOnStartup({ log: this.logger, env: process.env });
+    initFirebase(this.logger);
     if (!hasDbPool()) {
       await initDbPool(this.bootstrapConfig.database, this.logger);
     } else {

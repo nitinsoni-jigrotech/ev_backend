@@ -2,11 +2,15 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const migratedRoot = path.resolve(__dirname, '..');
+
+const { validateTargetDatabaseConfig } = await import(
+  pathToFileURL(path.join(migratedRoot, 'infra/scripts/create-new-db.js')).href
+);
 
 export function loadEnvMap(envPath = path.join(migratedRoot, '.env')) {
   const out = {};
@@ -29,13 +33,21 @@ export function loadEnvMap(envPath = path.join(migratedRoot, '.env')) {
 export function resolveDbConnection(env = process.env) {
   const fileEnv = loadEnvMap();
   const merged = { ...fileEnv, ...env };
-  const host = merged.DB_HOST || '127.0.0.1';
-  const port = Number(merged.DB_PORT || 5432);
-  const user = merged.DB_USER || 'citrine';
-  const password = merged.DB_PASS || 'citrine';
-  const sourceDb = merged.CLONE_SOURCE_DB || merged.DB_NAME || 'jakhar_ev_new';
+  const target = validateTargetDatabaseConfig(merged);
+  const sourceDb = merged.CLONE_SOURCE_DB || target.targetDb || 'jakhar_ev_new';
   const amqpUrl = merged.AMQP_URL || 'amqp://guest:guest@127.0.0.1:5672';
-  return { host, port, user, password, sourceDb, amqpUrl, merged };
+  return {
+    host: target.host,
+    port: target.port,
+    user: target.adminUser,
+    password: target.adminPassword,
+    appUser: target.targetUser,
+    appPassword: target.targetPass,
+    adminDb: target.adminDb,
+    sourceDb,
+    amqpUrl,
+    merged,
+  };
 }
 
 export function assertSafeTempDbName(tempDb, sourceDb = 'jakhar_ev_new') {
@@ -47,59 +59,91 @@ export function assertSafeTempDbName(tempDb, sourceDb = 'jakhar_ev_new') {
   }
 }
 
-export function cloneTempDatabase({ tempDb, sourceDb, host, port, user, password }) {
+export function cloneTempDatabase({ tempDb, sourceDb, host, port, user, password, appUser, adminDb }) {
   const cfg = resolveDbConnection();
   const effSource = sourceDb || cfg.sourceDb;
   const effHost = host || cfg.host;
   const effPort = Number(port || cfg.port);
-  const effUser = user || cfg.user;
-  const effPass = password ?? cfg.password;
+  const effAdminUser = user || cfg.user;
+  const effAdminPass = password ?? cfg.password;
+  const effAppUser = appUser || cfg.appUser || effAdminUser;
+  const effAdminDb = adminDb || cfg.adminDb || 'postgres';
 
   assertSafeTempDbName(tempDb, effSource);
 
-  const pgEnv = { ...process.env, PGPASSWORD: effPass };
-  const tmpDump = path.join(os.tmpdir(), `${tempDb}_${Date.now()}.dump`);
+  const pgEnv = { ...process.env, PGPASSWORD: effAdminPass };
+  const tmpDump = path.join(os.tmpdir(), `${tempDb}_${Date.now()}.sql`);
 
   try {
     execFileSync(
       'pg_dump',
-      ['--format=custom', '--no-owner', '--no-privileges', '-h', effHost, '-p', String(effPort), '-U', effUser, '-f', tmpDump, effSource],
+      [
+        '--format=plain',
+        '--no-owner',
+        '--no-privileges',
+        '-h',
+        effHost,
+        '-p',
+        String(effPort),
+        '-U',
+        effAdminUser,
+        '-f',
+        tmpDump,
+        effSource,
+      ],
+      { env: pgEnv, stdio: 'pipe', timeout: 120000 },
+    );
+
+    execFileSync(
+      process.execPath,
+      [path.join(migratedRoot, 'infra/scripts/sanitize-pg-dump.js'), tmpDump],
+      { stdio: 'pipe', cwd: migratedRoot },
+    );
+
+    execFileSync(
+      'psql',
+      ['-q', '-v', 'ON_ERROR_STOP=1', '-h', effHost, '-p', String(effPort), '-U', effAdminUser, '-d', effAdminDb, '-c', `DROP DATABASE IF EXISTS "${tempDb}" WITH (FORCE);`],
       { env: pgEnv, stdio: 'pipe' },
     );
 
     execFileSync(
       'psql',
-      ['-v', 'ON_ERROR_STOP=1', '-h', effHost, '-p', String(effPort), '-U', effUser, '-d', 'postgres', '-c', `DROP DATABASE IF EXISTS "${tempDb}" WITH (FORCE);`],
+      ['-q', '-v', 'ON_ERROR_STOP=1', '-h', effHost, '-p', String(effPort), '-U', effAdminUser, '-d', effAdminDb, '-c', `CREATE DATABASE "${tempDb}" OWNER "${effAppUser}";`],
       { env: pgEnv, stdio: 'pipe' },
     );
 
     execFileSync(
       'psql',
-      ['-v', 'ON_ERROR_STOP=1', '-h', effHost, '-p', String(effPort), '-U', effUser, '-d', 'postgres', '-c', `CREATE DATABASE "${tempDb}" OWNER "${effUser}";`],
+      ['-q', '-v', 'ON_ERROR_STOP=1', '-h', effHost, '-p', String(effPort), '-U', effAdminUser, '-d', tempDb, '-c', 'CREATE EXTENSION IF NOT EXISTS postgis; CREATE EXTENSION IF NOT EXISTS citext; CREATE EXTENSION IF NOT EXISTS pgcrypto;'],
       { env: pgEnv, stdio: 'pipe' },
     );
 
     execFileSync(
       'psql',
-      ['-v', 'ON_ERROR_STOP=1', '-h', effHost, '-p', String(effPort), '-U', effUser, '-d', tempDb, '-c', 'CREATE EXTENSION IF NOT EXISTS postgis; CREATE EXTENSION IF NOT EXISTS pgcrypto;'],
-      { env: pgEnv, stdio: 'pipe' },
+      ['-q', '-v', 'ON_ERROR_STOP=1', '-h', effHost, '-p', String(effPort), '-U', effAdminUser, '-d', tempDb, '-f', tmpDump],
+      { env: pgEnv, stdio: 'pipe', timeout: 120000 },
     );
 
-    try {
+    if (effAppUser && effAppUser !== effAdminUser) {
       execFileSync(
-        'pg_restore',
-        ['--no-owner', '--no-privileges', '-h', effHost, '-p', String(effPort), '-U', effUser, '-d', tempDb, tmpDump],
+        'psql',
+        [
+          '-q',
+          '-v',
+          'ON_ERROR_STOP=1',
+          '-h',
+          effHost,
+          '-p',
+          String(effPort),
+          '-U',
+          effAdminUser,
+          '-d',
+          tempDb,
+          '-c',
+          `GRANT USAGE, CREATE ON SCHEMA public TO "${effAppUser}"; GRANT ALL PRIVILEGES ON ALL TABLES IN SCHEMA public TO "${effAppUser}"; GRANT ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA public TO "${effAppUser}";`,
+        ],
         { env: pgEnv, stdio: 'pipe' },
       );
-    } catch (err) {
-      // pg_restore emits benign warnings for existing extension schemas (postgis/public)
-      const stderr = err?.stderr ? String(err.stderr) : String(err.message || err);
-      const nonExtensionErrors = stderr
-        .split(/\r?\n/)
-        .filter((l) => /ERROR:/i.test(l) && !/already exists|extension "postgis"|multiple primary keys/i.test(l));
-      if (nonExtensionErrors.length > 0) {
-        throw new Error(`pg_restore failed for ${tempDb}: ${nonExtensionErrors.join(' | ')}`);
-      }
     }
   } finally {
     if (fs.existsSync(tmpDump)) {
@@ -109,7 +153,7 @@ export function cloneTempDatabase({ tempDb, sourceDb, host, port, user, password
   return tempDb;
 }
 
-export function dropTempDatabase({ tempDb, host, port, user, password }) {
+export function dropTempDatabase({ tempDb, host, port, user, password, adminDb }) {
   if (!tempDb) return;
   assertSafeTempDbName(tempDb);
   const cfg = resolveDbConnection();
@@ -117,7 +161,7 @@ export function dropTempDatabase({ tempDb, host, port, user, password }) {
   try {
     execFileSync(
       'psql',
-      ['-v', 'ON_ERROR_STOP=1', '-h', host || cfg.host, '-p', String(port || cfg.port), '-U', user || cfg.user, '-d', 'postgres', '-c', `DROP DATABASE IF EXISTS "${tempDb}" WITH (FORCE);`],
+      ['-q', '-v', 'ON_ERROR_STOP=1', '-h', host || cfg.host, '-p', String(port || cfg.port), '-U', user || cfg.user, '-d', adminDb || cfg.adminDb || 'postgres', '-c', `DROP DATABASE IF EXISTS "${tempDb}" WITH (FORCE);`],
       { env: pgEnv, stdio: 'pipe' },
     );
   } catch {

@@ -101,3 +101,39 @@
 | 43 | `POST /data/auth/login` (real DB admin `AD_001`, wrong pw) | 401 | 401 | Match |
 | 44 | `POST /data/admin/auth/password/forgot` (real DB admin `AD_001`) | 200 | 200 | Match |
 | 45 | `POST /data/ev/auth/login` (real DB EV user `70d46b0a-...`, wrong pw) | 401 | 401 | Match |
+
+---
+
+## 6. Phase 9 Deep Check: Real-App Google, Apple, Phone OTP, MPIN, Refresh & Logout Audit
+
+**Verification Test:** [auth-v1-deep.test.js](file:///d:/Node/JAKHAR_JS/migrated/tests/auth-v1-deep.test.js) (4/4 suites passed against local RS256 JWKS, Google `tokeninfo`, Fortius SMS mock formats, and temporary DB clone of real `jakhar_ev_new` with `AuthIdentities`: `GOOGLE=9`, `PHONE=3`, `APPLE=1`).
+
+### A. Line-by-Line Root Causes Found for Real-App `/v1` Failures
+
+| # | Flow | Exact Root Cause Found | Fix Applied |
+|---|---|---|---|
+| 1 | **`POST /v1/auth/social/google` & `/v1/auth/social/apple`** | **Firebase Admin SDK never initialized at startup or inside `AuthV1Service.socialLogin()`.** Old Fastify loaded `packages/core/src/util/firebase/firebase.ts` via `EvAppDataApi.ts`, which initialized `firebase-admin` on boot from `firebaseServiceAccount.json`. In `migrated/`, `AuthV1Service.js:1652` called `getAuth().verifyIdToken()` without calling `initFirebase()`. Worse, `firebase-admin` v12+ throws `{ name: 'Error', code: 'app/no-app' }` (not `FirebaseAppError`), so `AuthV1Service` silently swallowed the missing-app error and returned `401 AUTH_SOCIAL_TOKEN_INVALID` instead of verifying tokens (or returning `503 AUTH_SOCIAL_UNAVAILABLE`). | Called `initFirebase()` at server startup ([server.js](file:///d:/Node/JAKHAR_JS/migrated/src/server.js) + [routeUtils.js](file:///d:/Node/JAKHAR_JS/migrated/src/routes/routeUtils.js)) and inside `AuthV1Service.socialLogin()` with fallback path `../packages/core/src/util/firebase/firebaseServiceAccount.json`, fixed `error?.code === 'app/no-app' || code.startsWith('app/')` -> `503 AUTH_SOCIAL_UNAVAILABLE`, and added explicit failure reason logs. |
+| 2 | **Direct Google/Apple OIDC ID Tokens (`accounts.google.com` / `appleid.apple.com`)** | Old `authV1.service.ts` and earlier New `AuthV1Service.js` only accepted Firebase Auth ID tokens (`verifyIdToken`), rejecting raw Google Sign-In OAuth ID tokens or Apple identity tokens without logging why. Also `GOOGLE_CLIENT_ID`, `GOOGLE_WEB_CLIENT_ID`, `APPLE_CLIENT_ID`, and `APPLE_BUNDLE_ID` are missing in both `.env` files. | Added `verifyOidcJwtViaJwks()` & `verifyGoogleTokenInfo()` in [firebase.js](file:///d:/Node/JAKHAR_JS/migrated/src/utils/firebase.js) + issuer routing in [AuthV1Service.js](file:///d:/Node/JAKHAR_JS/migrated/src/services/jakhar-auth/AuthV1Service.js). When `GOOGLE_CLIENT_ID`/`APPLE_CLIENT_ID` is unset and a direct OIDC token arrives, logs a clear 1-line warning naming the missing env var. |
+| 3 | **Phone OTP (`SMS`) response parsing & `SAFE_TEST_MODE=true`** | In [sms.js](file:///d:/Node/JAKHAR_JS/migrated/src/utils/sms.js), boolean JSON failure (`{"status":false,"message":"Insufficient credits"}`) previously evaluated `isSuccess = true` because `'"status":"false"'` only checked string `"false"`. Under `SAFE_TEST_MODE=true` (local default), real SMS sends are intentionally suppressed (`[SAFE_MODE] would send SMS ...`), so live phone OTP login requires `AUTH_V1_TEST_NUMBERS` (e.g. `6350481444:123456`) unless `SAFE_TEST_MODE=false`. | Fixed boolean/status/code failure detection in [sms.js](file:///d:/Node/JAKHAR_JS/migrated/src/utils/sms.js), extracted `providerMessageId`, masked phone logs in [authV1Helpers.js](file:///d:/Node/JAKHAR_JS/migrated/src/services/jakhar-auth/authV1Helpers.js), and added `[AUTH ENV]` startup notice for `SAFE_TEST_MODE=true`. |
+| 4 | **Cross-server JWT secret difference (`JWT_SECRET`)** | Old `apps/Server/.env` omits `JWT_SECRET`, so Old falls back to `'citrineos-default-secret-key-change-me-in-production'`, while `migrated/.env` uses a distinct generated 43-char `JWT_SECRET`. Existing tokens minted by Old fail with `401` on live New unless `JWT_SECRET` matches between servers. | Logged `[AUTH ENV]` checks and documented `JWT_SECRET` alignment requirement in [LOGIN_DEBUG.md](file:///d:/Node/JAKHAR_JS/migrated/LOGIN_DEBUG.md). |
+
+### B. Required Env Keys per Flow (`migrated/.env` vs `apps/Server/.env`)
+
+| Flow | Required Env Keys | Old `apps/Server/.env` | New `migrated/.env` | Startup / Request Log Behavior When Missing |
+|---|---|---|---|---|
+| **Google Social (`/v1/auth/social/google`)** | `FIREBASE_SERVICE_ACCOUNT_PATH` (Firebase tokens); `GOOGLE_CLIENT_ID` / `GOOGLE_WEB_CLIENT_ID` (optional direct Google OAuth tokens) | `FIREBASE_SERVICE_ACCOUNT_PATH` unset (auto-loaded `packages/core/src/util/firebase/firebaseServiceAccount.json`); `GOOGLE_CLIENT_ID` unset | `FIREBASE_SERVICE_ACCOUNT_PATH` set (valid JSON); `GOOGLE_CLIENT_ID` / `GOOGLE_WEB_CLIENT_ID` missing | Startup `[AUTH ENV]` warns if Firebase unreadable or `GOOGLE_CLIENT_ID` missing; request logs `code=... reason=...` |
+| **Apple Social (`/v1/auth/social/apple`)** | `FIREBASE_SERVICE_ACCOUNT_PATH` (Firebase tokens); `APPLE_CLIENT_ID` / `APPLE_BUNDLE_ID` (optional direct Apple tokens) | Unset (auto-loaded Firebase file) | `FIREBASE_SERVICE_ACCOUNT_PATH` set; `APPLE_CLIENT_ID` / `APPLE_BUNDLE_ID` missing | Startup `[AUTH ENV]` warns if `APPLE_CLIENT_ID` missing; request logs `code=... reason=...` |
+| **Phone OTP (`/v1/auth/otp/request`, `/verify`)** | `SMS_API_KEY`, `SMS_GATEWAY_URL`, `SMS_SENDER_ID`, `AUTH_V1_OTP_PEPPER`, `SAFE_TEST_MODE`, `AUTH_V1_TEST_NUMBERS` | `SMS_API_KEY`/`SMS_GATEWAY_URL`/`AUTH_V1_OTP_PEPPER` unset (fell back to hardcoded defaults in `sendSms.ts`); `AUTH_V1_TEST_NUMBERS` set | All SMS keys, `AUTH_V1_OTP_PEPPER`, `AUTH_V1_TEST_NUMBERS`, `SAFE_TEST_MODE=true` set | Startup `[AUTH ENV]` logs `SAFE_TEST_MODE=true` test-number notice, or warns if `SMS_API_KEY`/`SMS_GATEWAY_URL` missing when `SAFE_TEST_MODE=false`; request logs `[sendSms] SMS_API_KEY is not configured` |
+| **MPIN (`/v1/auth/mpin/*`, `/v1/mpin/*`)** | `JWT_SECRET`, `AUTH_V1_OTP_PEPPER` | `JWT_SECRET` unset (default string); `AUTH_V1_OTP_PEPPER` unset | Both set (`JWT_SECRET` differs from Old fallback) | Startup `[AUTH ENV]` warns if `JWT_SECRET` or `AUTH_V1_OTP_PEPPER` missing; `MPIN_RESET` via email warns if `EMAIL_USER`/`EMAIL_PASS` missing |
+| **Refresh & Logout (`/v1/auth/token/refresh`, `/v1/auth/logout`)** | `JWT_SECRET` | Unset (default string) | Set (different value from Old default) | Startup `[AUTH ENV]` warns if `JWT_SECRET` missing; `[AUTH FAILURE]` logs `status=401 code=... reason=...` |
+
+### C. Deep Check Results on `jakhar_ev_new` Real-Data Temp Clone & Mock Endpoints
+
+| Check | Coverage Scope | Result |
+|---|---|---|
+| Google OIDC RS256 + local JWKS (`valid`, `expired`, `wrong aud`, `wrong iss`, `missing email`) | RSA-2048 signed JWT + mock JWKS + mock `tokeninfo` + real DB `GOOGLE` identity lookup | **Pass** (`200` on existing real `GOOGLE` user; `401` on bad `aud`/`iss`/`expired`/no `email`) |
+| Apple OIDC RS256 + local JWKS (`existing real APPLE identity`, omitted email) | Signed Apple JWT + real DB `APPLE` `AuthIdentities` lookup (`nextStep=HOME`) | **Pass** (`200`) |
+| SMS Provider (`Fortius Success`, `status:false`, `ErrorCode:013`, missing `SMS_API_KEY`, `SAFE_TEST_MODE=true`) | Mock HTTP gateway + `GatewaySmsProvider` + `sendSms` | **Pass** |
+| Existing real DB Phone OTP -> Verify -> `/v1/users/me` -> Refresh -> Logout -> Revoked check | Cloned `jakhar_ev_new` user `6350481444` (`85daea75-...`) | **Pass** (`200` -> `200` -> `200` -> `200` -> `200` -> `401` post-logout) |
+| Startup Auth Env Diagnostics | Missing `GOOGLE_CLIENT_ID`, `APPLE_CLIENT_ID`, `JWT_SECRET`, `SMS_API_KEY`, `EMAIL_USER` | **Pass** (explicit `[AUTH ENV]` logs verified) |
+

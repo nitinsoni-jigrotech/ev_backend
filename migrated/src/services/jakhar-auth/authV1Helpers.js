@@ -10,6 +10,7 @@ import {
   verifyMpinHash,
 } from '../../utils/crypto.js';
 import { sendSms } from '../../utils/sms.js';
+import { maskPhone } from '../../utils/safeMode.js';
 import { withTimeout } from '../../utils/rateLimiter.js';
 import { Errors } from './authV1Errors.js';
 
@@ -214,11 +215,18 @@ export class GatewaySmsProvider {
       );
       const accepted = !response.ErrorCode || response.ErrorCode === '000';
       if (!accepted) {
-        console.error(`[GatewaySmsProvider] SMS OTP failed for ${input.destination}: ${response.ErrorMessage || response.ErrorCode}`);
+        console.error(
+          `[GatewaySmsProvider] SMS OTP failed for ${maskPhone(input.destination)}: ${response.ErrorMessage || response.ErrorCode}`,
+        );
       }
-      return { accepted };
+      return {
+        accepted,
+        providerMessageId: response?.providerMessageId ?? null,
+      };
     } catch (err) {
-      console.error(`[GatewaySmsProvider] SMS OTP error for ${input.destination}: ${err?.message || err}`);
+      console.error(
+        `[GatewaySmsProvider] SMS OTP error for ${maskPhone(input.destination)}: ${err?.message || err}`,
+      );
       return { accepted: false, ambiguous: true };
     }
   }
