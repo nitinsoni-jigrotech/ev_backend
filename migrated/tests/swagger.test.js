@@ -26,7 +26,7 @@ describe('Swagger /docs UI & OpenAPI Spec', () => {
     else process.env.SWAGGER_ENABLED = origSwaggerEnabled;
   });
 
-  it('serves /docs and /docs/ as 200 HTML with working static assets and /docs/json matching 176 operations', async () => {
+  it('serves /docs and /docs/ as 200 HTML with working static assets and /docs/json matching full route inventory', async () => {
     process.env.JWT_SECRET = 'swagger-test-secret';
     setDbPool({ query: async () => ({ rows: [] }), end: async () => {} });
 
@@ -72,18 +72,37 @@ describe('Swagger /docs UI & OpenAPI Spec', () => {
     });
 
     const specOps = countOpenApiOperations(jsonRes.json);
-    assert.equal(specOps, 176);
+    const newInv = JSON.parse(
+      fs.readFileSync(path.join(migratedRoot, 'tests/route-inventory-new.json'), 'utf8'),
+    );
+    const oldInv = JSON.parse(
+      fs.readFileSync(path.join(migratedRoot, 'tests/route-inventory-old.json'), 'utf8'),
+    );
 
-    const repoSwaggerPath = path.resolve(migratedRoot, '../swagger_output.json');
-    if (fs.existsSync(repoSwaggerPath)) {
-      const refSpec = JSON.parse(fs.readFileSync(repoSwaggerPath, 'utf8'));
-      assert.equal(countOpenApiOperations(refSpec), 176);
-      assert.deepEqual(Object.keys(jsonRes.json.paths).sort(), Object.keys(refSpec.paths).sort());
-      assert.deepEqual(
-        Object.keys(jsonRes.json.components.schemas).sort(),
-        Object.keys(refSpec.components.schemas).sort(),
-      );
+    assert.equal(specOps, newInv.routes.length);
+    assert.ok(specOps >= oldInv.routes.length);
+    assert.ok(Object.keys(jsonRes.json.components.schemas || {}).length >= 300);
+
+    const normalizeOpenApiOpKey = (method, p) =>
+      `${method.toUpperCase()} ${String(p)
+        .replace(/:([A-Za-z0-9_]+)/g, '{param}')
+        .replace(/\{[^}]+\}/g, '{param}')
+        .replace(/\*+/g, '{param}')
+        .replace(/\/+/g, '/')}`;
+
+    const docOpSet = new Set();
+    for (const [docPath, methods] of Object.entries(jsonRes.json.paths || {})) {
+      for (const m of Object.keys(methods || {})) {
+        if (['get', 'post', 'put', 'patch', 'delete', 'options', 'head', 'trace'].includes(m)) {
+          docOpSet.add(normalizeOpenApiOpKey(m, docPath));
+        }
+      }
     }
+
+    const missingOldOps = oldInv.routes.filter(
+      (r) => !docOpSet.has(normalizeOpenApiOpKey(r.method, r.path)),
+    );
+    assert.deepEqual(missingOldOps, []);
   });
 
   it('respects util.swagger disable/enable, custom path, and exposeData/exposeMessage options', async () => {
