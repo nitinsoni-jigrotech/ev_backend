@@ -896,7 +896,7 @@ describe('parity-verification end-to-end suite', () => {
     // Step 2: Verify OTP with Idempotency-Key + check replay & conflict
     const verifyBody = { challengeId, otp };
     const verifyRes1 = await requestApp(app, 'POST', '/v1/auth/otp/verify', {
-      headers: { 'Idempotency-Key': 'parity-idemp-verify-0001' },
+      headers: { 'Idempotency-Key': '0000000000000001' },
       body: verifyBody,
     });
     assert.equal(verifyRes1.status, 200);
@@ -905,7 +905,7 @@ describe('parity-verification end-to-end suite', () => {
     assert.ok(setupToken);
 
     const verifyReplay = await requestApp(app, 'POST', '/v1/auth/otp/verify', {
-      headers: { 'Idempotency-Key': 'parity-idemp-verify-0001' },
+      headers: { 'Idempotency-Key': '0000000000000001' },
       body: verifyBody,
     });
     assert.equal(verifyReplay.status, 200);
@@ -913,7 +913,7 @@ describe('parity-verification end-to-end suite', () => {
     assert.equal(verifyReplay.json.data.setupToken, setupToken);
 
     const verifyConflict = await requestApp(app, 'POST', '/v1/auth/otp/verify', {
-      headers: { 'Idempotency-Key': 'parity-idemp-verify-0001' },
+      headers: { 'Idempotency-Key': '0000000000000001' },
       body: { challengeId, otp: '000000' },
     });
     assert.equal(verifyConflict.status, 409);
@@ -923,7 +923,7 @@ describe('parity-verification end-to-end suite', () => {
       body: { mobile: '9876500002', purpose: 'LOGIN' },
     });
     const weakVerify = await requestApp(app, 'POST', '/v1/auth/otp/verify', {
-      headers: { 'Idempotency-Key': 'parity-idemp-verify-0002' },
+      headers: { 'Idempotency-Key': '0000000000000002' },
       body: { challengeId: weakOtpReq.json.data.challengeId, otp: capturedOtps[1].code },
     });
     const weakMpinRes = await requestApp(app, 'POST', '/v1/auth/mpin/setup', {

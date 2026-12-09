@@ -369,19 +369,19 @@ describe('routes module integration suite', () => {
     assert.ok(otpReq.json.data.challengeId);
 
     const extraField = await requestApp(app, 'POST', '/v1/auth/otp/verify', {
-      headers: { 'Idempotency-Key': 'idem_key_1234567890' },
+      headers: { 'Idempotency-Key': '0000000000000001' },
       body: { challengeId: otpReq.json.data.challengeId, otp: '123456', hack: true },
     });
     assert.equal(extraField.status, 400);
 
     const validBody = { challengeId: otpReq.json.data.challengeId, otp: '123456' };
     const verify1 = await requestApp(app, 'POST', '/v1/auth/otp/verify', {
-      headers: { 'Idempotency-Key': 'idem_key_abcdef123456' },
+      headers: { 'Idempotency-Key': '0000000000000002' },
       body: validBody,
     });
     assert.equal(verify1.status, 200);
     const verify2 = await requestApp(app, 'POST', '/v1/auth/otp/verify', {
-      headers: { 'Idempotency-Key': 'idem_key_abcdef123456' },
+      headers: { 'Idempotency-Key': '0000000000000002' },
       body: validBody,
     });
     assert.equal(verify2.status, 200);

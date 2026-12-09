@@ -147,7 +147,7 @@ jobs:
         run: |
           set -euo pipefail
           for i in $(seq 1 30); do
-            if curl -sf -u guest:guest http://127.0.0.1:15672/api/overview >/dev/null 2>&1; then
+            if node -e "const s=require('net').connect(5672,'127.0.0.1',()=>{s.end();process.exit(0)});s.on('error',()=>process.exit(1));"; then
               break
             fi
             sleep 1

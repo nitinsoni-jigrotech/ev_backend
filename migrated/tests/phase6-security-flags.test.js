@@ -117,7 +117,7 @@ describe('Phase 6 Group D: Deferred Security Hardening Flags (OFF vs ON)', () =>
   let models;
 
   beforeEach(() => {
-    process.env.JWT_SECRET = 'sec-flags-test-secret-32-chars-min';
+    process.env.JWT_SECRET = 'sec_flags_test_00000000000000000';
     process.env.PAYU_MODE = 'test';
     process.env.PAYU_MERCHANT_KEY = 'TEST_PAYU_KEY_DEV';
     process.env.PAYU_MERCHANT_SALT = 'TEST_SECRET_SALT_VALUE';
