@@ -1,7 +1,7 @@
-# Final Migration & Phase 6 Verification Report (`migrated/`)
+# Final Migration, Phase 6 & Phase 7 Verification Report (`migrated/`)
 
 **Branch:** `migration/nodejs-express`  
-**Stack:** Node.js (ESM) + Express 4 + raw parameterized `pg` + `amqplib` + `ws` + Socket.IO 4  
+**Stack:** Node.js (ESM) + Express 4 + raw parameterized `pg` + `amqplib` + `ws` + Socket.IO 4 + `swagger-ui-express`  
 **Target DB:** `jakhar_ev_new` (PostgreSQL + PostGIS, cloned schema + data copy from read-only `citrine`)
 
 ---
@@ -10,12 +10,17 @@
 
 | Verification Suite | Scope | Latest Result | Evidence / Report |
 |---|---|---|---|
-| **Unit & Integration Test Suite** (`npm test`) | All migrated config, DB, utils, models, middleware, auth, finance, EV, admin, OCPP, websockets, infra, security flags, Phase 6 tests | **121 / 121 pass** (`50` suites, `0` fail, `0` skipped) | `npm --prefix d:/Node/JAKHAR_JS/migrated test` |
+| **Unit & Integration Test Suite** (`npm test`) | All migrated modules, infra, parity e2e, Phase 6 payments/soak/security flags, Phase 7 Swagger (`/docs`) & shutdown/OTP-gating | **126 / 126 pass** (`52` suites, `0` fail, `0` skipped locally; legacy `packages/core/dist` math comparison auto-skipped in CI) | `npm --prefix d:/Node/JAKHAR_JS/migrated test` |
+| **Syntax & Lint Check** (`npm run lint`) | Cross-platform `node --check` across all migrated `.js` files | **Passed (`170` JS files OK)** | [infra/scripts/lint.js](file:///d:/Node/JAKHAR_JS/migrated/infra/scripts/lint.js) |
 | **Dual-Server Parity Suite** (`tests/parity/dual-server-parity.mjs`) | Fastify (`18080`, `jakhar_parity_old`) vs Express (`28080`, `jakhar_parity_new`), identical read-only `citrine` dump, stubbed external providers | **328 / 330 matches**, **2** documented Intentional Deviations, **0** real mismatches, **0 / 176** Swagger untested | [PARITY_REPORT.md](file:///d:/Node/JAKHAR_JS/migrated/tests/parity/PARITY_REPORT.md) |
 | **Phase 6 Group A: Local Provisioning** | `.env`, `.env.example`, `npm run setup`, DB `jakhar_ev_new`, RabbitMQ vhost `/jakhar_ev_new`, table row-count verification | **Passed** (row counts matched read-only `citrine`, schema + PostGIS provisioned) | [infra/scripts/setup.js](file:///d:/Node/JAKHAR_JS/migrated/infra/scripts/setup.js), [MISSING_CONFIG.md](file:///d:/Node/JAKHAR_JS/migrated/MISSING_CONFIG.md) |
-| **Phase 6 Group B: Payment Test-Mode & Money Parity** | `PAYU_MODE=test` + boot guard (`ALLOW_PROD_PAYMENTS=false`), PayU lifecycle, `PAYOUT_ENABLED=false` + stubbed HTTP payouts, exact math parity vs compiled legacy `dist/` | **7 / 7 test cases pass** (`phase6-payments-and-money.test.js`); fixed `stopCharging` > ₹5 overshoot wallet debit bug | [tests/phase6-payments-and-money.test.js](file:///d:/Node/JAKHAR_JS/migrated/tests/phase6-payments-and-money.test.js) |
+| **Phase 6 Group B: Payment Test-Mode & Money Parity** | `PAYU_MODE=test` + boot guard (`ALLOW_PROD_PAYMENTS=false`), PayU lifecycle, `PAYOUT_ENABLED=false` + stubbed HTTP payouts, exact math parity vs compiled legacy `dist/` | **8 / 8 test cases pass** (`phase6-payments-and-money.test.js`); fixed `stopCharging` > ₹5 overshoot wallet debit bug | [tests/phase6-payments-and-money.test.js](file:///d:/Node/JAKHAR_JS/migrated/tests/phase6-payments-and-money.test.js) |
 | **Phase 6 Group C: Live OCPP, Concurrency, Load & 15-min Soak** | OCPP 1.6 / 2.0.1 / 2.1 + TLS (`8443`) + mTLS (`8444`), live PG `FOR UPDATE`, Socket.IO namespaces, cron jobs, DB/RMQ health recovery, upload edge cases, `autocannon`, 200-WS soak | **All passed** (mocked/in-process suite + live dual-server soak `902s` New / `66s` Old, graceful exit `0`/`0`) | [LOAD_SOAK_REPORT.md](file:///d:/Node/JAKHAR_JS/migrated/tests/load/LOAD_SOAK_REPORT.md), [tests/phase6-untested-areas.test.js](file:///d:/Node/JAKHAR_JS/migrated/tests/phase6-untested-areas.test.js) |
 | **Phase 6 Group D: Deferred Security Hardening** | 9 gated security env flags (`OFF` in `.env`/`.env.example`, `ON` in `.env.example.production`) | **9 / 9 toggle tests pass** (`OFF` parity preserved, `ON` blocks unauthenticated/IDOR/salt leaks) | [SECURITY_FLAGS.md](file:///d:/Node/JAKHAR_JS/migrated/SECURITY_FLAGS.md), [tests/phase6-security-flags.test.js](file:///d:/Node/JAKHAR_JS/migrated/tests/phase6-security-flags.test.js) |
+| **Phase 6 Group F & Phase 7 Live Run** | Real `npm run setup` + `npm run start:local` (`9080`/`9081`/`9082`) | **Passed** (`/health*`, `/docs` + `/docs/json` + `/docs/static/*`, OCPP `9081`/`9082`, Socket.IO, `12` REST endpoints, `4` log folders, 60s cron tick) | [RUN_GUIDE.md](file:///d:/Node/JAKHAR_JS/migrated/RUN_GUIDE.md) |
+| **Phase 7 Group A: Swagger `/docs`** | `swagger-ui-express` + `swagger-spec.json` (`156` paths, `176` operations, `245` schemas, `19` tags), respects `util.swagger` options | **2 / 2 test cases pass** + verified live on `http://127.0.0.1:9080/docs` | [swaggerRouter.js](file:///d:/Node/JAKHAR_JS/migrated/src/routes/swaggerRouter.js), [tests/swagger.test.js](file:///d:/Node/JAKHAR_JS/migrated/tests/swagger.test.js) |
+| **Phase 7 Group B: SIGINT, Secret Cleanup & Audit** | Real `SIGINT` shutdown with active WS sessions, `AUTH_V1_TEST_NUMBERS` gating, hardcoded secret/OTP removal, `npm audit --audit-level=high` | **2 / 2 test cases pass**; **0 high / 0 critical** vulnerabilities (`nodemailer@^10.6.4`, `zod@^4.6.7`, `9` moderate transitive in `uuid`) | [tests/phase7-checks.test.js](file:///d:/Node/JAKHAR_JS/migrated/tests/phase7-checks.test.js), [payu.js](file:///d:/Node/JAKHAR_JS/migrated/src/utils/payu.js) |
+| **Phase 7 Group C: GitHub Actions CI** | Node 24 + `postgres/postgis` + `rabbitmq`, `Gitleaks`, `lint`, `npm test`, `infra/sql` schema + live boot smoke-test (`/health`, `/health/ready`, `/docs`) | **Green (`success`)** — Run [`48234679628`](https://github.com/nitinsoni-jigrotech/ev_backend/actions/runs/48234679628) on commit `a05334c` | [ci.yml](file:///d:/Node/JAKHAR_JS/.github/workflows/ci.yml) |
 
 ---
 

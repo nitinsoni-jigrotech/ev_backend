@@ -118,8 +118,10 @@ Server start hone ke baad neeche diye checks run karke confirm karein:
    - `http://127.0.0.1:9080/health`
    - `http://127.0.0.1:9080/health/live`
    - `http://127.0.0.1:9080/health/ready` *(confirms PostgreSQL, Cache/Redis, RabbitMQ, aur WebSocket `9081`/`9082` sab `pass` hain)*
-2. **Swagger API Docs:**
-   - `http://127.0.0.1:9080/docs`
+2. **Swagger API Docs (OpenAPI 3.0.3, 176 operations):**
+   - Swagger UI (interactive): `http://127.0.0.1:9080/docs` *(default port `8080` par `http://127.0.0.1:8080/docs`)*
+   - OpenAPI Spec JSON: `http://127.0.0.1:9080/docs/json`
+   - Public by default (same as legacy Fastify); band karne ke liye `.env` mein `SWAGGER_ENABLED=false` set karein.
 3. **OCPP WebSocket Ports:**
    - `ws://127.0.0.1:9081/<CHARGER_ID>` (Security Profile `0`, plain WS; subprotocols `ocpp1.6`, `ocpp2.0.1`, `ocpp2.1`)
    - `ws://127.0.0.1:9082/<CHARGER_ID>` (Security Profile `1`, Basic Auth)
