@@ -202,8 +202,10 @@ jobs:
               const specRes = await fetch("http://127.0.0.1:9080/docs/json");
               if (specRes.status !== 200) throw new Error("/docs/json status " + specRes.status);
               const spec = await specRes.json();
+              const fs = require("node:fs");
+              const newInv = JSON.parse(fs.readFileSync("tests/route-inventory-new.json", "utf8"));
               const ops = Object.values(spec.paths || {}).reduce((acc, m) => acc + Object.keys(m || {}).length, 0);
-              if (ops !== 176) throw new Error("Expected 176 OpenAPI operations, got " + ops);
+              if (ops !== newInv.routes.length) throw new Error("Expected " + newInv.routes.length + " OpenAPI operations, got " + ops);
 
               console.log("[CI Smoke] Verified /health, /health/ready, /docs, and /docs/json (ops=" + ops + ")");
             }
