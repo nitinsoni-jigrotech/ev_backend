@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import { z } from 'zod/v3';
 import { BOOTSTRAP_CONFIG_ENV_VAR_PREFIX } from './defineConfig.js';
 
 export const bootstrapConfigSchema = z.object({

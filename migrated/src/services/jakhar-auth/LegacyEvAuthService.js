@@ -1023,8 +1023,7 @@ export class LegacyEvAuthService {
     }
     if (!targetUser) throw new EvAuthError('User not found', 404, 'USER_NOT_FOUND');
 
-    const flags = getSecurityFlags();
-    const allowBypass = flags.enableTestOtpBypass && otp === '123456';
+    const allowBypass = this.otpService._isTestBypass(identifier, otp);
     if (!allowBypass) {
       await this.otpService.verifyOtp({
         type,

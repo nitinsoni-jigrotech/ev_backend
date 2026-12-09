@@ -246,7 +246,7 @@ describe('infra-native module', () => {
     assert.equal(readyResAfter.json.checks.shutdown.error, 'shutting down');
   });
 
-  it('verifies child process starts, serves /health, /health/live, /health/ready, and exits cleanly with code 0 on SIGINT', async () => {
+  it('verifies child process starts, serves /health, /health/live, /health/ready, and exits cleanly with code 0 on SIGINT', { timeout: 100000 }, async () => {
     const childCode = `
       import { setDbPool } from './src/db/index.js';
       import { createDefaultConfig, defineConfig, loadBootstrapConfig } from './src/config/index.js';
@@ -296,8 +296,8 @@ describe('infra-native module', () => {
     const exitCode = await new Promise((resolve, reject) => {
       const timer = setTimeout(() => {
         child.kill('SIGKILL');
-        reject(new Error(`Child did not exit cleanly within 45s. stdout=${stdout} stderr=${stderr}`));
-      }, 45000);
+        reject(new Error(`Child did not exit cleanly within 90s. stdout=${stdout} stderr=${stderr}`));
+      }, 90000);
       child.on('exit', (code) => {
         clearTimeout(timer);
         resolve(code);

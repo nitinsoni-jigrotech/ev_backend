@@ -402,8 +402,16 @@ describe('services/jakhar-auth module', () => {
         (err) => err instanceof OtpError && err.statusCode === 429 && err.code === 'OTP_MAX_ATTEMPTS',
       );
 
-      // 4. Enable bypass flag -> 123456 works for test number
+      // 4. Enable bypass flag WITHOUT AUTH_V1_TEST_NUMBERS -> still rejected
       process.env.ENABLE_TEST_OTP_BYPASS = 'true';
+      process.env.AUTH_V1_TEST_NUMBERS = '';
+      await assert.rejects(
+        () => svc.verifyOtp({ type: 'phone', value: '6350481444', otp: '123456' }),
+        (err) => err instanceof OtpError && err.code === 'OTP_NOT_FOUND',
+      );
+
+      // 5. Enable bypass flag WITH AUTH_V1_TEST_NUMBERS -> works ONLY for listed number
+      process.env.AUTH_V1_TEST_NUMBERS = '6350481444:123456';
       const bypassVerify = await svc.verifyOtp({ type: 'phone', value: '6350481444', otp: '123456' });
       assert.equal(bypassVerify.verified, true);
       assert.equal(bypassVerify.bypassed, true);

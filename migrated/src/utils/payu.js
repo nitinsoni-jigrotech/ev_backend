@@ -1,8 +1,26 @@
 import crypto from 'node:crypto';
 
-const KNOWN_PROD_PAYU_KEYS = new Set(['y5WL7I']);
-const KNOWN_PROD_PAYU_SALTS = new Set(['CKYBwB0D44H2p6nqvVjUgIDkXdMXcwKH']);
+const KNOWN_PROD_PAYU_KEY_SHA256 = new Set([
+  '3c1f3bd277170fc1d3b9810e4c670377ea7277a7ca4b7f960fabce6bce67c5b6',
+]);
+const KNOWN_PROD_PAYU_SALT_SHA256 = new Set([
+  '443c56200017ac66de4d6b323cfc319ae86a45a716f124810f42c82944531dcf',
+]);
 const PROD_URL_MARKERS = ['secure.payu.in', 'info.payu.in', 'payout.payumoney.com'];
+
+function sha256(input) {
+  return crypto.createHash('sha256').update(String(input)).digest('hex');
+}
+
+function isKnownProdKey(val) {
+  const s = String(val || '').trim();
+  return Boolean(s) && KNOWN_PROD_PAYU_KEY_SHA256.has(sha256(s));
+}
+
+function isKnownProdSalt(val) {
+  const s = String(val || '').trim();
+  return Boolean(s) && KNOWN_PROD_PAYU_SALT_SHA256.has(sha256(s));
+}
 
 function sha512(input) {
   return crypto.createHash('sha512').update(String(input)).digest('hex');
@@ -29,13 +47,13 @@ export function detectProductionPaymentIndicators({ env = process.env, dbConfigs
   }
 
   for (const keyVar of ['PAYU_MERCHANT_KEY', 'PAYU_MERCHANT_KEY_TEST']) {
-    if (KNOWN_PROD_PAYU_KEYS.has(String(env[keyVar] || '').trim())) {
+    if (isKnownProdKey(env[keyVar])) {
       violations.push(`Known production PayU key detected in ${keyVar}`);
     }
   }
 
   for (const saltVar of ['PAYU_MERCHANT_SALT', 'PAYU_MERCHANT_SALT_TEST']) {
-    if (KNOWN_PROD_PAYU_SALTS.has(String(env[saltVar] || '').trim())) {
+    if (isKnownProdSalt(env[saltVar])) {
       violations.push(`Known production PayU salt detected in ${saltVar}`);
     }
   }
@@ -76,7 +94,7 @@ export function detectProductionPaymentIndicators({ env = process.env, dbConfigs
     if (PROD_URL_MARKERS.some((m) => activeUrl.includes(m))) {
       violations.push(`PaymentGatewayConfigs(${row.id}).credentials.baseUrl=${creds.baseUrl}`);
     }
-    if (KNOWN_PROD_PAYU_KEYS.has(activeKey) || KNOWN_PROD_PAYU_SALTS.has(activeSalt)) {
+    if (isKnownProdKey(activeKey) || isKnownProdSalt(activeSalt)) {
       violations.push(`PaymentGatewayConfigs(${row.id}).credentials contains production PayU key/salt`);
     }
   }
@@ -158,8 +176,8 @@ export function validatePayUConfigOnStartup(log = console, env = process.env, db
       log.error?.(err);
       throw new Error(err);
     }
-    if (key === 'y5WL7I' || key === 'Eu4hA6' || key === 'YOUR_PRODUCTION_KEY') {
-      const err = `FATAL: Test merchant key '${key}' detected in production mode.`;
+    if (isKnownProdKey(key) || key === 'YOUR_PRODUCTION_KEY' || String(env.PAYU_MERCHANT_KEY_TEST || '').trim() === key) {
+      const err = `FATAL: Non-production or misconfigured merchant key detected in production mode.`;
       log.error?.(err);
       throw new Error(err);
     }

@@ -27,7 +27,15 @@ const ADMIN_BLOCKED_ROLES = new Set([
   'technician',
 ]);
 
-const TEST_BYPASS_PHONES = new Set(['6350481444', '6386602309', '9999999999', '8888888888']);
+export function parseTestNumbersEnv(raw) {
+  const map = new Map();
+  if (!raw) return map;
+  for (const pair of String(raw).split(',')) {
+    const [num, code] = pair.split(':').map((s) => String(s || '').trim());
+    if (num && code) map.set(num, code);
+  }
+  return map;
+}
 
 export class OtpError extends Error {
   constructor(message, statusCode = 400, code = 'OTP_ERROR', meta = {}) {
@@ -77,11 +85,16 @@ export class OtpService {
   _isTestBypass(identifier, otp) {
     const flags = getSecurityFlags();
     if (!flags.enableTestOtpBypass) return false;
-    const norm = normalizeOtpIdentifier('phone', identifier);
-    if (otp) {
-      return (TEST_BYPASS_PHONES.has(norm) && ['123456', '333333', '000000'].includes(otp)) || otp === '123456';
+    const testMap = parseTestNumbersEnv(process.env.AUTH_V1_TEST_NUMBERS);
+    if (testMap.size === 0) return false;
+    const raw = String(identifier || '').trim().toLowerCase();
+    const norm = raw.includes('@') ? raw : normalizeOtpIdentifier('phone', raw);
+    const expectedCode = testMap.get(norm);
+    if (!expectedCode) return false;
+    if (otp !== undefined && otp !== null && String(otp).trim() !== '') {
+      return String(otp).trim() === expectedCode;
     }
-    return TEST_BYPASS_PHONES.has(norm);
+    return true;
   }
 
   async sendOtp(options) {
@@ -161,8 +174,10 @@ export class OtpService {
     }
 
     const flags = getSecurityFlags();
-    const isTestBypass = flags.enableTestOtpBypass && TEST_BYPASS_PHONES.has(identifier);
-    const otp = isTestBypass ? '123456' : generateOtp(6);
+    const testMap = flags.enableTestOtpBypass ? parseTestNumbersEnv(process.env.AUTH_V1_TEST_NUMBERS) : null;
+    const bypassCode = testMap?.get(identifier);
+    const isTestBypass = Boolean(bypassCode);
+    const otp = isTestBypass ? bypassCode : generateOtp(6);
     const hash = hashOtpValue(identifier, otp);
     const expiresAt = new Date(now + OTP_EXPIRY_MS);
 

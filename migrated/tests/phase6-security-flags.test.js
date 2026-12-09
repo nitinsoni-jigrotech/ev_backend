@@ -66,7 +66,7 @@ function createDomainApp(envOverride = {}, extraState = {}) {
       models,
       logger: console,
       getPayUConfigFn: () => ({
-        key: 'Eu4hA6',
+        key: 'TEST_PAYU_KEY_DEV',
         salt: 'TEST_SECRET_SALT_VALUE',
         mode: 'test',
         baseUrl: 'https://test.payu.in/_payment',
@@ -119,7 +119,7 @@ describe('Phase 6 Group D: Deferred Security Hardening Flags (OFF vs ON)', () =>
   beforeEach(() => {
     process.env.JWT_SECRET = 'sec-flags-test-secret-32-chars-min';
     process.env.PAYU_MODE = 'test';
-    process.env.PAYU_MERCHANT_KEY = 'Eu4hA6';
+    process.env.PAYU_MERCHANT_KEY = 'TEST_PAYU_KEY_DEV';
     process.env.PAYU_MERCHANT_SALT = 'TEST_SECRET_SALT_VALUE';
     for (const k of SECURITY_ENV_KEYS) {
       if (!k.startsWith('PAYU_')) delete process.env[k];
@@ -160,8 +160,8 @@ describe('Phase 6 Group D: Deferred Security Hardening Flags (OFF vs ON)', () =>
       isEnabled: true,
       displayOrder: 1,
       mode: 'test',
-      credentials: { key: 'Eu4hA6', salt: 'TEST_SECRET_SALT_VALUE' },
-      testCredentials: { key: 'Eu4hA6', merchantSalt: 'TEST_SECRET_SALT_VALUE' },
+      credentials: { key: 'TEST_PAYU_KEY_DEV', salt: 'TEST_SECRET_SALT_VALUE' },
+      testCredentials: { key: 'TEST_PAYU_KEY_DEV', merchantSalt: 'TEST_SECRET_SALT_VALUE' },
     };
 
     users = {

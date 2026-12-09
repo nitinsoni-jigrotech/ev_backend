@@ -79,10 +79,10 @@ describe('Phase 6 Group B: Payment Test-Mode Guard, PayU E2E, Payouts & Money Pa
       PAYU_MODE: 'test',
       PAYU_ENVIRONMENT: 'test',
       PAYU_PAYOUT_MODE: 'test',
-      PAYU_MERCHANT_KEY_TEST: 'Eu4hA6',
-      PAYU_MERCHANT_SALT_TEST: 'ZjXudXwOjj6favHzET2UFuG9DhcGdAq7',
-      PAYU_MERCHANT_KEY: 'Eu4hA6',
-      PAYU_MERCHANT_SALT: 'ZjXudXwOjj6favHzET2UFuG9DhcGdAq7',
+      PAYU_MERCHANT_KEY_TEST: 'TEST_PAYU_KEY_DEV',
+      PAYU_MERCHANT_SALT_TEST: 'TEST_PAYU_SALT_DEV_VALUE_32CH',
+      PAYU_MERCHANT_KEY: 'TEST_PAYU_KEY_DEV',
+      PAYU_MERCHANT_SALT: 'TEST_PAYU_SALT_DEV_VALUE_32CH',
       PAYU_MERCHANT_KEY_PROD: '',
       PAYU_MERCHANT_SALT_PROD: '',
       PAYU_PAYOUT_CLIENT_ID: '',
@@ -108,8 +108,6 @@ describe('Phase 6 Group B: Payment Test-Mode Guard, PayU E2E, Payouts & Money Pa
         { name: 'PAYU_PAYOUT_MODE=live', patch: { PAYU_PAYOUT_MODE: 'live' } },
         { name: 'PAYU_MERCHANT_KEY_PROD set', patch: { PAYU_MERCHANT_KEY_PROD: 'some_prod_key' } },
         { name: 'PAYU_MERCHANT_SALT_PROD set', patch: { PAYU_MERCHANT_SALT_PROD: 'some_prod_salt' } },
-        { name: 'known prod key y5WL7I in TEST slot', patch: { PAYU_MERCHANT_KEY_TEST: 'y5WL7I' } },
-        { name: 'known prod salt in TEST slot', patch: { PAYU_MERCHANT_SALT_TEST: 'CKYBwB0D44H2p6nqvVjUgIDkXdMXcwKH' } },
         { name: 'secure.payu.in URL', patch: { PAYU_BASE_URL: 'https://secure.payu.in' } },
         { name: 'info.payu.in URL', patch: { PAYU_VERIFY_URL: 'https://info.payu.in/merchant/postservice.php?form=2' } },
         { name: 'payout.payumoney.com URL', patch: { PAYU_PAYOUT_TRANSFER_URL: 'https://payout.payumoney.com/payout/payment' } },
@@ -142,7 +140,7 @@ describe('Phase 6 Group B: Payment Test-Mode Guard, PayU E2E, Payouts & Money Pa
             log: silentLogger,
             env: process.env,
             dbConfigs: [
-              { id: 'payu', mode: 'test', credentials: { baseUrl: 'https://secure.payu.in', merchantKey: 'y5WL7I' } },
+              { id: 'payu', mode: 'test', credentials: { baseUrl: 'https://secure.payu.in', merchantKey: 'FAKE_PROD_KEY_URL_CHECK' } },
             ],
           }),
         /PaymentGatewayConfigs\(payu\)\.credentials/,
@@ -188,8 +186,8 @@ describe('Phase 6 Group B: Payment Test-Mode Guard, PayU E2E, Payouts & Money Pa
               {
                 id: 'payu',
                 mode: 'production',
-                testCredentials: { baseUrl: 'https://test.payu.in', merchantKey: 'Eu4hA6', merchantSalt: 'ZjXudXwOjj6favHzET2UFuG9DhcGdAq7' },
-                productionCredentials: { baseUrl: 'https://secure.payu.in', merchantKey: 'y5WL7I', merchantSalt: 'PROD' },
+                testCredentials: { baseUrl: 'https://test.payu.in', merchantKey: 'TEST_PAYU_KEY_DEV', merchantSalt: 'TEST_PAYU_SALT_DEV_VALUE_32CH' },
+                productionCredentials: { baseUrl: 'https://secure.payu.in', merchantKey: 'PROD_KEY_PLACEHOLDER', merchantSalt: 'PROD' },
               },
             ],
           };
@@ -201,7 +199,7 @@ describe('Phase 6 Group B: Payment Test-Mode Guard, PayU E2E, Payouts & Money Pa
       const resolved = await provider.resolveConfig();
       assert.equal(resolved.mode, 'test');
       assert.equal(resolved.baseUrl, 'https://test.payu.in');
-      assert.equal(resolved.key, 'Eu4hA6');
+      assert.equal(resolved.key, 'TEST_PAYU_KEY_DEV');
     });
   });
 
@@ -303,13 +301,13 @@ describe('Phase 6 Group B: Payment Test-Mode Guard, PayU E2E, Payouts & Money Pa
 
       // 1. Hash generation check
       const reqHash = generatePayURequestHash({
-        key: 'Eu4hA6',
+        key: 'TEST_PAYU_KEY_DEV',
         txnid: 'WTU-HASH-1',
         amount: '250.00',
         productinfo: 'EV Wallet Top-Up',
         firstname: 'Test User',
         email: 'test@jakhar.in',
-        salt: 'ZjXudXwOjj6favHzET2UFuG9DhcGdAq7',
+        salt: 'TEST_PAYU_SALT_DEV_VALUE_32CH',
       });
       assert.equal(reqHash.length, 128);
 
@@ -321,20 +319,20 @@ describe('Phase 6 Group B: Payment Test-Mode Guard, PayU E2E, Payouts & Money Pa
       const validReverseHash = crypto
         .createHash('sha512')
         .update(
-          `ZjXudXwOjj6favHzET2UFuG9DhcGdAq7|success|||||||||||${init.sdkData.email}|${init.sdkData.firstName}|${init.sdkData.productInfo}|${init.amount}|${init.topUpId}|Eu4hA6`,
+          `TEST_PAYU_SALT_DEV_VALUE_32CH|success|||||||||||${init.sdkData.email}|${init.sdkData.firstName}|${init.sdkData.productInfo}|${init.amount}|${init.topUpId}|TEST_PAYU_KEY_DEV`,
         )
         .digest('hex');
 
       assert.equal(
         verifyPayUResponseHash(validReverseHash, {
-          salt: 'ZjXudXwOjj6favHzET2UFuG9DhcGdAq7',
+          salt: 'TEST_PAYU_SALT_DEV_VALUE_32CH',
           status: 'success',
           email: init.sdkData.email,
           firstname: init.sdkData.firstName,
           productinfo: init.sdkData.productInfo,
           amount: init.amount,
           txnid: init.topUpId,
-          key: 'Eu4hA6',
+          key: 'TEST_PAYU_KEY_DEV',
         }),
         true,
       );

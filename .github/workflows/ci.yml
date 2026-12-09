@@ -1,0 +1,217 @@
+name: Migrated Backend CI
+
+on:
+  push:
+    branches:
+      - migration/nodejs-express
+  pull_request:
+    branches:
+      - migration/nodejs-express
+
+permissions:
+  contents: read
+
+env:
+  CI: 'true'
+  FORCE_COLOR: '1'
+
+jobs:
+  verify-migrated:
+    name: Build, Security Scan, Unit Tests, Schema Boot & Smoke Test
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    services:
+      postgres:
+        image: postgis/postgis:16-3.5
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: ci_postgres_password
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+      rabbitmq:
+        image: rabbitmq:3.13-management-alpine
+        ports:
+          - 5672:5672
+          - 15672:15672
+        options: >-
+          --health-cmd "rabbitmq-diagnostics -q ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Verify no .env, secrets, or dumps tracked in git
+        run: |
+          set -euo pipefail
+          BAD_FILES="$(git ls-files migrated/ | grep -E '(^|/)\.env$|(^|/)\.env\.local$|\.sql\.dump$|\.pem$|^migrated/logs/' || true)"
+          if [ -n "$BAD_FILES" ]; then
+            echo "ERROR: Forbidden tracked files found:"
+            echo "$BAD_FILES"
+            exit 1
+          fi
+
+      - name: Secret scan (Gitleaks on migrated/ and .github/)
+        run: |
+          set -euo pipefail
+          curl -sSfL "https://github.com/gitleaks/gitleaks/releases/download/v8.21.2/gitleaks_8.21.2_linux_x64.tar.gz" -o /tmp/gitleaks.tar.gz
+          tar -xzf /tmp/gitleaks.tar.gz -C /tmp gitleaks
+          /tmp/gitleaks detect --source migrated --no-git --exit-code 1 --redact -v
+          /tmp/gitleaks detect --source .github --no-git --exit-code 1 --redact -v
+
+      - name: Setup Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: migrated/package-lock.json
+
+      - name: Install dependencies (migrated/)
+        working-directory: migrated
+        run: npm ci
+
+      - name: Syntax & lint check (migrated/)
+        working-directory: migrated
+        run: npm run lint
+
+      - name: Run unit & integration test suite (old-server/old-DB parity & live load scripts excluded in CI)
+        working-directory: migrated
+        env:
+          NODE_ENV: test
+          READ_ONLY_DB: 'true'
+          JWT_SECRET: ci_dummy_jwt_secret_minimum_32_characters_long
+          OTP_HMAC_SECRET: ci_dummy_otp_hmac_secret_32_chars_min
+          AUTH_V1_OTP_PEPPER: ci_dummy_auth_v1_pepper_32_chars_min
+          PAYU_MODE: test
+          ALLOW_PROD_PAYMENTS: 'false'
+          PAYOUT_ENABLED: 'false'
+          PAYU_MERCHANT_KEY_TEST: CI_DUMMY_PAYU_KEY
+          PAYU_MERCHANT_SALT_TEST: CI_DUMMY_PAYU_SALT_VALUE
+        run: |
+          echo "Note: Dual-server parity (tests/parity/dual-server-parity.mjs) and live load/soak (tests/load/run-live-load.mjs) require the legacy Fastify server & source citrine DB and run locally only."
+          npm test
+
+      - name: Provision schema from infra/sql/ and boot live server + smoke-test (/health, /health/ready, /docs)
+        working-directory: migrated
+        env:
+          NODE_ENV: test
+          APP_ENV: test
+          APP_NAME: all
+          HOST: 127.0.0.1
+          PORT: '9080'
+          WS_PORT_0: '9081'
+          WS_PORT_1: '9082'
+          READ_ONLY_DB: 'false'
+          DB_HOST: 127.0.0.1
+          DB_PORT: '5432'
+          DB_NAME: jakhar_ev_new
+          DB_USER: jakhar_ev_user
+          DB_PASS: ci_dummy_db_pass
+          BOOTSTRAP_CITRINEOS_DATABASE_HOST: 127.0.0.1
+          BOOTSTRAP_CITRINEOS_DATABASE_PORT: '5432'
+          BOOTSTRAP_CITRINEOS_DATABASE_NAME: jakhar_ev_new
+          BOOTSTRAP_CITRINEOS_DATABASE_USERNAME: jakhar_ev_user
+          BOOTSTRAP_CITRINEOS_DATABASE_PASSWORD: ci_dummy_db_pass
+          PG_ADMIN_USER: postgres
+          PG_ADMIN_PASSWORD: ci_postgres_password
+          PG_ADMIN_DB: postgres
+          USE_PG_DUMP_SCHEMA: 'false'
+          MANUAL_DATA_COPY_CONFIRM: 'NO'
+          AMQP_URL: amqp://guest:guest@127.0.0.1:5672/jakhar_ev_new
+          AMQP_EXCHANGE: jakhar_ev_new
+          JWT_SECRET: ci_dummy_jwt_secret_minimum_32_characters_long
+          OTP_HMAC_SECRET: ci_dummy_otp_hmac_secret_32_chars_min
+          AUTH_V1_OTP_PEPPER: ci_dummy_auth_v1_pepper_32_chars_min
+          AUTH_V1_ENABLED: 'true'
+          AUTH_V1_TEST_NUMBERS: ''
+          ENABLE_TEST_OTP_BYPASS: 'false'
+          ALLOW_PROD_PAYMENTS: 'false'
+          PAYOUT_ENABLED: 'false'
+          PAYU_MODE: test
+          PAYU_ENVIRONMENT: test
+          PAYU_PAYOUT_MODE: test
+          PAYU_MERCHANT_KEY: CI_DUMMY_PAYU_KEY
+          PAYU_MERCHANT_SALT: CI_DUMMY_PAYU_SALT_VALUE
+          PAYU_MERCHANT_KEY_TEST: CI_DUMMY_PAYU_KEY
+          PAYU_MERCHANT_SALT_TEST: CI_DUMMY_PAYU_SALT_VALUE
+        run: |
+          set -euo pipefail
+          for i in $(seq 1 30); do
+            if curl -sf -u guest:guest http://127.0.0.1:15672/api/overview >/dev/null 2>&1; then
+              break
+            fi
+            sleep 1
+          done
+          npm run setup
+          # Ensure table ownership cleanly allows auto-heal ALTER checks on freshly provisioned schema
+          PGPASSWORD="$PG_ADMIN_PASSWORD" psql -h 127.0.0.1 -U "$PG_ADMIN_USER" -d "$DB_NAME" -c "GRANT ALL PRIVILEGES ON SCHEMA public TO \"$DB_USER\";"
+
+          node src/server.js > /tmp/ci-server.log 2>&1 &
+          SERVER_PID=$!
+
+          cleanup() {
+            if kill -0 "$SERVER_PID" 2>/dev/null; then
+              kill -INT "$SERVER_PID" 2>/dev/null || true
+              wait "$SERVER_PID" || true
+            fi
+          }
+          trap cleanup EXIT
+
+          READY=false
+          for i in $(seq 1 40); do
+            if curl -sf http://127.0.0.1:9080/health/ready > /tmp/ready.json 2>/dev/null; then
+              READY=true
+              break
+            fi
+            sleep 1
+          done
+
+          if [ "$READY" != "true" ]; then
+            echo "ERROR: Server did not become ready within 40s. Server log:"
+            cat /tmp/ci-server.log || true
+            exit 1
+          fi
+
+          node -e '
+            async function runSmoke() {
+              const h = await fetch("http://127.0.0.1:9080/health");
+              if (h.status !== 200) throw new Error("/health status " + h.status);
+              const hj = await h.json();
+              if (hj.status !== "pass") throw new Error("/health not pass: " + JSON.stringify(hj));
+
+              const hr = await fetch("http://127.0.0.1:9080/health/ready");
+              if (hr.status !== 200) throw new Error("/health/ready status " + hr.status);
+              const hrj = await hr.json();
+              if (hrj.status !== "pass") throw new Error("/health/ready not pass: " + JSON.stringify(hrj));
+
+              const docs = await fetch("http://127.0.0.1:9080/docs");
+              if (docs.status !== 200) throw new Error("/docs status " + docs.status);
+              const docsHtml = await docs.text();
+              if (!docsHtml.includes("CitrineOS Central System API")) throw new Error("/docs missing title");
+
+              const specRes = await fetch("http://127.0.0.1:9080/docs/json");
+              if (specRes.status !== 200) throw new Error("/docs/json status " + specRes.status);
+              const spec = await specRes.json();
+              const ops = Object.values(spec.paths || {}).reduce((acc, m) => acc + Object.keys(m || {}).length, 0);
+              if (ops !== 176) throw new Error("Expected 176 OpenAPI operations, got " + ops);
+
+              console.log("[CI Smoke] Verified /health, /health/ready, /docs, and /docs/json (ops=" + ops + ")");
+            }
+            runSmoke().catch((e) => { console.error(e); process.exit(1); });
+          '
+
+          kill -INT "$SERVER_PID"
+          wait "$SERVER_PID"
+          grep -q "Graceful shutdown initiated" /tmp/ci-server.log
+          grep -q "Shutdown complete" /tmp/ci-server.log
+          echo "[CI Smoke] Verified clean SIGINT graceful shutdown."

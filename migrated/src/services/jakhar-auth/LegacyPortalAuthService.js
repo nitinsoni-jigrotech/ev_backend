@@ -329,8 +329,7 @@ export class LegacyPortalAuthService {
       throw new PortalAuthError('Phone and OTP are required', 400, 'MISSING_INPUT');
     }
 
-    const flags = getSecurityFlags();
-    const allowBypass = flags.enableTestOtpBypass && otp === '123456';
+    const allowBypass = this.otpService._isTestBypass(phone, otp);
     if (!allowBypass) {
       await this.otpService.verifyOtp({
         type: 'phone',
@@ -594,8 +593,7 @@ export class LegacyPortalAuthService {
       throw new PortalAuthError(err?.message || 'Password does not meet security policy', 400, 'WEAK_PASSWORD');
     }
 
-    const flags = getSecurityFlags();
-    const allowBypass = flags.enableTestOtpBypass && otp === '123456';
+    const allowBypass = this.otpService._isTestBypass(email, otp);
     if (!allowBypass) {
       await this.otpService.verifyOtp({
         type: 'email',

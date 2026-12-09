@@ -74,14 +74,14 @@ export class PayUProvider {
           activeCreds?.key ||
           (isProd ? process.env.PAYU_MERCHANT_KEY_PROD : process.env.PAYU_MERCHANT_KEY_TEST) ||
           envCfg.key ||
-          (!isProd ? process.env.PAYU_MERCHANT_KEY || 'Eu4hA6' : '');
+          (!isProd ? process.env.PAYU_MERCHANT_KEY || '' : '');
 
         const salt =
           activeCreds?.merchantSalt ||
           activeCreds?.salt ||
           (isProd ? process.env.PAYU_MERCHANT_SALT_PROD : process.env.PAYU_MERCHANT_SALT_TEST) ||
           envCfg.salt ||
-          (!isProd ? process.env.PAYU_MERCHANT_SALT || 'ZjXudXwOjj6favHzET2UFuG9DhcGdAq7' : '');
+          (!isProd ? process.env.PAYU_MERCHANT_SALT || '' : '');
 
         if (!key || !salt) {
           throw new Error(`PayU ${mode} credentials are not configured.`);
@@ -269,9 +269,9 @@ export class JigroPayProvider {
         }
         baseUrl = baseUrl.replace(/\/+$/, '');
 
-        const memberCode = activeCreds?.memberCode || process.env.JIGROPAY_MEMBER_CODE || (!isProd ? 'JGP5703260' : '');
-        const apiKey = activeCreds?.apiKey || process.env.JIGROPAY_API_KEY || (!isProd ? '40930368B2E843A3A499' : '');
-        const secretKey = activeCreds?.secretKey || process.env.JIGROPAY_SECRET_KEY || (!isProd ? 'BEF7F02150214D24A1D192E9F168F15416E' : '');
+        const memberCode = activeCreds?.memberCode || process.env.JIGROPAY_MEMBER_CODE || '';
+        const apiKey = activeCreds?.apiKey || process.env.JIGROPAY_API_KEY || '';
+        const secretKey = activeCreds?.secretKey || process.env.JIGROPAY_SECRET_KEY || '';
 
         return { memberCode, apiKey, secretKey, baseUrl, mode };
       }
@@ -280,9 +280,9 @@ export class JigroPayProvider {
     }
     const isProd = process.env.NODE_ENV === 'production';
     return {
-      memberCode: process.env.JIGROPAY_MEMBER_CODE || (!isProd ? 'JGP5703260' : ''),
-      apiKey: process.env.JIGROPAY_API_KEY || (!isProd ? '40930368B2E843A3A499' : ''),
-      secretKey: process.env.JIGROPAY_SECRET_KEY || (!isProd ? 'BEF7F02150214D24A1D192E9F168F15416E' : ''),
+      memberCode: process.env.JIGROPAY_MEMBER_CODE || '',
+      apiKey: process.env.JIGROPAY_API_KEY || '',
+      secretKey: process.env.JIGROPAY_SECRET_KEY || '',
       baseUrl: process.env.JIGROPAY_BASE_URL || 'https://api.jigropay.com',
       mode: isProd ? 'production' : 'test',
     };

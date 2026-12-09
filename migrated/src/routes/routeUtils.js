@@ -12,6 +12,7 @@ import {
   LegacyPortalAuthService,
   MemoryAuthRateLimitStore,
   OtpService,
+  parseTestNumbersEnv,
   RedisAuthRateLimitStore,
 } from '../services/jakhar-auth/index.js';
 import {
@@ -131,21 +132,11 @@ export function buildRouteContainer(deps = {}) {
   const smsProvider = deps.smsProvider || new GatewaySmsProvider();
   const idempotencyService = deps.idempotencyService || new IdempotencyService(pepper);
 
-  const parseTestNumbers = (raw) => {
-    const map = new Map();
-    if (!raw) return map;
-    for (const pair of String(raw).split(',')) {
-      const [num, code] = pair.split(':').map((s) => s.trim());
-      if (num && code) map.set(num, code);
-    }
-    return map;
-  };
-
   const authV1Service = deps.authV1Service || new AuthV1Service({
     pepper,
     limiter: authRateLimiter,
     sms: smsProvider,
-    testNumbers: parseTestNumbers(process.env.AUTH_V1_TEST_NUMBERS),
+    testNumbers: parseTestNumbersEnv(process.env.AUTH_V1_TEST_NUMBERS),
     logger,
   });
 

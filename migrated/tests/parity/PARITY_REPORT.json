@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-08T11:27:51.817Z",
+  "generatedAt": "2026-12-08T18:42:33.760Z",
   "summary": {
     "totalTested": 330,
     "matches": 328,
@@ -1245,7 +1245,7 @@
       "name": "Mutate EV DELETE /data/ev/wallet/cards/:id",
       "source": "Group6/Wallet",
       "method": "DELETE",
-      "path": "/data/ev/wallet/cards/23d78a03-3908-4b7e-84c3-623c33c3c5d3",
+      "path": "/data/ev/wallet/cards/30bc78e3-18dd-4591-889c-d0fb12a1eca9",
       "oldStatus": 200,
       "newStatus": 200
     },
@@ -1261,7 +1261,7 @@
       "name": "Mutate EV GET /data/ev/payu/verify/:txnid",
       "source": "Group6/Payments",
       "method": "GET",
-      "path": "/data/ev/payu/verify/wtu57a5a2d6754843d5a686",
+      "path": "/data/ev/payu/verify/wtu1e6bec5f21064254ae76",
       "oldStatus": 200,
       "newStatus": 200
     },
@@ -1317,7 +1317,7 @@
       "name": "Mutate EV DELETE /data/ev/favourites/:id",
       "source": "Group6/EV",
       "method": "DELETE",
-      "path": "/data/ev/favourites/c7ad8793-aefe-4c9b-9e6d-6703e9dc6af7",
+      "path": "/data/ev/favourites/c8f3cb5e-e037-431f-b1a1-42c72947e918",
       "oldStatus": 200,
       "newStatus": 200
     },
@@ -1341,7 +1341,7 @@
       "name": "Mutate EV PUT /data/ev/vehicles/:id",
       "source": "Group6/EV",
       "method": "PUT",
-      "path": "/data/ev/vehicles/55d6bc46-99be-4c44-b5df-b178e13b33b4",
+      "path": "/data/ev/vehicles/faaa96f3-0b33-42dc-83fa-de65457aa82c",
       "oldStatus": 200,
       "newStatus": 200
     },
@@ -1349,7 +1349,7 @@
       "name": "Mutate EV DELETE /data/ev/vehicles/:id",
       "source": "Group6/EV",
       "method": "DELETE",
-      "path": "/data/ev/vehicles/55d6bc46-99be-4c44-b5df-b178e13b33b4",
+      "path": "/data/ev/vehicles/faaa96f3-0b33-42dc-83fa-de65457aa82c",
       "oldStatus": 200,
       "newStatus": 200
     },
@@ -1365,7 +1365,7 @@
       "name": "Mutate EV POST /data/ev/support/:id/reply",
       "source": "Group6/EV",
       "method": "POST",
-      "path": "/data/ev/support/04e79f29-a3c0-4c2e-acb5-9ad7da1cf0eb/reply",
+      "path": "/data/ev/support/50307df9-7664-44a8-941d-acca194ec940/reply",
       "oldStatus": 200,
       "newStatus": 200
     },
@@ -1405,7 +1405,7 @@
       "name": "Mutate SuperAdmin DELETE /data/superadmin/masters/locations/:id",
       "source": "Group6/Admin",
       "method": "DELETE",
-      "path": "/data/superadmin/masters/locations/7edeee2c-158e-40ff-b022-dfca1f3b1330",
+      "path": "/data/superadmin/masters/locations/6161270d-6003-426d-9e87-4ce1d1eaabfa",
       "oldStatus": 200,
       "newStatus": 200
     },
@@ -2597,7 +2597,7 @@
       "name": "Group9 CRUD PUT /data/admin/government-rates/:id",
       "source": "Group9/CRUD",
       "method": "PUT",
-      "path": "/data/admin/government-rates/68e8c072-e0ab-42c9-908d-1a55690b9c3f",
+      "path": "/data/admin/government-rates/d8ec7e50-60ba-4f9d-bf11-94382a00675d",
       "oldStatus": 200,
       "newStatus": 200
     },
@@ -2605,7 +2605,7 @@
       "name": "Group9 CRUD DELETE /data/admin/government-rates/:id",
       "source": "Group9/CRUD",
       "method": "DELETE",
-      "path": "/data/admin/government-rates/68e8c072-e0ab-42c9-908d-1a55690b9c3f",
+      "path": "/data/admin/government-rates/d8ec7e50-60ba-4f9d-bf11-94382a00675d",
       "oldStatus": 200,
       "newStatus": 200
     },
@@ -2645,7 +2645,7 @@
       "name": "Group9 CRUD PUT /api/station-owner/marketing/offers/:id",
       "source": "Group9/CRUD",
       "method": "PUT",
-      "path": "/api/station-owner/marketing/offers/OFR-6909",
+      "path": "/api/station-owner/marketing/offers/OFR-1838",
       "oldStatus": 200,
       "newStatus": 200
     },
@@ -2653,7 +2653,7 @@
       "name": "Group9 CRUD DELETE /api/station-owner/marketing/offers/:id",
       "source": "Group9/CRUD",
       "method": "DELETE",
-      "path": "/api/station-owner/marketing/offers/OFR-6909",
+      "path": "/api/station-owner/marketing/offers/OFR-1838",
       "oldStatus": 200,
       "newStatus": 200
     },

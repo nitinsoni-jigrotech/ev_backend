@@ -54,8 +54,8 @@ describe('services/jakhar-finance module', () => {
   beforeEach(() => {
     process.env.READ_ONLY_DB = 'true';
     process.env.PAYU_MODE = 'test';
-    process.env.PAYU_MERCHANT_KEY_TEST = 'Eu4hA6';
-    process.env.PAYU_MERCHANT_SALT_TEST = 'ZjXudXwOjj6favHzET2UFuG9DhcGdAq7';
+    process.env.PAYU_MERCHANT_KEY_TEST = 'TEST_PAYU_KEY_DEV';
+    process.env.PAYU_MERCHANT_SALT_TEST = 'TEST_PAYU_SALT_DEV_32_CHARS_MIN';
     process.env.PAYU_PAYOUT_MODE = 'test';
     resetSettlementColumnsEnsuredForTests();
   });
