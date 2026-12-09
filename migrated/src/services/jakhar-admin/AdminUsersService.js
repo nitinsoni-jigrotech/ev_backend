@@ -1813,6 +1813,27 @@ export class AdminUsersService {
     return type ? all.filter((a) => a.requestType === type) : all;
   }
 
+  async getSuperadminApprovals(req) {
+    const { Refund, WalletTransaction, Station, ApprovalRequest } = this.models;
+    const type = req?.query?.type;
+    if (type === 'Refund') {
+      return Refund.findAll({ where: { status: 'Pending' } });
+    }
+    if (type === 'Wallet') {
+      return WalletTransaction.findAll({ where: { status: 'Pending' } });
+    }
+    if (type === 'Station') {
+      return Station.findAll({ where: { status: 'pending' } });
+    }
+    const [refunds, wallets, stations, genericApprovals] = await Promise.all([
+      Refund.findAll({ where: { status: 'Pending' } }).catch(() => []),
+      WalletTransaction.findAll({ where: { status: 'Pending' } }).catch(() => []),
+      Station.findAll({ where: { status: 'pending' } }).catch(() => []),
+      ApprovalRequest.findAll().catch(() => []),
+    ]);
+    return { refunds, wallets, stations, genericApprovals };
+  }
+
   async _provisionOcppRecordsForCharger(chgId, stId, connType, numGuns) {
     await query(
       `INSERT INTO "ChargingStations" ("ocppConnectionName", "isOnline", "protocol", "tenantId", "createdAt", "updatedAt") VALUES ($1, true, 'ocpp1.6', 1, NOW(), NOW()) ON CONFLICT DO NOTHING`,

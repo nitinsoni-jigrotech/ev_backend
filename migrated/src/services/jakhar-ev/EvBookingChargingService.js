@@ -239,6 +239,125 @@ export function toSessionDetail(b, s = null, v = null) {
   };
 }
 
+function formatDurationLabel(mins) {
+  if (mins === null || mins === undefined || Number.isNaN(Number(mins))) return null;
+  const n = Math.max(0, Math.round(Number(mins)));
+  const h = Math.floor(n / 60);
+  const m = n % 60;
+  if (h > 0 && m > 0) return `${h} hr ${m} min`;
+  if (h > 0) return `${h} hr`;
+  return `${m} min`;
+}
+
+export function buildLegacySessionDetail(b, s = null, v = null, req = null) {
+  const sessionDate = formatDateString(b.startTime || b.confirmedAt || b.updatedAt);
+  const energyDelivered = b.energy || 0;
+  const gstPercent = b.gstPercent ?? 18;
+  const actual = b.actualAmount || 0;
+  const gstAmount = b.gstAmount || Math.round(actual * gstPercent) / 100;
+  const currencySym = '₹';
+  const metrics = calculateSessionMetrics(b, s);
+  return {
+    id: b.id,
+    bookingId: b.bookingCode || b.id,
+    bookingCode: b.bookingCode || b.id,
+    status: b.status,
+    statusLabel: statusLabel(b),
+    statusMessage:
+      b.status === 'completed'
+        ? (metrics.percentComplete >= 100
+          ? 'Session Stopped: Wallet Budget Exhausted.'
+          : `Your session on ${sessionDate} was completed successfully.`)
+        : b.status === 'cancelled'
+          ? 'This booking was cancelled.'
+          : b.isLive || b.status === 'active'
+            ? 'Charging in progress.'
+            : 'Booking confirmed.',
+    station: s
+      ? {
+          id: s.id,
+          name: s.name,
+          address: [s.address, s.city, s.state].filter(Boolean).join(', '),
+          fullAddress: [s.address, s.city, s.pincode].filter(Boolean).join(', '),
+          image: resolveImageUrl(s.image, req),
+          lat: s.lat,
+          lng: s.lng,
+          getDirectionUrl:
+            s.lat != null && s.lng != null
+              ? `https://www.google.com/maps/dir/?api=1&destination=${s.lat},${s.lng}`
+              : null,
+        }
+      : null,
+    chargingDetails: {
+      initialBattery: b.initialBattery ?? null,
+      finalBattery: b.finalBattery ?? null,
+      energyDelivered,
+      energyDeliveredLabel: `${energyDelivered} kWh`,
+      avgPower: b.avgPower ?? null,
+      avgPowerLabel: b.avgPower != null ? `${b.avgPower} kW` : null,
+      maxPower: b.maxPower ?? null,
+      maxPowerLabel: b.maxPower != null ? `${b.maxPower} kW` : null,
+      durationMinutes: b.durationMinutes ?? null,
+      durationLabel: formatDurationLabel(b.durationMinutes),
+      efficiency: b.efficiency ?? null,
+      efficiencyLabel: b.efficiency != null ? `${b.efficiency}%` : null,
+    },
+    paymentDetails: {
+      currency: 'INR',
+      amountReserved: Number(b.amountReserved || 0),
+      amountReservedLabel: `${currencySym}${Number(b.amountReserved || 0).toFixed(2)}`,
+      actualAmount: Number(actual || 0),
+      actualAmountLabel: `${currencySym}${Number(actual || 0).toFixed(2)}`,
+      refundedAmount: Number(b.refundedAmount || 0),
+      refundedLabel: `${currencySym}${Number(b.refundedAmount || 0).toFixed(2)}`,
+      gstPercent,
+      gstAmount: Number(gstAmount || 0),
+      gstLabel: `${currencySym}${Number(gstAmount || 0).toFixed(2)}`,
+      paidFrom: b.paidFrom || 'wallet',
+    },
+    vehicle: v
+      ? {
+          id: v.id,
+          name: [v.brand, v.model].filter(Boolean).join(' '),
+          displayName: `${[v.brand, v.model].filter(Boolean).join(' ')}${v.ownerName ? ` - ${v.ownerName}` : ''}`,
+          ownerName: v.ownerName,
+          vehicleNumber: v.vehicleNumber,
+          regLabel: v.vehicleNumber ? `Reg No: ${v.vehicleNumber}` : null,
+        }
+      : (b.vehiclePlate || b.vehicleModel
+        ? {
+            id: b.vehicleId || null,
+            name: b.vehicleModel || 'EV Vehicle',
+            displayName: b.vehicleModel || 'EV Vehicle',
+            ownerName: b.customerName || null,
+            vehicleNumber: b.vehiclePlate || null,
+            regLabel: b.vehiclePlate ? `Reg No: ${b.vehiclePlate}` : null,
+          }
+        : null),
+    paymentStatus: {
+      status: b.paymentStatus || 'pending',
+      completed: (b.paymentStatus || 'pending') === 'completed',
+      paidVia: b.paidFrom || 'wallet',
+      amount: Number(
+        b.status === 'completed'
+          ? (b.actualAmount != null && b.actualAmount !== '' ? b.actualAmount : (b.amountReserved || 0))
+          : (b.amountReserved || b.actualAmount || 0),
+      ),
+      amountLabel: `${currencySym}${Number(
+        b.status === 'completed'
+          ? (b.actualAmount != null && b.actualAmount !== '' ? b.actualAmount : (b.amountReserved || 0))
+          : (b.amountReserved || b.actualAmount || 0),
+      ).toFixed(2)}`,
+    },
+    rating: b.rating ?? null,
+    actions: {
+      canDownloadInvoice: b.status === 'completed',
+      canRate: b.status === 'completed',
+      canRebook: b.status === 'completed' || b.status === 'cancelled',
+    },
+  };
+}
+
 export class EvBookingChargingService {
   constructor(deps = {}) {
     this.models = deps.models || createJakharModels(deps.logger || console);
@@ -1253,7 +1372,7 @@ export class EvBookingChargingService {
 
   async getBookingSummary(id, requestingUserId = null, req = null) {
     const b = await this.models.Booking.findByPk(id);
-    if (!b) throw new EvBookingError('Session not found', 404, 'NOT_FOUND');
+    if (!b) throw new EvBookingError('Booking not found', 404, 'BOOKING_NOT_FOUND');
     if (
       isOwnershipChecksEnabled() &&
       requestingUserId &&
@@ -1263,11 +1382,177 @@ export class EvBookingChargingService {
     ) {
       throw new EvBookingError('Forbidden', 403, 'FORBIDDEN');
     }
-    const [s, v] = await Promise.all([
+    const [station, vehicle, charger] = await Promise.all([
+      b.stationId ? this.models.Station.findByPk(b.stationId).catch(() => null) : null,
+      b.vehicleId ? this.models.Vehicle.findByPk(b.vehicleId).catch(() => null) : null,
+      b.chargerId ? this.models.Charger.findByPk(b.chargerId).catch(() => null) : null,
+    ]);
+    const startDt = b.startTime ? new Date(b.startTime) : null;
+    const dateLabel = startDt
+      ? startDt.toLocaleDateString('en-IN', {
+          timeZone: 'Asia/Kolkata',
+          day: 'numeric',
+          month: 'short',
+          year: 'numeric',
+          weekday: 'long',
+        })
+      : null;
+    const timeSlotLabel = formatTimeString(b.startTime, b.endTime);
+    const connType = extractString(b.connectorType);
+    const isDc = (charger?.type || '').toUpperCase() === 'DC' || /dc|ccs|chademo/i.test(connType || '');
+    const chargingType = isDc ? 'DC Fast Charging' : 'AC Charging';
+    const gunLabel = [b.connectorName, connType ? `${connType} - ${isDc ? 'DC Fast' : 'AC'}` : null]
+      .filter(Boolean)
+      .join(' • ');
+
+    let hold = null;
+    if (b.reservedUntil) {
+      const secondsLeft = Math.max(0, Math.floor((new Date(b.reservedUntil).getTime() - Date.now()) / 1000));
+      const mm = Math.floor(secondsLeft / 60);
+      const ss = secondsLeft % 60;
+      hold = {
+        reservedUntil: b.reservedUntil,
+        secondsLeft,
+        expired: secondsLeft <= 0,
+        label: `${mm.toString().padStart(2, '0')}:${ss.toString().padStart(2, '0')} mins`,
+      };
+    }
+
+    const cur = '₹';
+    const total = Number(b.amountReserved || b.amount || 0);
+    const energyCharge = Number(b.energyCharge || 0);
+    const sessionCharge = Number(b.sessionCharge || 0);
+    const convenienceFee = Number(b.convenienceFee || 0);
+    const gstPercent = Number(b.gstPercent ?? 18);
+    const gstAmount = Number(b.gstAmount || 0);
+    const rate = Number(b.ratePerKwh || station?.priceDC || station?.pricePerUnit || 0);
+
+    return {
+      id: b.id,
+      bookingCode: b.bookingCode,
+      status: b.status,
+      paymentStatus: b.paymentStatus,
+      hold,
+      station: station
+        ? {
+            id: station.id,
+            name: station.name,
+            address: [station.address, station.city, station.state, station.pincode].filter(Boolean).join(', '),
+            image: resolveImageUrl(station.image, req),
+            lat: station.lat,
+            lng: station.lng,
+          }
+        : null,
+      bookingDetails: {
+        dateLabel,
+        timeSlotLabel,
+        bookingCode: b.bookingCode,
+        chargingGun: gunLabel || b.connectorName || null,
+        chargingType,
+        estimatedDurationLabel: formatDurationLabel(b.estimatedStayMinutes),
+      },
+      pricingSummary: {
+        currency: 'INR',
+        rateLabel: `${cur}${Number(rate).toFixed(2)}/kWh`,
+        lines: [
+          { label: `Energy Charges (${Number(rate).toFixed(2)}/kWh)`, amount: energyCharge, amountLabel: `${cur}${energyCharge.toFixed(2)}` },
+          { label: 'Session Charges', amount: sessionCharge, amountLabel: `${cur}${sessionCharge.toFixed(2)}` },
+          { label: 'Convenience Fee', amount: convenienceFee, amountLabel: `${cur}${convenienceFee.toFixed(2)}` },
+          { label: `GST (${gstPercent}%)`, amount: gstAmount, amountLabel: `${cur}${gstAmount.toFixed(2)}` },
+        ],
+        total,
+        totalLabel: `${cur}${Number(total).toFixed(2)}`,
+      },
+      vehicle: vehicle
+        ? {
+            id: vehicle.id,
+            name: [vehicle.brand, vehicle.model].filter(Boolean).join(' '),
+            vehicleNumber: vehicle.vehicleNumber,
+          }
+        : null,
+    };
+  }
+
+  async getBookingItemById(id, requestingUserId = null, req = null) {
+    const b = await this.models.Booking.findByPk(id);
+    if (!b) throw new EvBookingError('Booking not found', 404, 'BOOKING_NOT_FOUND');
+    if (
+      isOwnershipChecksEnabled() &&
+      requestingUserId &&
+      b.userId &&
+      String(b.userId) !== String(requestingUserId) &&
+      !isElevatedRole(req)
+    ) {
+      throw new EvBookingError('Forbidden', 403, 'FORBIDDEN');
+    }
+    const [station, vehicle] = await Promise.all([
       b.stationId ? this.models.Station.findByPk(b.stationId).catch(() => null) : null,
       b.vehicleId ? this.models.Vehicle.findByPk(b.vehicleId).catch(() => null) : null,
     ]);
-    return toSessionDetail(b, s, v);
+    return buildLegacySessionDetail(b, station, vehicle, req);
+  }
+
+  async getBookingReviewDetails(id, requestingUserId = null, req = null) {
+    const b = await this.models.Booking.findByPk(id);
+    if (!b) throw new EvBookingError('Booking not found', 404, 'BOOKING_NOT_FOUND');
+    if (
+      isOwnershipChecksEnabled() &&
+      requestingUserId &&
+      b.userId &&
+      String(b.userId) !== String(requestingUserId) &&
+      !isElevatedRole(req)
+    ) {
+      throw new EvBookingError('Forbidden', 403, 'FORBIDDEN');
+    }
+    const [station, vehicle, inv] = await Promise.all([
+      b.stationId ? this.models.Station.findByPk(b.stationId).catch(() => null) : null,
+      b.vehicleId ? this.models.Vehicle.findByPk(b.vehicleId).catch(() => null) : null,
+      this.invoiceService.ensureBookingInvoice(b).catch(() => ({
+        items: [],
+        subTotal: Number(b.energyCharge || 0) + Number(b.sessionCharge || 0) + Number(b.convenienceFee || 0),
+        totalAmount: Number(b.actualAmount || b.amountReserved || b.amount || 0),
+        gstAmount: Number(b.gstAmount || 0),
+        gstPercent: Number(b.gstPercent ?? 18),
+        chargingQuantity: Number(b.energy || 0),
+      })),
+    ]);
+    const s = station || {};
+    const energyItem = inv?.items?.find((item) => item.description?.startsWith('Energy Charges'));
+    const energyChargeVal = energyItem
+      ? energyItem.amount
+      : Math.max(0, Math.round(((inv?.subTotal || 0) - (Number(b.sessionCharge) || 0) - (Number(b.convenienceFee) || 0)) * 100) / 100);
+    const bookingDate = b.startTime || b.createdAt || b.confirmedAt;
+    const dateStr = formatDateString(bookingDate);
+    const startTimeStr = formatTimeString(bookingDate);
+    const endTimeStr = b.endTime ? formatTimeString(b.endTime) : '';
+    const sessionTimeLabel = b.endTime && endTimeStr ? `${dateStr}, ${startTimeStr} - ${endTimeStr}` : `${dateStr}, ${startTimeStr}`;
+    return {
+      bookingId: b.id,
+      bookingCode: b.bookingCode || b.id,
+      displayBookingId: b.bookingCode || b.id,
+      s,
+      date: b.createdAt || b.confirmedAt,
+      dateLabel: dateStr,
+      timeLabel: formatTimeString(b.startTime || b.createdAt, b.endTime),
+      sessionTime: sessionTimeLabel,
+      startTime: b.startTime || b.createdAt,
+      endTime: b.endTime || null,
+      totalAmount: inv?.totalAmount,
+      subTotal: inv?.subTotal,
+      chargingType: extractString(b.connectorType),
+      power: b.power,
+      stationName: s.name || 'Unknown Station',
+      stationAddress: s.address || 'Address not available',
+      energyCharge: energyChargeVal,
+      sessionCharge: Number(b.sessionCharge) || 0,
+      convenienceFee: Number(b.convenienceFee) || 0,
+      gstAmount: inv?.gstAmount,
+      gstPercent: inv?.gstPercent,
+      ratePerKwh: Number(b.ratePerKwh || s.pricePerUnit) || 0,
+      chargingQuantity: inv?.chargingQuantity || b.energy || 0,
+      invoice: inv,
+      vehicleDetails: vehicle || null,
+    };
   }
 
   async startCharging(bookingId, requestingUserId = null, body = {}, req = null) {

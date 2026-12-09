@@ -2291,7 +2291,6 @@ export class StationOwnerService {
     const amenities = data.amenities || [];
 
     const reqRecord = await StationOwnerRequest.create({
-      id: `STN-REQ-${Date.now()}-${Math.floor(100 + Math.random() * 900)}`,
       ownerId,
       name,
       stationType: data.stationType || 'Fast Charging',
@@ -4332,10 +4331,14 @@ export class StationOwnerService {
   async createMaintenanceRequest(body = {}) {
     const { StationOwnerMaintenanceRequest, ApprovalRequest, SupportTicket, Charger } = this.models;
     const data = body || {};
+    if (!data.chargerId || !data.maintenanceType || !data.issueCategory || !data.description) {
+      const err = new Error('chargerId, maintenanceType, issueCategory, and description are required');
+      err.statusCode = 400;
+      throw err;
+    }
     const ownerId = data.ownerId || 'OWN_001';
 
     const maintenanceRequest = await StationOwnerMaintenanceRequest.create({
-      id: `MNT-${Date.now()}-${Math.floor(100 + Math.random() * 900)}`,
       ownerId,
       chargerId: data.chargerId,
       maintenanceType: data.maintenanceType,

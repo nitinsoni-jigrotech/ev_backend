@@ -731,6 +731,9 @@ export class LegacyEvAuthService {
    */
   async submitAccountDeleteRequest(user, body = {}) {
     if (!user?.id) throw new EvAuthError('Authentication required', 401, 'UNAUTHORIZED');
+    const userRow = await queryOne(`SELECT "id", "email", "mobile" FROM "Users" WHERE "id" = $1 LIMIT 1`, [user.id]).catch(() => null);
+    if (!userRow) throw new EvAuthError('User not found', 404, 'USER_NOT_FOUND');
+
     const existing = await queryOne(
       `SELECT * FROM "AccountDeleteRequests" WHERE "userId" = $1 AND "status" = 'Pending' LIMIT 1`,
       [user.id],
@@ -741,7 +744,10 @@ export class LegacyEvAuthService {
 
     const request = await this.models.AccountDeleteRequest.create({
       id: crypto.randomUUID(),
+      requestId: `DEL-${Date.now()}`,
       userId: user.id,
+      email: userRow.email || body.email || 'user@jakharpower.in',
+      phone: userRow.mobile || body.phone || null,
       reason: String(body.reason || 'User requested account deletion'),
       status: 'Pending',
     });

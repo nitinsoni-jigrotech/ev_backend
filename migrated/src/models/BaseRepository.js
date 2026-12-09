@@ -5,11 +5,15 @@ import {
   buildInsert,
   buildUpdate,
   buildDelete,
+  hasDbPool,
   query,
   queryOne,
   queryAll,
   quoteIdent,
 } from '../db/index.js';
+
+const TABLE_SCHEMA_CACHE = new Map();
+const INT_DATA_TYPES = new Set(['integer', 'bigint', 'smallint']);
 
 export class BaseRepository extends EventEmitter {
   constructor({
@@ -44,6 +48,44 @@ export class BaseRepository extends EventEmitter {
     return { [Op.and]: [this.softDeleteWhere, where] };
   }
 
+  async _getTableSchema(tx = null) {
+    if (!hasDbPool()) return null;
+    if (TABLE_SCHEMA_CACHE.has(this.tableName)) {
+      return TABLE_SCHEMA_CACHE.get(this.tableName);
+    }
+    try {
+      const rows = await queryAll(
+        `SELECT column_name, data_type
+           FROM information_schema.columns
+          WHERE table_schema = 'public' AND table_name = $1`,
+        [this.tableName],
+        tx,
+      );
+      if (!rows || rows.length === 0) return null;
+      const columns = new Map(rows.map((r) => [r.column_name, r.data_type]));
+      const pkType = columns.get(this.primaryKey) || null;
+      const entry = { columns, pkType };
+      TABLE_SCHEMA_CACHE.set(this.tableName, entry);
+      return entry;
+    } catch {
+      return null;
+    }
+  }
+
+  _filterKnownColumns(obj, schema) {
+    if (!schema || !schema.columns || schema.columns.size === 0) return { ...obj };
+    const filtered = {};
+    for (const [k, v] of Object.entries(obj)) {
+      if (schema.columns.has(k)) filtered[k] = v;
+    }
+    return filtered;
+  }
+
+  _isInvalidIntPk(id, schema) {
+    if (!schema || !INT_DATA_TYPES.has(schema.pkType)) return false;
+    return !/^-?\d+$/.test(String(id ?? ''));
+  }
+
   async _applyBeforeCreate(data, tx) {
     const row = { ...data };
     if (this.hasTenantId && (row.tenantId === undefined || row.tenantId === null)) {
@@ -62,10 +104,13 @@ export class BaseRepository extends EventEmitter {
       );
       if (st) row.stationId = st.id;
     }
-    return row;
+    const schema = await this._getTableSchema(tx);
+    return this._filterKnownColumns(row, schema);
   }
 
   async findByPk(id, options = {}) {
+    const schema = await this._getTableSchema(options.transaction || null);
+    if (this._isInvalidIntPk(id, schema)) return null;
     const where = this._mergeDefaultScope({ [this.primaryKey]: id }, options.unscoped);
     const { sql, params } = buildSelect(this.tableName, {
       where,
@@ -147,10 +192,14 @@ export class BaseRepository extends EventEmitter {
   }
 
   async updateByPk(id, data, options = {}) {
-    const patch = { ...data };
-    if (this.hasTimestamps && patch.updatedAt === undefined) {
-      patch.updatedAt = new Date();
+    const schema = await this._getTableSchema(options.transaction || null);
+    if (this._isInvalidIntPk(id, schema)) return undefined;
+    const rawPatch = { ...data };
+    if (this.hasTimestamps && rawPatch.updatedAt === undefined) {
+      rawPatch.updatedAt = new Date();
     }
+    const patch = this._filterKnownColumns(rawPatch, schema);
+    if (Object.keys(patch).length === 0) return this.findByPk(id, options);
     const where = { [this.primaryKey]: id };
     if (options.tenantId !== undefined && this.hasTenantId) {
       where.tenantId = options.tenantId;
@@ -162,10 +211,13 @@ export class BaseRepository extends EventEmitter {
   }
 
   async updateAll(data, where, options = {}) {
-    const patch = { ...data };
-    if (this.hasTimestamps && patch.updatedAt === undefined) {
-      patch.updatedAt = new Date();
+    const schema = await this._getTableSchema(options.transaction || null);
+    const rawPatch = { ...data };
+    if (this.hasTimestamps && rawPatch.updatedAt === undefined) {
+      rawPatch.updatedAt = new Date();
     }
+    const patch = this._filterKnownColumns(rawPatch, schema);
+    if (Object.keys(patch).length === 0) return [];
     const { sql, params } = buildUpdate(this.tableName, patch, where);
     const rows = await queryAll(sql, params, options.transaction || null);
     if (rows.length > 0) this.emit('updated', rows);

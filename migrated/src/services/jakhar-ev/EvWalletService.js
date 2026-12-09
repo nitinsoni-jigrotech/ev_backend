@@ -213,7 +213,8 @@ export class EvWalletService {
   async getPaymentMethods(userId) {
     const user = await this.models.User.findByPk(userId);
     if (!user) throw new EvWalletError('User not found', 404, 'USER_NOT_FOUND');
-    const cards = await this.getSavedCards(userId);
+    const saved = await this.getSavedCards(userId);
+    const savedCards = Array.isArray(saved?.cards) ? saved.cards : [];
     const balance = Number(user.walletBalance) || 0;
     return {
       recommended: {
@@ -230,7 +231,7 @@ export class EvWalletService {
         balanceLabel: `₹${balance.toFixed(2)}`,
       },
       upi: { type: 'upi', label: 'UPI', description: 'Pay using any UPI app' },
-      savedCards: cards.map((c) => EvWalletService.formatCard(c)),
+      savedCards,
       moreOptions: [
         { type: 'netbanking', label: 'Net Banking', description: 'Pay using your bank account' },
         { type: 'other_upi', label: 'Other UPI Apps', description: 'PhonePe, Paytm & more' },
@@ -260,10 +261,14 @@ export class EvWalletService {
   }
 
   async getSavedCards(userId) {
-    return this.models.SavedCard.findAll({
+    const rows = await this.models.SavedCard.findAll({
       where: { userId },
-      orderBy: [['createdAt', 'DESC']],
+      orderBy: [
+        ['isDefault', 'DESC'],
+        ['createdAt', 'DESC'],
+      ],
     }).catch(() => []);
+    return { cards: rows.map((c) => EvWalletService.formatCard(c)) };
   }
 
   async saveCard(userId, body = {}) {

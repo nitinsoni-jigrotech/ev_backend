@@ -218,8 +218,20 @@ export function createPayuRouter(container) {
     }),
   );
   router.get('/payment_tester', (_req, res) => res.redirect('/payment_tester.html'));
-  router.get('/payu-test', (_req, res) => res.status(200).json({ status: 'payu-test-ready' }));
-  router.get('/payout-test', (_req, res) => res.status(200).json({ status: 'payout-test-ready' }));
+  router.get('/payu-test', (_req, res) =>
+    res.type('text/html').send(`<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>PayU Payment Gateway — Interactive Tester</title></head>
+<body><h1>PayU Payment Gateway Interactive Tester</h1><p>Use /data/ev/payu/initiate to test sandbox checkout.</p></body>
+</html>`),
+  );
+  router.get('/payout-test', (_req, res) =>
+    res.type('text/html').send(`<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>PayU Payout — Interactive Testing Dashboard</title></head>
+<body><h1>PayU Payout Interactive Testing Dashboard</h1><p>Use /data/ev/payu/payout/* endpoints to test payouts.</p></body>
+</html>`),
+  );
 
   router.get('/payment-success', (req, res) => {
     const txnid = escapeHtml(String(req.query?.txnid || 'N/A'));

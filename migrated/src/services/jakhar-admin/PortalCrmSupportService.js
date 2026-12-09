@@ -2907,13 +2907,18 @@ export class PortalCrmSupportService {
     const { WebsitePartnerRequest } = this.models;
     await this._ensureWebsitePartnerRequestsTable().catch(() => {});
     const { name, businessName, city, contactNumber, chargers, businessType } = req?.body || {};
+    if (!name || !businessName || !city || !contactNumber || !businessType) {
+      const err = new Error('name, businessName, city, contactNumber, and businessType are required');
+      err.statusCode = 400;
+      throw err;
+    }
     return WebsitePartnerRequest.create({
       id: crypto.randomUUID(),
       name,
       businessName,
       city,
       contactNumber,
-      chargers: String(parseInt(chargers, 10)),
+      chargers: String(Number.isFinite(parseInt(chargers, 10)) ? parseInt(chargers, 10) : 1),
       businessType,
     });
   }

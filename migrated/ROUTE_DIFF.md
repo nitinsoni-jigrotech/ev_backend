@@ -168,3 +168,24 @@ Most of these come from mounting Admin/CRM/Masters/Tickets/Users sub-routers on 
 - **Mobile / Flutter API Docs (`*flutter*.md`, `EV_CHARGING_API*`, `citrineos_api*` — 176 distinct paths):** Includes `/payment-success` (currently missing in New!).
 - **`postman_collection.json` (6 endpoints):** `GET /data/ev/charging//live`, `GET /data/ev/charging//past`, `POST /data/ev/bookings`, `POST /data/ev/charging//resume`, `POST /data/ev/charging//start`, `POST /data/ev/charging//stop`
 - **`postman/EV_Auth_v1.postman_collection.json` (10 endpoints):** `GET /v1/auth/session`, `GET /v1/users/me`, `POST /v1/auth/logout`, `POST /v1/auth/mpin/change`, `POST /v1/auth/mpin/reset`, `POST /v1/auth/mpin/setup`, `POST /v1/auth/mpin/verify`, `POST /v1/auth/otp/request`, `POST /v1/auth/otp/verify`, `POST /v1/auth/token/refresh`
+
+## 3. Audit of the 200 Extra Routes in Express (`onlyInNew`)
+
+Audited **200** routes present in [route-inventory-new.json](file:///d:/Node/JAKHAR_JS/migrated/tests/route-inventory-new.json) (1317) but not in [route-inventory-old.json](file:///d:/Node/JAKHAR_JS/migrated/tests/route-inventory-old.json) (1117).
+
+- **Fake / Hardcoded Stubs Found in `src/routes/`:** **0** *(removed earlier JSON stubs on `/payu-test` and `/payout-test`, which now return real HTML pages matching `PayUDataApi.ts`)*
+
+| Category | Count | Backing Handler |
+|---|---:|---|
+| Admin/SuperAdmin Alias | 40 | Real shared service / module handler (no stub data) |
+| User/Owner Portal Dual-Prefix Alias | 35 | Real shared service / module handler (no stub data) |
+| CRM Portal Dual-Prefix Alias (/api/crm <-> /data/crm) | 34 | Real shared service / module handler (no stub data) |
+| Portal / Finance / Website Canonical Alias | 30 | Real shared service / module handler (no stub data) |
+| Stations/Chargers Dual-Prefix Alias | 23 | Real shared service / module handler (no stub data) |
+| Tickets Dual-Prefix Alias | 17 | Real shared service / module handler (no stub data) |
+| CitrineOS Core Route Variant | 13 | Real shared service / module handler (no stub data) |
+| OCPP 2.0.1 / 2.1 Parity Route | 4 | Real shared service / module handler (no stub data) |
+| Public Website Convenience Route | 3 | Real shared service / module handler (no stub data) |
+| Other New Route | 1 | Real shared service / module handler (no stub data) |
+
+All 200 extra entries are dual-prefix backward-compatibility mounts (e.g. `/data/admin/masters/*`, `/api/crm/*`, `/data/crm/*`, `/data/users/*`, `/data/tickets/*`) or convenience aliases sharing the exact same production service handlers rather than unbacked stubs.

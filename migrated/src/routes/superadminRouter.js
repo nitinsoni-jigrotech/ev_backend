@@ -144,7 +144,7 @@ export function createSuperadminRouter(container) {
   // Approvals & CRM Requests & Charger Requests (SuperAdmin & Admin review endpoints)
   router.post('/data/superadmin/approvals/:id/action', asyncHandler(async (req, res) => res.json(await adminUsersService.actionAdminApproval(req.params.id, req.body))));
   router.get('/data/superadmin/approvals/:id', asyncHandler(async (req, res) => res.json(await adminUsersService.getApprovalById(req.params.id))));
-  router.get('/data/superadmin/approvals', asyncHandler(async (req, res) => res.json(await adminUsersService.getAdminRequests(req))));
+  router.get('/data/superadmin/approvals', asyncHandler(async (req, res) => res.json(await adminUsersService.getSuperadminApprovals(req))));
 
   for (const p of ['/data/superadmin/crm-requests', '/data/admin/crm-requests']) {
     router.post(`${p}/:id/action`, asyncHandler(async (req, res) => res.json(await portalCrmSupportService.handleSuperadminCrmRequestAction(req))));

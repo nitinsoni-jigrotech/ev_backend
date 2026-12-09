@@ -247,9 +247,9 @@ export function createEvRouter(container) {
   router.get('/data/ev/bookings/cancelled', asyncHandler(async (req, res) => res.json(await evBookingService.getCancelledBookings(requireUserId(req), req))));
   router.get('/data/ev/bookings/history', asyncHandler(async (req, res) => res.json(await evBookingService.getBookingHistory(requireUserId(req), req.query, req))));
   router.post('/data/ev/bookings/quote', asyncHandler(async (req, res) => res.json(await evBookingService.quoteBooking(req.body || {}))));
-  router.get('/data/ev/bookings/item/:id', asyncHandler(async (req, res) => res.json(await evBookingService.getBookingById(req.params.id, resolveCallerUserId(req), req))));
+  router.get('/data/ev/bookings/item/:id', asyncHandler(async (req, res) => res.json(await evBookingService.getBookingItemById(req.params.id, resolveCallerUserId(req), req))));
   router.get('/data/ev/bookings/:id/detail', asyncHandler(async (req, res) => res.json(await evBookingService.getBookingDetail(req.params.id, resolveCallerUserId(req), req))));
-  router.get('/data/ev/bookings/:id/review', asyncHandler(async (req, res) => res.json(await evBookingService.getBookingDetail(req.params.id, resolveCallerUserId(req), req))));
+  router.get('/data/ev/bookings/:id/review', asyncHandler(async (req, res) => res.json(await evBookingService.getBookingReviewDetails(req.params.id, resolveCallerUserId(req), req))));
   router.get('/data/ev/bookings/:id/summary', asyncHandler(async (req, res) => res.json(await evBookingService.getBookingSummary(req.params.id, resolveCallerUserId(req), req))));
   router.get('/data/ev/bookings/:id/refund', asyncHandler(async (req, res) => res.json(await evWalletService.getBookingRefund(req.params.id, resolveCallerUserId(req), req))));
   router.get('/data/ev/bookings/:id', asyncHandler(async (req, res) => res.json(await evBookingService.getBookingById(req.params.id, resolveCallerUserId(req), req))));
@@ -262,7 +262,7 @@ export function createEvRouter(container) {
 
   // Sessions & Live Charging
   router.get('/data/ev/sessions/:id/completed-summary', asyncHandler(async (req, res) => res.json(await evBookingService.getSessionCompletedSummary(req.params.id, resolveCallerUserId(req), req))));
-  router.get('/data/ev/sessions/:id', asyncHandler(async (req, res) => res.json(await evBookingService.getBookingDetail(req.params.id, resolveCallerUserId(req), req))));
+  router.get('/data/ev/sessions/:id', asyncHandler(async (req, res) => res.json(await evBookingService.getBookingItemById(req.params.id, resolveCallerUserId(req), req))));
 
   router.post(
     '/data/ev/charging/:bookingId/set-limit',

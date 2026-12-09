@@ -96,6 +96,7 @@ export class RepositoryStore {
     this.Authorization = this.authorizationRepository;
     this.Connector = this.locationRepository.connector;
     this.ChargingStation = this.locationRepository.chargingStation;
+    this.Evse = this.locationRepository.evse;
     this.Location = this.locationRepository;
     this.Tariff = this.tariffRepository;
     this.Tenant = this.tenantRepository;

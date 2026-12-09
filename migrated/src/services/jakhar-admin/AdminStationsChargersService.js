@@ -32,8 +32,10 @@ export class AdminStationsChargersService {
       timeZone: 'Asia/Kolkata (IST)',
       defaultLanguage: 'English (IN)',
       supportEmail: 'support@jakharpower.in',
-      maintenanceMode: false,
-      gstRate: 18,
+      otpLength: '6',
+      otpExpiry: '60',
+      sessionTimeout: '30',
+      passwordMinLength: '10',
     };
   }
 
@@ -598,7 +600,9 @@ export class AdminStationsChargersService {
     const { Station, Charger } = this.models;
     const Tariff = this.repos.Tariff;
     let station = await Station.findByPk(stId);
-    if (!station) station = await Station.findOne({ where: { ocppConnectionName: stId } });
+    if (!station) {
+      station = await Station.findOne({ where: { [Op.or]: [{ ocppId: stId }, { name: stId }] } });
+    }
     if (!station) {
       const err = new Error('Station not found');
       err.statusCode = 404;

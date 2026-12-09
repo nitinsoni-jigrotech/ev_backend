@@ -274,7 +274,10 @@ export function createAdminRouter(container) {
   router.post('/data/approvals/:id/action', asyncHandler(async (req, res) => res.json(await adminUsersService.actionAdminApproval(req.params.id, req.body))));
 
   // Account delete requests & Audit logs & Roles
-  router.get('/data/admin/account-delete-requests', asyncHandler(async (req, res) => res.json(await adminUsersService.getAccountDeleteRequests(req.query))));
+  router.get('/data/admin/account-delete-requests', asyncHandler(async (req, res) => {
+    const data = await adminUsersService.getAccountDeleteRequests(req.query);
+    return res.json(GlobalResponse.success('Account delete requests retrieved successfully', data));
+  }));
   router.post('/data/admin/account-delete-requests/:id/approve', asyncHandler(async (req, res) => res.json(await adminUsersService.approveAccountDeleteRequest(req.params.id))));
   router.post('/data/admin/account-delete-requests/:id/reject', asyncHandler(async (req, res) => res.json(await adminUsersService.rejectAccountDeleteRequest(req.params.id, req.body))));
   router.get('/data/admin/audit-logs', asyncHandler(async (_req, res) => res.json(await adminUsersService.getAuditLogs())));

@@ -517,13 +517,18 @@ export class AdminDashboardAuthService {
 
   async updateRole2FAConfig(body = {}) {
     const { RoleConfig } = this.models;
-    const { roleName, is2FAEnabled } = body;
+    const { roleName, is2FAEnabled } = body || {};
+    if (!roleName || typeof is2FAEnabled !== 'boolean') {
+      const err = new Error('roleName and boolean is2FAEnabled are required');
+      err.statusCode = 400;
+      throw err;
+    }
     const existing = await RoleConfig.findOne({ where: { roleName } }).catch(() => null);
     let config;
     if (existing) {
-      config = await RoleConfig.updateByPk(existing.id, { is2FAEnabled });
+      config = await RoleConfig.updateByPk(existing.roleName, { is2FAEnabled });
     } else {
-      config = await RoleConfig.create({ id: crypto.randomUUID(), roleName, is2FAEnabled });
+      config = await RoleConfig.create({ roleName, is2FAEnabled });
     }
     return { message: `2FA ${is2FAEnabled ? 'enabled' : 'disabled'} for ${roleName}`, config };
   }
