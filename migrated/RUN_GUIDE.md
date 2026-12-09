@@ -156,3 +156,35 @@ Server start hone ke baad neeche diye checks run karke confirm karein:
 | RabbitMQ connect warning / `404` vhost | RabbitMQ service band hai ya `/jakhar_ev_new` vhost nahi bana | RabbitMQ service start karein (`http://127.0.0.1:15672` khulna chahiye), fir `npm run setup` dobara run karein. |
 | Server boot refuses: `Production payment config detected...` | `ALLOW_PROD_PAYMENTS=false` ke bawajood production PayU key/URL ya DB row active hai | Local mein `.env` par `PAYU_MODE=test` aur `PAYU_MERCHANT_KEY_PROD=` blank rakhein (`PaymentGatewayConfigs` table mein bhi `mode='test'` hona chahiye). |
 | `401 Unauthorized` / `403 Forbidden` on uploads, CRM, invoices, or wallet | Koi `SECURITY_REQUIRE_*` flag `true` ho gaya hai bina client token bheje | Local legacy app compatibility ke liye `.env` mein sab `SECURITY_*` flags `false` rakhein. Production rollout steps [SECURITY_FLAGS.md](file:///d:/Node/JAKHAR_JS/migrated/SECURITY_FLAGS.md) mein hain. |
+
+---
+
+## 9. Real App Traffic Record & Replay (`record-old-proxy.mjs` + `replay.mjs`)
+
+Agar real mobile app ya browser flow verify karna ho (without synthetic requests), toh Old server par traffic record karke New server par replay karein (dono temporary cloned DBs par chalte hain — `citrine` aur `jakhar_ev_new` kabhi modify nahi hote):
+
+### Step 1: Exact DB Copy Refresh Karna (Optional, Safe)
+```powershell
+cd d:\Node\JAKHAR_JS\migrated
+npm run db:refresh -- --yes
+```
+Ye `citrine` se read-only `pg_dump` lekar `jakhar_ev_new` ko exact recreate karta hai.
+
+### Step 2: Old Server + Recording Proxy Start Karein
+```powershell
+cd d:\Node\JAKHAR_JS\migrated
+node tools/record-old-proxy.mjs --spawn-old --port 8090 --record
+```
+- Ye automatically `jakhar_ev_new` ka ek temporary clone banakar Old Fastify server spawn karega aur `http://127.0.0.1:8090` par proxy khol dega (`TRAFFIC_RECORD=true`).
+- Mobile app / Postman / browser ko `http://<your-ip>:8090` (ya `adb reverse tcp:8090 tcp:8090` karke `http://127.0.0.1:8090`) par point karein.
+- App par **Login (Phone OTP / Google / Apple), Register, Stations, Booking, Wallet Top-Up** flows chalayein. Sab redacted NDJSON `migrated/recordings/old-YYYY-MM-DD.ndjson` mein save hoga (tokens/passwords masked rehte hain).
+
+### Step 3: Recording Band Karein aur Replay Chalayein
+- Proxy terminal mein `Ctrl + C` dabayein (temporary DB aur RabbitMQ vhost clean ho jayenge).
+- Ab recorded file ko New Express server ke fresh temp DB clone par replay karein:
+```powershell
+cd d:\Node\JAKHAR_JS\migrated
+node tools/replay.mjs --file recordings/old-YYYY-MM-DD.ndjson
+```
+- Replay automatic session tokens (`__TOKEN_*__`) aur `Idempotency-Key` map karega aur status, headers, aur JSON body diff karke `migrated/REPLAY_REPORT.md` generate karega.
+

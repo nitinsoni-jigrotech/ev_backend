@@ -5,3 +5,4 @@ export * from './upload.js';
 export * from './responseWrapper.js';
 export * from './errorHandler.js';
 export * from './validate.js';
+export * from './trafficRecord.js';

@@ -7,6 +7,7 @@ import {
   botShieldMiddleware,
   createAuthMiddleware,
   createErrorHandler,
+  createTrafficRecordMiddleware,
   ensureUploadDirs,
   evResponseWrapperMiddleware,
   notFoundHandler,
@@ -171,6 +172,7 @@ export function createExpressApp(options = {}) {
 
   app.use(express.json({ limit: '20mb' }));
   app.use(express.urlencoded({ extended: true, limit: '20mb' }));
+  app.use(createTrafficRecordMiddleware());
 
   app.use(evResponseWrapperMiddleware);
 

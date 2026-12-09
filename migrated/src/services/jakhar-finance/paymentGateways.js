@@ -5,6 +5,7 @@ import {
   getPayUConfig,
   verifyPayUResponseHash,
 } from '../../utils/payu.js';
+import { isSafeTestMode, logSafeMode, maskEmail, maskPhone, maskToken } from '../../utils/safeMode.js';
 
 export class PaymentGatewayRegistry {
   static _instance = null;
@@ -289,6 +290,10 @@ export class JigroPayProvider {
   }
 
   async getAuthToken(cfg) {
+    if (isSafeTestMode()) {
+      logSafeMode('JigroPay Auth/GenerateToken', maskToken(cfg?.memberCode || 'member'), `mode=${cfg?.mode || 'test'}`);
+      return 'safe-mode-jigropay-token';
+    }
     try {
       const res = await this.fetchFn(`${cfg.baseUrl}/api/Auth/GenerateToken`, {
         method: 'POST',
@@ -318,27 +323,37 @@ export class JigroPayProvider {
     const txnid = `JGP${crypto.randomUUID().replace(/-/g, '').slice(0, 16)}`;
     const amountNum = Math.round(amount);
 
-    const token = await this.getAuthToken(cfg);
-    const payInRes = await this.fetchFn(`${cfg.baseUrl}/api/PayIn/Create`, {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${token}`,
-        'Content-Type': 'application/json',
-        MemberCode: cfg.memberCode,
-        ApiSecretKey: cfg.secretKey,
-      },
-      body: JSON.stringify({
-        txnId: txnid,
-        name: params.firstname || 'User',
-        amount: amountNum,
-        mobileNo: params.phone || '9876543210',
-        emailAddress: params.email || 'user@example.com',
-        remark: params.productinfo || 'EV Wallet Top-Up',
-      }),
-    });
-    const payInData = await payInRes.json();
-    if (payInData && payInData.isSuccess === false) {
-      throw new Error(payInData.message || 'JigroPay payment creation failed');
+    let payInData;
+    if (isSafeTestMode()) {
+      logSafeMode('JigroPay PayIn/Create', maskEmail(params.email) !== '***' ? maskEmail(params.email) : maskPhone(params.phone), `txnid=${txnid}, amount=${amountNum}`);
+      payInData = {
+        isSuccess: true,
+        safeMode: true,
+        data: { paymentLink: `${cfg.baseUrl}/safe-mode/pay/${txnid}`, orderId: txnid },
+      };
+    } else {
+      const token = await this.getAuthToken(cfg);
+      const payInRes = await this.fetchFn(`${cfg.baseUrl}/api/PayIn/Create`, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'Content-Type': 'application/json',
+          MemberCode: cfg.memberCode,
+          ApiSecretKey: cfg.secretKey,
+        },
+        body: JSON.stringify({
+          txnId: txnid,
+          name: params.firstname || 'User',
+          amount: amountNum,
+          mobileNo: params.phone || '9876543210',
+          emailAddress: params.email || 'user@example.com',
+          remark: params.productinfo || 'EV Wallet Top-Up',
+        }),
+      });
+      payInData = await payInRes.json();
+      if (payInData && payInData.isSuccess === false) {
+        throw new Error(payInData.message || 'JigroPay payment creation failed');
+      }
     }
 
     await this.models.WalletTopUp.create({
