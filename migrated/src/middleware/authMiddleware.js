@@ -61,8 +61,17 @@ export function isExcludedRoute(rawUrl, method, securityFlags = getSecurityFlags
     '/data/ev/charging/*/socket',
     '/auth/send-otp',
     '/auth/verify-otp',
-    '/data/auth/*',
+    '/data/auth/login',
+    '/data/auth/send-otp',
+    '/data/auth/verify-otp',
+    '/data/auth/resend-otp',
+    '/data/auth/login-otp',
+    '/data/auth/send-otp-generic',
+    '/data/auth/verify-otp-generic',
+    '/data/auth/profile',
     '/data/admin/auth/login',
+    '/data/admin/auth/verify-otp',
+    '/data/admin/auth/resend-otp',
     '/data/admin/auth/password/forgot',
     '/data/admin/auth/password/reset',
     '/v1',
@@ -216,6 +225,7 @@ export function createAuthMiddleware({
         };
         return next();
       }
+      logger.warn?.(`[AUTH FAILURE] ${req.method} ${rawUrl} status=401 reason=Missing authorization header ip=${req.ip}`);
       return res.status(401).json({
         error: 'Unauthorized',
         message: 'Missing or invalid authorization header',
@@ -226,7 +236,7 @@ export function createAuthMiddleware({
     try {
       decoded = verifyJwtToken(token);
     } catch (err) {
-      logger.warn?.(`JWT verification failed for ${req.method} ${rawUrl}: ${err?.message}`);
+      logger.warn?.(`[AUTH FAILURE] ${req.method} ${rawUrl} status=401 reason=${err?.message || 'Invalid token'} ip=${req.ip}`);
       return res.status(401).json({
         success: false,
         statusCode: 401,
@@ -235,11 +245,13 @@ export function createAuthMiddleware({
       });
     }
 
-    const userId = decoded.sub || decoded.id || decoded.userId;
+    const userId = decoded.sub || decoded.id || decoded.userId || decoded.user_id;
+    const tokenTenantId = decoded.tenantId || decoded.tenant_id;
     if (userId && !String(userId).startsWith('local-')) {
       try {
         const sessionCheck = await checkUserSessionAndStatus(userId, decoded.sid || decoded.sessionId);
         if (!sessionCheck.valid) {
+          logger.warn?.(`[AUTH FAILURE] ${req.method} ${rawUrl} status=401 userId=${userId} reason=${sessionCheck.reason} ip=${req.ip}`);
           return res.status(401).json({
             success: false,
             statusCode: 401,
@@ -251,14 +263,14 @@ export function createAuthMiddleware({
           ...decoded,
           id: userId,
           sub: userId,
-          role: decoded.role || sessionCheck.dbUser.role,
+          role: decoded.role || (Array.isArray(decoded.roles) ? decoded.roles[0] : null) || sessionCheck.dbUser.role,
           roles: Array.isArray(decoded.roles)
             ? decoded.roles
             : [decoded.role || sessionCheck.dbUser.role].filter(Boolean),
-          tenantId: decoded.tenantId || sessionCheck.dbUser.tenantId || 1,
+          tenantId: tokenTenantId || sessionCheck.dbUser.tenantId || 1,
         };
       } catch (dbErr) {
-        logger.error?.('Auth session check DB error:', dbErr?.message);
+        logger.error?.(`[AUTH FAILURE] ${req.method} ${rawUrl} status=500 userId=${userId} reason=${dbErr?.message}`);
         return res.status(500).json({
           success: false,
           statusCode: 500,
@@ -269,8 +281,10 @@ export function createAuthMiddleware({
       req.user = {
         ...decoded,
         id: userId,
+        sub: userId,
+        role: decoded.role || (Array.isArray(decoded.roles) ? decoded.roles[0] : undefined),
         roles: Array.isArray(decoded.roles) ? decoded.roles : [decoded.role].filter(Boolean),
-        tenantId: decoded.tenantId || 1,
+        tenantId: tokenTenantId || 1,
       };
     }
 
@@ -294,6 +308,7 @@ export function createAuthMiddleware({
         const reqSet = new Set(required.map((r) => String(r).toUpperCase()));
         const allowed = rolesUpper.some((r) => reqSet.has(r));
         if (!allowed) {
+          logger.warn?.(`[AUTH FAILURE] ${req.method} ${rawUrl} status=403 userId=${req.user.id} reason=Insufficient permissions (required=${required.join(',')})`);
           return res.status(403).json({
             success: false,
             statusCode: 403,

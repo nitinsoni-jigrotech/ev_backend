@@ -557,7 +557,7 @@ describe('services/jakhar-auth module', () => {
       for (let i = 0; i < 4; i++) {
         await assert.rejects(
           () => evAuth.verifyMpin({ id: 'ev-1' }, { mpin: '9999' }),
-          (err) => err instanceof EvAuthError && err.statusCode === 401 && err.code === 'INVALID_MPIN',
+          (err) => err instanceof EvAuthError && err.statusCode === 400 && err.code === 'INVALID_MPIN',
         );
       }
       await assert.rejects(
@@ -574,6 +574,30 @@ describe('services/jakhar-auth module', () => {
         () => evAuth.biometricLogin({ userId: 'ev-1', biometricToken: 'bio-secret-token' }),
         (err) => err instanceof EvAuthError && err.statusCode === 403 && err.code === 'LEGACY_BIOMETRIC_DISABLED',
       );
+    });
+  });
+
+  describe('SMS and Email missing-key logging', () => {
+    it('logs clear errors instead of hiding failures when SMS_API_KEY or EMAIL_* are missing', async () => {
+      const { sendSms } = await import('../src/utils/sms.js');
+      const { sendEmailCustom, sendOtp: sendEmailOtp } = await import('../src/utils/email.js');
+      const errors = [];
+      const origErr = console.error;
+      console.error = (...args) => errors.push(args.join(' '));
+      try {
+        delete process.env.SMS_API_KEY;
+        const smsRes = await sendSms('9876543210', 'Test OTP');
+        assert.equal(smsRes.ErrorCode, '999');
+        assert.match(errors.join('\n'), /\[sendSms\] SMS_API_KEY is not configured/);
+
+        delete process.env.EMAIL_USER;
+        delete process.env.EMAIL_PASS;
+        await assert.rejects(() => sendEmailCustom('test@example.com', 'Subj', '<p>Hi</p>'), /EMAIL_USER and EMAIL_PASS/);
+        await sendEmailOtp('test@example.com', '123456', null, 'Tester');
+        assert.match(errors.join('\n'), /\[EMAIL\] OTP dispatch failed/);
+      } finally {
+        console.error = origErr;
+      }
     });
   });
 });

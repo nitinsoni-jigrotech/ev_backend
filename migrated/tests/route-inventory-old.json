@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-09T05:34:37.860Z",
+  "generatedAt": "2026-12-09T05:55:53.138Z",
   "source": "apps/Server (Fastify onRoute hook + printRoutes + onRequest rewrites)",
   "counts": {
     "rawOnRouteRegistrations": 1823,

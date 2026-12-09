@@ -1,4 +1,5 @@
 import express from 'express';
+import { extractBearerToken, resolveVerifiedUserFromRequest } from '../middleware/authMiddleware.js';
 import { Errors, isAuthError, toGlobalResponse } from '../services/jakhar-auth/authV1Errors.js';
 import { GlobalResponse } from '../utils/validation.js';
 import { asyncHandler, resolveCallerUserId } from './routeUtils.js';
@@ -18,7 +19,7 @@ function assertAllowedKeys(body, allowedKeys) {
 
 export function createAuthRouter(container) {
   const router = express.Router();
-  const { authV1Service, idempotencyService, legacyEvAuthService, legacyPortalAuthService, adminDashboardAuthService, logger } = container;
+  const { authV1Service, idempotencyService, otpService, legacyEvAuthService, legacyPortalAuthService, adminDashboardAuthService, logger } = container;
 
   // =========================================================================
   // 1. /v1 Auth API Sub-router (with strict no-store, Idempotency-Key & AuthError envelope)
@@ -286,8 +287,11 @@ export function createAuthRouter(container) {
   v1Router.post('/auth/social/apple', express.json({ limit: 8192 }), socialLoginHandler('apple'));
 
   // Scoped /v1 AuthError formatter (does not swallow non-auth errors cleanly)
-  v1Router.use((err, _req, res, next) => {
+  v1Router.use((err, req, res, next) => {
     if (isAuthError(err)) {
+      logger?.warn?.(
+        `[AUTH FAILURE] ${req.method} ${req.originalUrl || req.url} status=${err.statusCode} code=${err.code} reason=${err.message}`,
+      );
       if (err.retryAfter !== undefined) {
         res.setHeader('Retry-After', String(err.retryAfter));
       }
@@ -320,6 +324,10 @@ export function createAuthRouter(container) {
   router.post(
     '/data/ev/auth/login',
     asyncHandler(async (req, res) => res.json(await legacyEvAuthService.login(req.body || {}, { ip: req.ip }))),
+  );
+  router.post(
+    '/data/ev/auth/login-otp',
+    asyncHandler(async (req, res) => res.json(await legacyPortalAuthService.loginWithOtp(req.body || {}, { ipAddress: req.ip, userAgent: req.headers['user-agent'] }))),
   );
   router.post(
     '/data/ev/auth/google',
@@ -521,12 +529,128 @@ export function createAuthRouter(container) {
 
   // Legacy Portal Auth OTP / Password recovery routes (excluded in authMiddleware)
   router.post(
+    '/data/auth/login',
+    asyncHandler(async (req, res) => {
+      try {
+        const result = await legacyPortalAuthService.login(req.body || {}, {
+          ipAddress: req.ip,
+          userAgent: req.headers['user-agent'],
+          allowEvLogin: true,
+        });
+        if (result.requires2FA) {
+          return res.json({
+            requireOtp: true,
+            tempToken: result.tempToken,
+            message: 'An OTP has been sent to your email.',
+          });
+        }
+        return res.json({
+          token: result.token,
+          user: {
+            id: result.user.id,
+            name: result.user.name,
+            email: result.user.email,
+            roles: [result.user.role],
+            tenantId: String(result.user.tenantId || 1),
+            avatar: result.user.avatar || null,
+            permissionsMatrix: result.user.permissionsMatrix || [],
+          },
+        });
+      } catch (err) {
+        const sc = err?.statusCode || 500;
+        if (sc === 401 || sc === 403 || sc === 400) {
+          logger?.warn?.(`[AUTH FAILURE] POST /data/auth/login status=${sc} reason=${err.message}`);
+          return res.status(sc).json({
+            ...(sc === 403 ? { status: false, success: false, statusCode: 403, error: 'Forbidden' } : { error: sc === 401 ? 'Unauthorized' : 'Bad Request' }),
+            message: err.message,
+          });
+        }
+        throw err;
+      }
+    }),
+  );
+  router.post(
+    '/data/auth/resend-otp',
+    asyncHandler(async (req, res) => {
+      const result = await legacyPortalAuthService.resendOtp(req.body || {});
+      return res.json({ status: true, message: 'A new OTP has been sent to your email.', ...result });
+    }),
+  );
+  router.get(
+    '/data/auth/profile',
+    asyncHandler(async (req, res) => {
+      const caller = resolveVerifiedUserFromRequest(req);
+      if (!caller?.id) return res.status(401).json({ error: 'Unauthorized', message: 'Missing or invalid authorization header' });
+      const user = await container.models.User.findByPk(caller.id);
+      if (!user) return res.status(404).json({ error: 'User not found' });
+      if (user.status === 'Suspended' || user.status === 'Inactive') {
+        return res.status(403).json({ error: 'Forbidden', message: 'status deactive please connect support team' });
+      }
+      const { password: _pw, mpin: _mp, ...safeUser } = user;
+      return res.json({ status: true, data: safeUser });
+    }),
+  );
+  router.put(
+    '/data/auth/profile/update',
+    asyncHandler(async (req, res) => {
+      const caller = req.user || resolveVerifiedUserFromRequest(req);
+      if (!caller?.id) return res.status(401).json({ error: 'Unauthorized', message: 'Missing or invalid authorization header' });
+      const updated = await legacyPortalAuthService.updateProfile(caller, req.body || {}, { ipAddress: req.ip });
+      return res.json({ status: true, message: 'Profile updated successfully', data: updated });
+    }),
+  );
+  router.post(
+    '/data/auth/password/change',
+    asyncHandler(async (req, res) => {
+      const caller = req.user || resolveVerifiedUserFromRequest(req);
+      if (!caller?.id) return res.status(401).json({ error: 'Unauthorized', message: 'Missing or invalid authorization header' });
+      await legacyPortalAuthService.changePassword(caller, req.body || {}, { ipAddress: req.ip });
+      return res.json({ status: true, message: 'Password changed successfully' });
+    }),
+  );
+  router.post(
+    '/data/auth/logout',
+    asyncHandler(async (req, res) => {
+      const caller = req.user || resolveVerifiedUserFromRequest(req);
+      const token = extractBearerToken(req);
+      await legacyPortalAuthService.logout(caller, token, { ipAddress: req.ip });
+      return res.json({ status: true, message: 'Logged out successfully' });
+    }),
+  );
+  router.get(
+    '/data/auth/activity-logs',
+    asyncHandler(async (req, res) => {
+      const caller = req.user || resolveVerifiedUserFromRequest(req);
+      if (!caller?.id) return res.status(401).json({ error: 'Unauthorized', message: 'Missing or invalid authorization header' });
+      return res.json(await legacyPortalAuthService.getActivityLogs(req.query, caller));
+    }),
+  );
+  router.post(
     '/auth/send-otp',
     asyncHandler(async (req, res) => res.json(await legacyPortalAuthService.sendOtp(req.body || {}))),
   );
   router.post(
     '/auth/verify-otp',
     asyncHandler(async (req, res) => res.json(await legacyPortalAuthService.verifyOtp(req.body || {}, { ip: req.ip }))),
+  );
+  router.post(
+    '/data/auth/send-otp-generic',
+    asyncHandler(async (req, res) => {
+      const b = req.body || {};
+      const type = b.type || (b.email || String(b.value || '').includes('@') ? 'email' : 'phone');
+      const value = b.value || b.mobile || b.phone || b.phoneNumber || b.email;
+      return res.json(await otpService.sendOtp({ type, value, purpose: b.purpose || 'verification', blockAdminRoles: false }));
+    }),
+  );
+  router.post(
+    '/data/auth/verify-otp-generic',
+    asyncHandler(async (req, res) => {
+      const b = req.body || {};
+      const type = b.type || (b.email || String(b.value || '').includes('@') ? 'email' : 'phone');
+      const value = b.value || b.mobile || b.phone || b.phoneNumber || b.email;
+      const otp = b.otp || b.code || b.otpCode;
+      return res.json(await otpService.verifyOtp({ type, value, otp, purpose: b.purpose || 'verification' }));
+    }),
   );
   router.post(
     '/data/auth/send-otp',
@@ -538,7 +662,7 @@ export function createAuthRouter(container) {
   );
   router.post(
     '/data/auth/login-otp',
-    asyncHandler(async (req, res) => res.json(await legacyPortalAuthService.loginWithOtp(req.body || {}, { ip: req.ip }))),
+    asyncHandler(async (req, res) => res.json(await legacyPortalAuthService.loginWithOtp(req.body || {}, { ipAddress: req.ip, userAgent: req.headers['user-agent'] }))),
   );
   router.post(
     '/data/admin/auth/password/forgot',

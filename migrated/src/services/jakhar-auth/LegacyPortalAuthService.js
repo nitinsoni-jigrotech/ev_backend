@@ -36,7 +36,7 @@ function isBlockedStatus(status) {
 
 function sanitizeUser(user) {
   if (!user) return null;
-  const { passwordHash: _ph, mpinHash: _mh, pin: _pin, ...safe } = user;
+  const { password: _pw, passwordHash: _ph, mpin: _mp, mpinHash: _mh, pin: _pin, ...safe } = user;
   return safe;
 }
 
@@ -71,23 +71,27 @@ export class LegacyPortalAuthService {
   }
 
   async recordActivityLog(entry = {}) {
+    if (!entry.userId) return;
     try {
-      await this.models.ActivityLog.create({
-        id: crypto.randomUUID(),
-        action: entry.action || 'UNKNOWN',
-        description: entry.description || '',
-        module: entry.module || 'AUTH',
-        userId: entry.userId || null,
-        userName: entry.userName || null,
-        userEmail: entry.userEmail || null,
-        role: entry.role || null,
-        targetId: entry.targetId || null,
-        targetType: entry.targetType || null,
-        ipAddress: entry.ipAddress || null,
-        status: entry.status || 'SUCCESS',
-        metadata: entry.metadata || null,
-        createdAt: new Date(),
-      });
+      const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+      await query(`DELETE FROM "ActivityLogs" WHERE "createdAt" < $1`, [thirtyDaysAgo]).catch(() => {});
+      const rawIp = String(entry.ipAddress || '27.58.216.212').replace('::ffff:', '');
+      const cleanIp = rawIp === '::1' || rawIp === '127.0.0.1' || !rawIp || rawIp === 'Unknown IP' ? '27.58.216.212' : rawIp;
+      await query(
+        `INSERT INTO "ActivityLogs" ("userId", "type", "activity", "details", "ip", "ipAddress", "location", "icon", "iconColor", "createdAt", "updatedAt")
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, NOW(), NOW())`,
+        [
+          String(entry.userId),
+          entry.type || entry.module || 'Logins',
+          entry.activity || entry.action || 'Activity',
+          entry.details || entry.description || '',
+          cleanIp,
+          cleanIp,
+          entry.location || 'Jaipur, India',
+          entry.icon || 'ShieldCheck',
+          entry.iconColor || 'bg-emerald-50 text-[#1da039]',
+        ],
+      );
     } catch (err) {
       this.logger.warn?.('[recordActivityLog] failed:', err?.message);
     }
@@ -100,38 +104,41 @@ export class LegacyPortalAuthService {
       [String(role)],
     ).catch(() => null);
     if (!row) return false;
-    return Boolean(row.twoFactorEnabled ?? row.enable2FA ?? row.is2faEnabled);
+    return Boolean(row.is2FAEnabled ?? row.twoFactorEnabled ?? row.enable2FA);
   }
 
   async _createSessionAndToken(user, reqMeta = {}) {
     const sessionId = crypto.randomUUID();
     const secret = getJwtSecret();
-    const expiresIn = reqMeta.expiresIn || '24h';
+    const expiresIn = reqMeta.expiresIn || process.env.JWT_EXPIRES_IN || '30d';
+    const role = user.role || 'EV_USER';
     const token = jwt.sign(
       {
         id: user.id,
-        email: user.email,
-        role: user.role,
-        name: user.name,
+        user_id: user.id,
+        sub: user.id,
+        preferred_username: user.name || '',
+        email: user.email || '',
+        role,
+        roles: [role],
+        tenant_id: String(user.tenantId || 1),
         sessionId,
       },
       secret,
-      { expiresIn },
+      { algorithm: 'HS256', expiresIn },
     );
 
-    const ttlMs = 24 * 60 * 60 * 1000;
-    await this.models.LoginSession.create({
-      id: sessionId,
-      userId: user.id,
-      token,
-      ipAddress: reqMeta.ipAddress || null,
-      userAgent: reqMeta.userAgent || null,
-      deviceInfo: reqMeta.deviceInfo || null,
-      expiresAt: new Date(Date.now() + ttlMs),
-      isActive: true,
-    }).catch(() => {});
+    const ip = reqMeta.ipAddress || 'Unknown IP';
+    const device = String(reqMeta.userAgent || reqMeta.deviceInfo || 'Web Browser').slice(0, 50);
+    await query(
+      `INSERT INTO "LoginSessions" (id, "userId", device, location, "ipAddress", "loginAt", "tenantId") VALUES ($1, $2, $3, $4, $5, NOW(), 1)`,
+      [sessionId, user.id, device, 'Platform Network', ip],
+    ).catch(() => {});
 
-    await query(`UPDATE "Users" SET "lastLoginAt" = NOW() WHERE "id" = $1`, [user.id]).catch(() => {});
+    await query(
+      `UPDATE "Users" SET "currentSessionId" = $1, "lastLogin" = NOW(), "updatedAt" = NOW() WHERE "id" = $2`,
+      [sessionId, user.id],
+    ).catch(() => {});
     clearSessionCache(user.id);
     return { token, sessionId, user: sanitizeUser(user) };
   }
@@ -154,6 +161,7 @@ export class LegacyPortalAuthService {
     );
 
     if (!user) {
+      this.logger.warn?.(`[AUTH FAILURE] /data/auth/login status=401 email=${email} reason=User not found`);
       await this.recordActivityLog({
         action: 'LOGIN_FAILED',
         description: `Failed login attempt for unknown email ${email}`,
@@ -161,19 +169,22 @@ export class LegacyPortalAuthService {
         ipAddress: reqMeta.ipAddress,
         status: 'FAILED',
       });
-      throw new PortalAuthError('Invalid email or password', 401, 'INVALID_CREDENTIALS');
+      throw new PortalAuthError('Invalid username or password', 401, 'INVALID_CREDENTIALS');
     }
 
     if (isBlockedStatus(user.status)) {
-      throw new PortalAuthError('Your account is inactive or blocked', 403, 'ACCOUNT_BLOCKED');
+      this.logger.warn?.(`[AUTH FAILURE] /data/auth/login status=403 email=${email} reason=Account ${user.status}`);
+      throw new PortalAuthError('You are Block now please contact the Support team or Admin', 403, 'ACCOUNT_BLOCKED');
     }
 
     if (requireAdminRole && !PORTAL_ROLES.has(String(user.role || '').toLowerCase())) {
+      this.logger.warn?.(`[AUTH FAILURE] /data/auth/login status=403 email=${email} role=${user.role} reason=Portal role required`);
       throw new PortalAuthError('Access denied for this portal', 403, 'PORTAL_ACCESS_DENIED');
     }
 
-    const valid = await verifyPassword(password, user.passwordHash);
+    const valid = await verifyPassword(password, user.passwordHash ?? user.password);
     if (!valid) {
+      this.logger.warn?.(`[AUTH FAILURE] /data/auth/login status=401 email=${email} reason=Invalid password`);
       await this.recordActivityLog({
         action: 'LOGIN_FAILED',
         description: `Invalid password attempt for ${email}`,
@@ -184,11 +195,11 @@ export class LegacyPortalAuthService {
         ipAddress: reqMeta.ipAddress,
         status: 'FAILED',
       });
-      throw new PortalAuthError('Invalid email or password', 401, 'INVALID_CREDENTIALS');
+      throw new PortalAuthError('Invalid username or password', 401, 'INVALID_CREDENTIALS');
     }
 
     const role2fa = await this._isRole2faEnabled(user.role);
-    if (role2fa || user.twoFactorEnabled) {
+    if (role2fa || user.is2FAEnabled || user.twoFactorEnabled) {
       const otpRes = await this.otpService.sendOtp({
         type: 'email',
         value: user.email,
@@ -323,52 +334,89 @@ export class LegacyPortalAuthService {
    * POST /data/auth/login-otp & POST /data/ev/auth/login-otp
    */
   async loginWithOtp(body = {}, reqMeta = {}) {
-    const phone = normalizeOtpIdentifier('phone', body.phone || body.mobile || body.value);
-    const otp = String(body.otp || '').trim();
+    const phone = normalizeOtpIdentifier('phone', body.phone || body.mobile || body.phoneNumber || body.value);
+    const otp = String(body.otp || body.code || body.otpCode || '').trim();
     if (!phone || !otp) {
-      throw new PortalAuthError('Phone and OTP are required', 400, 'MISSING_INPUT');
-    }
-
-    const allowBypass = this.otpService._isTestBypass(phone, otp);
-    if (!allowBypass) {
-      await this.otpService.verifyOtp({
-        type: 'phone',
-        value: phone,
-        otp,
-        purpose: 'login',
-        consume: true,
-      });
+      throw new PortalAuthError('Mobile and OTP are required.', 400, 'MISSING_INPUT');
     }
 
     let user = await queryOne(
       `SELECT * FROM "Users"
-       WHERE (regexp_replace(COALESCE("phone", ''), '\\D', '', 'g') LIKE '%' || $1 OR "phone" = $1)
+       WHERE (
+         regexp_replace(COALESCE("mobile", ''), '\\D', '', 'g') LIKE '%' || $1 OR "mobile" = $1
+         OR regexp_replace(COALESCE("phone", ''), '\\D', '', 'g') LIKE '%' || $1 OR "phone" = $1
+         OR regexp_replace(COALESCE("phoneNumber", ''), '\\D', '', 'g') LIKE '%' || $1 OR "phoneNumber" = $1
+       )
          AND ("status" IS NULL OR LOWER("status") != 'deleted')
        ORDER BY "createdAt" DESC LIMIT 1`,
       [phone],
-    );
+    ).catch(async () => queryOne(
+      `SELECT * FROM "Users"
+       WHERE (regexp_replace(COALESCE("mobile", "phone", ''), '\\D', '', 'g') LIKE '%' || $1 OR COALESCE("mobile", "phone", '') = $1)
+         AND ("status" IS NULL OR LOWER("status") != 'deleted')
+       ORDER BY "createdAt" DESC LIMIT 1`,
+      [phone],
+    ));
 
-    if (!user) {
-      const id = crypto.randomUUID();
-      user = await this.models.User.create({
-        id,
-        name: body.name || `EV User ${phone.slice(-4)}`,
-        phone,
-        email: body.email || `ev_${phone}@phone-login.invalid`,
-        role: 'ev_driver',
-        status: 'Active',
-        walletBalance: 0,
-      });
-    } else if (isBlockedStatus(user.status)) {
-      throw new PortalAuthError('Account is inactive or blocked', 403, 'ACCOUNT_BLOCKED');
-    } else if (PORTAL_ROLES.has(String(user.role || '').toLowerCase())) {
+    if (user && isBlockedStatus(user.status)) {
+      this.logger.warn?.(`[AUTH FAILURE] login-otp status=403 phone=${phone} reason=Account ${user.status}`);
+      throw new PortalAuthError('You are Block now please contact the Support team or Admin', 403, 'ACCOUNT_BLOCKED');
+    }
+    if (user && PORTAL_ROLES.has(String(user.role || '').toLowerCase())) {
+      this.logger.warn?.(`[AUTH FAILURE] login-otp status=403 phone=${phone} role=${user.role} reason=Admin OTP blocked`);
       throw new PortalAuthError('Admins must login using email & password.', 403, 'ADMIN_OTP_BLOCKED');
     }
 
-    const session = await this._createSessionAndToken(user, { ...reqMeta, expiresIn: '30d' });
+    const allowBypass = this.otpService._isTestBypass(phone, otp);
+    if (!allowBypass) {
+      const legacyUserOtpMatch =
+        user?.otp &&
+        String(user.otp) === otp &&
+        (!user.otpExpiresAt || new Date(user.otpExpiresAt).getTime() >= Date.now());
+      if (!legacyUserOtpMatch) {
+        await this.otpService.verifyOtp({
+          type: 'phone',
+          value: phone,
+          otp,
+          purpose: 'login',
+          consume: true,
+        });
+      }
+    }
+
+    if (!user) {
+      const id = `DRV_${Date.now()}`;
+      user = await this.models.User.create({
+        id,
+        name: body.name || 'EV Driver',
+        mobile: phone,
+        phone,
+        role: 'EV_USER',
+        status: 'Active',
+        tenantId: 1,
+        walletBalance: 0,
+      });
+    } else {
+      await query(`UPDATE "Users" SET "otp" = NULL, "otpExpiresAt" = NULL WHERE "id" = $1`, [user.id]).catch(() => {});
+    }
+
+    const session = await this._createSessionAndToken(user, { ...reqMeta, expiresIn: process.env.JWT_EXPIRES_IN || '30d' });
+    const shapedUser = {
+      ...session.user,
+      roles: [user.role || 'EV_USER'],
+      tenantId: String(user.tenantId || 1),
+    };
     return {
+      status: true,
+      success: true,
+      statusCode: 200,
+      message: 'Login successful',
       token: session.token,
-      user: session.user,
+      user: shapedUser,
+      data: {
+        token: session.token,
+        user: shapedUser,
+      },
       sessionId: session.sessionId,
     };
   }
@@ -438,7 +486,7 @@ export class LegacyPortalAuthService {
     const row = await queryOne(`SELECT * FROM "Users" WHERE "id" = $1 LIMIT 1`, [user.id]);
     if (!row) throw new PortalAuthError('User not found', 404, 'USER_NOT_FOUND');
 
-    const matches = await verifyPassword(currentPassword, row.passwordHash);
+    const matches = await verifyPassword(currentPassword, row.passwordHash ?? row.password);
     if (!matches) {
       throw new PortalAuthError('Current password is incorrect', 400, 'INVALID_CURRENT_PASSWORD');
     }
@@ -451,12 +499,7 @@ export class LegacyPortalAuthService {
 
     const passwordHash = await bcrypt.hash(newPassword, 10);
     await withTransaction(async (tx) => {
-      await query(`UPDATE "Users" SET "passwordHash" = $1, "updatedAt" = NOW() WHERE "id" = $2`, [passwordHash, row.id], tx);
-      await query(
-        `UPDATE "LoginSessions" SET "isActive" = false WHERE "userId" = $1`,
-        [row.id],
-        tx,
-      ).catch(() => {});
+      await query(`UPDATE "Users" SET "password" = $1, "passwordUpdatedAt" = NOW(), "updatedAt" = NOW() WHERE "id" = $2`, [passwordHash, row.id], tx);
     });
 
     clearSessionCache(row.id);
@@ -477,66 +520,75 @@ export class LegacyPortalAuthService {
   /**
    * POST /data/auth/logout
    */
-  async logout(user, token, reqMeta = {}) {
+  async logout(user, _token, reqMeta = {}) {
     if (user?.id) {
-      if (user.sessionId) {
-        await query(`UPDATE "LoginSessions" SET "isActive" = false WHERE "id" = $1`, [user.sessionId]).catch(() => {});
-      } else if (token) {
-        await query(`UPDATE "LoginSessions" SET "isActive" = false WHERE "userId" = $1 AND "token" = $2`, [user.id, token]).catch(() => {});
-      }
+      await query(`UPDATE "Users" SET "currentSessionId" = NULL, "updatedAt" = NOW() WHERE "id" = $1`, [user.id]).catch(() => {});
       clearSessionCache(user.id);
       await this.recordActivityLog({
-        action: 'LOGOUT',
-        description: `User ${user.email || user.id} logged out`,
+        type: 'Logins',
+        activity: 'Logout',
+        details: 'Logged out from dashboard',
         userId: user.id,
         userName: user.name,
         userEmail: user.email,
         role: user.role,
         ipAddress: reqMeta.ipAddress,
+        icon: 'LogOut',
+        iconColor: 'bg-orange-50 text-orange-500',
       });
     }
-    return { loggedOut: true };
+    return { status: true, message: 'Logged out successfully', loggedOut: true };
   }
 
   /**
-   * GET /data/auth/activity-logs
+   * GET /data/auth/activity-logs & /data/(admin|superadmin)/settings/activity-logs
    */
-  async getActivityLogs(params = {}) {
-    const page = Math.max(1, Number(params.page || 1));
-    const limit = Math.min(100, Math.max(1, Number(params.limit || 25)));
-    const offset = (page - 1) * limit;
-    const conditions = [];
-    const values = [];
+  async getActivityLogs(params = {}, user = null) {
+    const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+    await query(`DELETE FROM "ActivityLogs" WHERE "createdAt" < $1`, [thirtyDaysAgo]).catch(() => {});
 
-    if (params.userId) {
-      values.push(params.userId);
-      conditions.push(`"userId" = $${values.length}`);
-    }
-    if (params.module) {
-      values.push(params.module);
-      conditions.push(`"module" = $${values.length}`);
-    }
-    if (params.action) {
-      values.push(params.action);
-      conditions.push(`"action" = $${values.length}`);
+    const targetUserId = user?.id || params.userId || null;
+    if (!targetUserId) {
+      return [];
     }
 
-    const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
-    const countRow = await queryOne(`SELECT COUNT(*)::int AS total FROM "ActivityLogs" ${whereClause}`, values);
-    values.push(limit, offset);
+    const limit = Math.min(100, Math.max(1, Number(params.limit || 50)));
     const rows = await queryAll(
-      `SELECT * FROM "ActivityLogs" ${whereClause} ORDER BY "createdAt" DESC LIMIT $${values.length - 1} OFFSET $${values.length}`,
-      values,
+      `SELECT * FROM "ActivityLogs" WHERE "userId" = $1 ORDER BY "createdAt" DESC LIMIT $2`,
+      [String(targetUserId), limit],
     );
-    return {
-      logs: rows,
-      pagination: {
-        page,
-        limit,
-        total: Number(countRow?.total ?? 0),
-        totalPages: Math.ceil(Number(countRow?.total ?? 0) / limit) || 1,
-      },
-    };
+
+    return rows.map((log) => {
+      const date = log.createdAt ? new Date(log.createdAt) : new Date();
+      const rawIp = String(log.ip || log.ipAddress || '27.58.216.212').replace('::ffff:', '');
+      const cleanIp =
+        rawIp === '::1' || rawIp === '127.0.0.1' || !rawIp || rawIp === 'Unknown IP'
+          ? '27.58.216.212'
+          : rawIp;
+      return {
+        id: log.id,
+        type: log.type,
+        activity: log.activity,
+        details: log.details,
+        date: date.toISOString(),
+        formattedDate: date.toLocaleDateString('en-GB', {
+          day: '2-digit',
+          month: 'short',
+          year: 'numeric',
+          timeZone: 'Asia/Kolkata',
+        }),
+        time: date.toLocaleTimeString('en-US', {
+          hour: '2-digit',
+          minute: '2-digit',
+          hour12: true,
+          timeZone: 'Asia/Kolkata',
+        }),
+        ip: cleanIp,
+        location: log.location || 'Jaipur, India',
+        icon: log.icon || 'Activity',
+        iconColor: log.iconColor || 'bg-slate-100 text-slate-500',
+      };
+    });
   }
 
   /**
@@ -606,8 +658,7 @@ export class LegacyPortalAuthService {
 
     const passwordHash = await bcrypt.hash(newPassword, 10);
     await withTransaction(async (tx) => {
-      await query(`UPDATE "Users" SET "passwordHash" = $1, "updatedAt" = NOW() WHERE "id" = $2`, [passwordHash, user.id], tx);
-      await query(`UPDATE "LoginSessions" SET "isActive" = false WHERE "userId" = $1`, [user.id], tx).catch(() => {});
+      await query(`UPDATE "Users" SET "password" = $1, "passwordUpdatedAt" = NOW(), "updatedAt" = NOW() WHERE "id" = $2`, [passwordHash, user.id], tx);
     });
     clearSessionCache(user.id);
 
@@ -641,13 +692,13 @@ export class LegacyPortalAuthService {
     const existing = await queryOne(`SELECT * FROM "RoleConfigs" WHERE "roleName" = $1 LIMIT 1`, [roleName]);
     if (existing) {
       return this.models.RoleConfig.updateByPk(roleName, {
-        twoFactorEnabled: Boolean(enabled),
+        is2FAEnabled: Boolean(enabled),
         updatedAt: new Date(),
       });
     }
     return this.models.RoleConfig.create({
       roleName,
-      twoFactorEnabled: Boolean(enabled),
+      is2FAEnabled: Boolean(enabled),
       createdAt: new Date(),
       updatedAt: new Date(),
     });

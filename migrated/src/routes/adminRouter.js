@@ -10,6 +10,7 @@ export function createAdminRouter(container) {
     adminFinanceService,
     adminStationsChargersService,
     adminUsersService,
+    legacyPortalAuthService,
     portalCrmSupportService,
   } = container;
 
@@ -492,6 +493,10 @@ export function createAdminRouter(container) {
   router.post('/data/admin/settings/change-password', asyncHandler(async (req, res) => res.json(await portalCrmSupportService.changeAdminPassword(req))));
   router.get('/data/admin/settings/station', asyncHandler(async (_req, res) => res.json(await adminStationsChargersService.getGlobalStationSettings())));
   router.put('/data/admin/settings/station', asyncHandler(async (req, res) => res.json(await adminStationsChargersService.updateGlobalStationSettings(req.body))));
+  router.get('/data/admin/settings/activity-logs', asyncHandler(async (req, res) => {
+    if (!req.user?.id) return res.status(401).json({ error: 'Unauthorized' });
+    return res.json(await legacyPortalAuthService.getActivityLogs(req.query, req.user));
+  }));
   router.post('/data/admin/settings/roles', asyncHandler(async (req, res) => res.json(await adminUsersService.createRole(req.body))));
   router.put('/data/admin/settings/roles/:id', asyncHandler(async (req, res) => res.json(await adminUsersService.updateRole(req.params.id, req.body))));
   router.post('/data/admin/settings/roles/:id/permissions', asyncHandler(async (req, res) => res.json(await adminUsersService.saveRolePermissions(req.params.id, req.body))));

@@ -10,6 +10,7 @@ export function createSuperadminRouter(container) {
     adminFinanceService,
     adminStationsChargersService,
     adminUsersService,
+    legacyPortalAuthService,
     portalCrmSupportService,
   } = container;
 
@@ -241,6 +242,10 @@ export function createSuperadminRouter(container) {
   router.post('/data/superadmin/settings/roles/:id/permissions', asyncHandler(async (req, res) => res.json(await adminUsersService.saveRolePermissions(req.params.id, req.body))));
   router.get('/data/superadmin/settings/station', asyncHandler(async (_req, res) => res.json(await adminStationsChargersService.getGlobalStationSettings())));
   router.put('/data/superadmin/settings/station', asyncHandler(async (req, res) => res.json(await adminStationsChargersService.updateGlobalStationSettings(req.body))));
+  router.get('/data/superadmin/settings/activity-logs', asyncHandler(async (req, res) => {
+    if (!req.user?.id) return res.status(401).json({ error: 'Unauthorized' });
+    return res.json(await legacyPortalAuthService.getActivityLogs(req.query, req.user));
+  }));
   router.get('/data/superadmin/support/help', asyncHandler(async (_req, res) => res.json(await portalCrmSupportService.getHelpData())));
   router.get('/data/superadmin/roles', asyncHandler(async (_req, res) => res.json(await adminUsersService.getRolesList())));
   router.get('/data/superadmin/audit-logs', asyncHandler(async (_req, res) => res.json(await adminUsersService.getAuditLogs())));

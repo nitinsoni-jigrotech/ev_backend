@@ -126,6 +126,13 @@ function walkStack(stack, prefix = '') {
       walkStack(layer.handle.stack, nextPrefix);
     } else {
       const mount = decodeMountPrefix(layer);
+      if (layer.name === 'serveStatic' && mount === '/uploads') {
+        collected.push({
+          path: '/uploads/*',
+          methods: ['GET'],
+          prefix: '/uploads',
+        });
+      }
       if (mount || layer.name === 'serveStatic') {
         middlewares.push({
           name: layer.name || 'anonymous',

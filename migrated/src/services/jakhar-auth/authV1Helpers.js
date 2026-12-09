@@ -213,8 +213,12 @@ export class GatewaySmsProvider {
         this.timeoutMs,
       );
       const accepted = !response.ErrorCode || response.ErrorCode === '000';
+      if (!accepted) {
+        console.error(`[GatewaySmsProvider] SMS OTP failed for ${input.destination}: ${response.ErrorMessage || response.ErrorCode}`);
+      }
       return { accepted };
-    } catch {
+    } catch (err) {
+      console.error(`[GatewaySmsProvider] SMS OTP error for ${input.destination}: ${err?.message || err}`);
       return { accepted: false, ambiguous: true };
     }
   }

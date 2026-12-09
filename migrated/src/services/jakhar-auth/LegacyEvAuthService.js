@@ -56,10 +56,18 @@ function isBlockedStatus(status) {
   return BLOCKED_STATUSES.has(lower) || lower === 'deleted';
 }
 
+function assertAcceptableLegacyMpin(mpin) {
+  if (typeof mpin !== 'string' || !/^\d{4}$|^\d{6}$/.test(mpin)) {
+    throw new EvAuthError('M-PIN must be 4 or 6 digits', 400, 'INVALID_MPIN_FORMAT');
+  }
+}
+
 function sanitizeEvUser(user) {
   if (!user) return null;
   const {
+    password: _pw,
     passwordHash: _ph,
+    mpin: _mp,
     mpinHash: _mh,
     pin: _pin,
     biometricTokenHash: _bth,
@@ -92,31 +100,40 @@ export class LegacyEvAuthService {
 
   async _issueEvToken(user, reqMeta = {}) {
     const sessionId = crypto.randomUUID();
+    const role = user.role || 'EV_USER';
     const token = jwt.sign(
       {
         id: user.id,
-        email: user.email,
-        phone: user.phone,
-        role: user.role || 'ev_driver',
+        user_id: user.id,
+        sub: user.id,
+        preferred_username: user.name || '',
+        email: user.email || '',
+        phone: user.mobile || user.phone,
+        role,
+        roles: [role],
         name: user.name,
+        tenant_id: String(user.tenantId || 1),
         sessionId,
       },
       getJwtSecret(),
-      { expiresIn: '30d' },
+      { algorithm: 'HS256', expiresIn: process.env.JWT_EXPIRES_IN || '30d' },
     );
 
-    await this.models.LoginSession.create({
-      id: sessionId,
-      userId: user.id,
-      token,
-      ipAddress: reqMeta.ipAddress || null,
-      userAgent: reqMeta.userAgent || null,
-      deviceInfo: reqMeta.deviceInfo || null,
-      expiresAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
-      isActive: true,
-    }).catch(() => {});
+    await query(
+      `INSERT INTO "LoginSessions" (id, "userId", device, location, "ipAddress", "loginAt", "tenantId") VALUES ($1, $2, $3, $4, $5, NOW(), 1)`,
+      [
+        sessionId,
+        user.id,
+        String(reqMeta.userAgent || reqMeta.deviceInfo || 'Mobile App').slice(0, 50),
+        'Platform Network',
+        reqMeta.ipAddress || reqMeta.ip || 'Unknown IP',
+      ],
+    ).catch(() => {});
 
-    await query(`UPDATE "Users" SET "lastLoginAt" = NOW() WHERE "id" = $1`, [user.id]).catch(() => {});
+    await query(
+      `UPDATE "Users" SET "currentSessionId" = $1, "lastLogin" = NOW(), "updatedAt" = NOW() WHERE "id" = $2`,
+      [sessionId, user.id],
+    ).catch(() => {});
     clearSessionCache(user.id);
     return { token, sessionId, user: sanitizeEvUser(user) };
   }
@@ -126,12 +143,18 @@ export class LegacyEvAuthService {
     const candidates = normalized ? legacyMobileForms(normalized) : [String(rawPhone || '').trim()];
     const row = await queryOne(
       `SELECT * FROM "Users"
-       WHERE "phone" = ANY($1::text[])
+       WHERE ("mobile" = ANY($1::text[]) OR "phone" = ANY($1::text[]) OR "phoneNumber" = ANY($1::text[]))
          AND ("status" IS NULL OR LOWER("status") != 'deleted')
        ORDER BY "createdAt" DESC LIMIT 1`,
       [candidates],
-    );
-    return { row, normalized };
+    ).catch(async () => queryOne(
+      `SELECT * FROM "Users"
+       WHERE ("mobile" = ANY($1::text[]) OR "phone" = ANY($1::text[]))
+         AND ("status" IS NULL OR LOWER("status") != 'deleted')
+       ORDER BY "createdAt" DESC LIMIT 1`,
+      [candidates],
+    ));
+    return { row, normalized: normalized?.national || String(rawPhone || '').trim() };
   }
 
   /**
@@ -156,14 +179,17 @@ export class LegacyEvAuthService {
     }
 
     if (!user) {
+      this.logger.warn?.(`[AUTH FAILURE] /data/ev/auth/login status=401 identifier=${emailOrPhone} reason=User not found`);
       throw new EvAuthError('Invalid credentials', 401, 'INVALID_CREDENTIALS');
     }
     if (isBlockedStatus(user.status)) {
+      this.logger.warn?.(`[AUTH FAILURE] /data/ev/auth/login status=403 userId=${user.id} reason=Account ${user.status}`);
       throw new EvAuthError('Your account is inactive or blocked', 403, 'ACCOUNT_BLOCKED');
     }
 
-    const ok = await verifyPassword(password, user.passwordHash);
+    const ok = await verifyPassword(password, user.passwordHash ?? user.password);
     if (!ok) {
+      this.logger.warn?.(`[AUTH FAILURE] /data/ev/auth/login status=401 userId=${user.id} reason=Invalid password`);
       throw new EvAuthError('Invalid credentials', 401, 'INVALID_CREDENTIALS');
     }
 
@@ -217,11 +243,10 @@ export class LegacyEvAuthService {
         id: crypto.randomUUID(),
         name: claims?.name || body.name || email.split('@')[0],
         email,
-        googleId: claims?.uid || claims?.sub || null,
         avatar: claims?.picture || body.avatar || null,
-        role: 'ev_driver',
+        role: 'EV_USER',
         status: 'Active',
-        emailVerified: true,
+        isEmailVerified: true,
         walletBalance: 0,
         fcmToken: body.fcmToken || null,
       });
@@ -286,10 +311,9 @@ export class LegacyEvAuthService {
         id: crypto.randomUUID(),
         name: body.name || claims?.name || 'Apple User',
         email: email || `apple_${crypto.createHash('sha256').update(String(appleSub)).digest('hex').slice(0, 12)}@apple.invalid`,
-        appleId: appleSub || null,
-        role: 'ev_driver',
+        role: 'EV_USER',
         status: 'Active',
-        emailVerified: Boolean(email),
+        isEmailVerified: Boolean(email),
         walletBalance: 0,
         fcmToken: body.fcmToken || null,
       });
@@ -324,7 +348,7 @@ export class LegacyEvAuthService {
     const email = normalizeEmail(body.email);
     const password = String(body.password || '');
     const name = String(body.name || '').trim();
-    const normalizedPhone = normalizeIndianMobile(body.phone || body.mobile);
+    const normalizedPhone = normalizeIndianMobile(body.phone || body.mobile)?.national || null;
 
     if (!name) throw new EvAuthError('Name is required', 400, 'MISSING_NAME');
     if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
@@ -353,13 +377,16 @@ export class LegacyEvAuthService {
     }
 
     const passwordHash = await bcrypt.hash(password, 10);
+    const mobileValue = normalizedPhone || (body.mobile ? String(body.mobile).trim() : null);
+    const phoneValue = body.phone ? normalizedPhone || String(body.phone).trim().slice(0, 50) : null;
     const user = await this.models.User.create({
       id: crypto.randomUUID(),
       name,
       email,
-      phone: normalizedPhone || body.phone || null,
-      passwordHash,
-      role: 'ev_driver',
+      mobile: mobileValue,
+      phone: phoneValue,
+      password: passwordHash,
+      role: 'EV_USER',
       status: 'Active',
       walletBalance: 0,
       fcmToken: body.fcmToken || null,
@@ -372,12 +399,23 @@ export class LegacyEvAuthService {
    * POST /data/ev/auth/register
    */
   async register(body = {}, reqMeta = {}) {
+    if (!body.accountType || !['Individual', 'Enterprise'].includes(String(body.accountType))) {
+      throw new EvAuthError("body must have required property 'accountType'", 400, 'MISSING_ACCOUNT_TYPE');
+    }
     const rawPhone = body.phone || body.mobile;
-    const normalizedPhone = normalizeIndianMobile(rawPhone);
+    const normalizedPhone = normalizeIndianMobile(rawPhone)?.national || null;
     if (!normalizedPhone) {
       throw new EvAuthError('Valid 10-digit mobile number is required', 400, 'INVALID_PHONE');
     }
-    const name = String(body.name || '').trim() || `EV Driver ${normalizedPhone.slice(-4)}`;
+    if (body.accountType === 'Individual' && !String(body.fullName || body.name || '').trim()) {
+      throw new EvAuthError('Full name and phone number are required for an Individual account', 400, 'MISSING_NAME');
+    }
+    if (body.accountType === 'Enterprise' && !String(body.enterpriseName || body.name || '').trim()) {
+      throw new EvAuthError('Enterprise name is required for an Enterprise account', 400, 'MISSING_ENTERPRISE_NAME');
+    }
+    const name =
+      String(body.fullName || body.enterpriseName || body.name || '').trim() ||
+      `EV Driver ${normalizedPhone.slice(-4)}`;
     const email = normalizeEmail(body.email) || `ev_${normalizedPhone}@phone-login.invalid`;
 
     const flags = getSecurityFlags();
@@ -414,11 +452,12 @@ export class LegacyEvAuthService {
       id: crypto.randomUUID(),
       name,
       email,
+      mobile: normalizedPhone,
       phone: normalizedPhone,
-      passwordHash,
-      role: 'ev_driver',
+      password: passwordHash,
+      role: 'EV_USER',
       status: 'Active',
-      phoneVerified: true,
+      isMobileVerified: true,
       walletBalance: 0,
       fcmToken: body.fcmToken || null,
     });
@@ -534,8 +573,11 @@ export class LegacyEvAuthService {
     if (!existing) throw new EvAuthError('User not found', 404, 'USER_NOT_FOUND');
 
     const updates = {};
-    for (const field of ['name', 'city', 'state', 'address', 'pincode', 'avatar', 'profileImage', 'gender', 'dateOfBirth']) {
+    for (const field of ['name', 'city', 'state', 'address', 'pincode', 'avatar']) {
       if (body[field] !== undefined) updates[field] = body[field];
+    }
+    if (body.profileImage !== undefined && updates.avatar === undefined) {
+      updates.avatar = body.profileImage;
     }
 
     if (body.email !== undefined) {
@@ -551,9 +593,10 @@ export class LegacyEvAuthService {
     }
 
     if (body.phone !== undefined) {
-      const nextPhone = normalizeIndianMobile(body.phone);
+      const nextPhone = normalizeIndianMobile(body.phone)?.national || null;
       if (!nextPhone) throw new EvAuthError('Invalid mobile number', 400, 'INVALID_PHONE');
-      if (nextPhone !== normalizeIndianMobile(existing.phone)) {
+      const currentPhone = normalizeIndianMobile(existing.phone || existing.mobile)?.national || null;
+      if (nextPhone !== currentPhone) {
         const dup = await this._findUserByPhone(nextPhone);
         if (dup.row && dup.row.id !== user.id) {
           throw new EvAuthError('Phone number is already in use', 409, 'PHONE_IN_USE');
@@ -571,7 +614,8 @@ export class LegacyEvAuthService {
           throw new EvAuthError('OTP is required to change phone number', 400, 'OTP_REQUIRED');
         }
         updates.phone = nextPhone;
-        updates.phoneVerified = true;
+        updates.mobile = nextPhone;
+        updates.isMobileVerified = true;
       }
     }
 
@@ -595,11 +639,11 @@ export class LegacyEvAuthService {
     const row = await queryOne(`SELECT * FROM "Users" WHERE "id" = $1 LIMIT 1`, [user.id]);
     if (!row) throw new EvAuthError('User not found', 404, 'USER_NOT_FOUND');
 
-    if (row.passwordHash) {
+    if (row.passwordHash ?? row.password) {
       if (!currentPassword) {
         throw new EvAuthError('Current password is required', 400, 'MISSING_CURRENT_PASSWORD');
       }
-      const ok = await verifyPassword(currentPassword, row.passwordHash);
+      const ok = await verifyPassword(currentPassword, row.passwordHash ?? row.password);
       if (!ok) {
         throw new EvAuthError('Current password is incorrect', 400, 'INVALID_CURRENT_PASSWORD');
       }
@@ -612,7 +656,7 @@ export class LegacyEvAuthService {
     }
 
     const passwordHash = await bcrypt.hash(newPassword, 10);
-    await query(`UPDATE "Users" SET "passwordHash" = $1, "updatedAt" = NOW() WHERE "id" = $2`, [passwordHash, row.id]);
+    await query(`UPDATE "Users" SET "password" = $1, "passwordUpdatedAt" = NOW(), "updatedAt" = NOW() WHERE "id" = $2`, [passwordHash, row.id]);
     clearSessionCache(row.id);
 
     if (isRealEmail(row.email)) {
@@ -651,18 +695,18 @@ export class LegacyEvAuthService {
         `UPDATE "Users"
          SET "status" = 'Deleted',
              "email" = $1,
+             "mobile" = NULL,
              "phone" = NULL,
              "fcmToken" = NULL,
              "biometricEnabled" = false,
-             "biometricTokenHash" = NULL,
-             "mpinHash" = NULL,
-             "passwordHash" = NULL,
+             "mpin" = NULL,
+             "password" = NULL,
+             "currentSessionId" = NULL,
              "updatedAt" = NOW()
          WHERE "id" = $2`,
         [anonymizedEmail, user.id],
         tx,
       );
-      await query(`UPDATE "LoginSessions" SET "isActive" = false WHERE "userId" = $1`, [user.id], tx).catch(() => {});
       await query(`UPDATE "AuthSessions" SET "revokedAt" = NOW() WHERE "userId" = $1 AND "revokedAt" IS NULL`, [user.id], tx).catch(() => {});
       await query(`UPDATE "AuthRefreshTokens" SET "revokedAt" = NOW() WHERE "userId" = $1 AND "revokedAt" IS NULL`, [user.id], tx).catch(() => {});
       await query(`DELETE FROM "AuthIdentities" WHERE "userId" = $1`, [user.id], tx).catch(() => {});
@@ -711,12 +755,12 @@ export class LegacyEvAuthService {
     const user = maybeBody !== null ? userOrBody : null;
     const body = maybeBody !== null ? maybeBody : userOrBody;
     let email = normalizeEmail(body.email || user?.email);
-    let phone = normalizeIndianMobile(body.phone || user?.phone);
+    let phone = normalizeIndianMobile(body.phone || user?.phone)?.national || null;
 
     if (!email && !phone && user?.id) {
-      const row = await queryOne(`SELECT "email", "phone" FROM "Users" WHERE "id" = $1 LIMIT 1`, [user.id]);
+      const row = await queryOne(`SELECT "email", "phone", "mobile" FROM "Users" WHERE "id" = $1 LIMIT 1`, [user.id]);
       email = normalizeEmail(row?.email);
-      phone = normalizeIndianMobile(row?.phone);
+      phone = normalizeIndianMobile(row?.phone || row?.mobile)?.national || null;
     }
 
     const type = body.type || (phone && !isRealEmail(email) ? 'phone' : email ? 'email' : 'phone');
@@ -782,7 +826,7 @@ export class LegacyEvAuthService {
     });
 
     const passwordHash = await bcrypt.hash(newPassword, 10);
-    await query(`UPDATE "Users" SET "passwordHash" = $1, "updatedAt" = NOW() WHERE "id" = $2`, [passwordHash, user.id]);
+    await query(`UPDATE "Users" SET "password" = $1, "passwordUpdatedAt" = NOW(), "updatedAt" = NOW() WHERE "id" = $2`, [passwordHash, user.id]);
     clearSessionCache(user.id);
     if (isRealEmail(user.email)) {
       await this.sendPasswordUpdateEmailFn(user.email, user.name).catch(() => {});
@@ -796,7 +840,10 @@ export class LegacyEvAuthService {
   async setMpin(user, body = {}) {
     if (!user?.id) throw new EvAuthError('Authentication required', 401, 'UNAUTHORIZED');
     const mpin = String(body.mpin || body.pin || '').trim();
-    assertAcceptableNewMpin(mpin);
+    if (body.confirmMpin !== undefined && String(body.confirmMpin).trim() !== mpin) {
+      throw new EvAuthError('M-PIN entries do not match', 400, 'MPIN_MISMATCH');
+    }
+    assertAcceptableLegacyMpin(mpin);
 
     const row = await queryOne(`SELECT * FROM "Users" WHERE "id" = $1 LIMIT 1`, [user.id]);
     if (!row) throw new EvAuthError('User not found', 404, 'USER_NOT_FOUND');
@@ -804,18 +851,16 @@ export class LegacyEvAuthService {
     const encoded = await hashMpin(mpin);
     await withTransaction(async (tx) => {
       await query(
-        `UPDATE "Users" SET "mpinHash" = $1, "mpinEnabled" = true, "updatedAt" = NOW() WHERE "id" = $2`,
+        `UPDATE "Users" SET "mpin" = $1, "updatedAt" = NOW() WHERE "id" = $2`,
         [encoded, row.id],
         tx,
-      ).catch(async () => {
-        await query(`UPDATE "Users" SET "mpinHash" = $1, "updatedAt" = NOW() WHERE "id" = $2`, [encoded, row.id], tx);
-      });
+      );
 
       await query(
-        `INSERT INTO "AuthMpinCredentials" ("userId", "mpinHash", "failedAttempts", "lockedUntil", "updatedAt")
-         VALUES ($1, $2, 0, NULL, NOW())
+        `INSERT INTO "AuthMpinCredentials" ("userId", "hash", "configuredAt", "failCount", "lockedUntil", "updatedAt")
+         VALUES ($1, $2, NOW(), 0, NULL, NOW())
          ON CONFLICT ("userId") DO UPDATE
-         SET "mpinHash" = EXCLUDED."mpinHash", "failedAttempts" = 0, "lockedUntil" = NULL, "updatedAt" = NOW()`,
+         SET "hash" = EXCLUDED."hash", "failCount" = 0, "lockedUntil" = NULL, "updatedAt" = NOW()`,
         [row.id, encoded],
         tx,
       ).catch(() => {});
@@ -846,7 +891,7 @@ export class LegacyEvAuthService {
       });
     }
 
-    const storedHash = cred?.hash || cred?.mpinHash || row.mpinHash || row.pin;
+    const storedHash = cred?.hash || cred?.mpinHash || row.mpinHash || row.mpin || row.pin;
     if (!storedHash) {
       throw new EvAuthError('MPIN has not been configured for this account', 400, 'MPIN_NOT_SET');
     }
@@ -857,39 +902,31 @@ export class LegacyEvAuthService {
     }
 
     if (!ok) {
-      const nextFailures = Number(cred?.failedAttempts ?? row.mpinFailures ?? 0) + 1;
+      const nextFailures = Number(cred?.failCount ?? cred?.failedAttempts ?? row.mpinFailures ?? 0) + 1;
       const shouldLock = nextFailures >= MPIN_MAX_FAILURES;
       const nextLockedUntil = shouldLock ? new Date(Date.now() + MPIN_LOCK_MS) : null;
 
       if (cred) {
         await query(
-          `UPDATE "AuthMpinCredentials" SET "failedAttempts" = $1, "lockedUntil" = $2, "updatedAt" = NOW() WHERE "userId" = $3`,
+          `UPDATE "AuthMpinCredentials" SET "failCount" = $1, "lockedUntil" = $2, "updatedAt" = NOW() WHERE "userId" = $3`,
           [nextFailures, nextLockedUntil, user.id],
         ).catch(() => {});
       }
-      await query(
-        `UPDATE "Users" SET "mpinFailures" = $1, "mpinLockedUntil" = $2, "updatedAt" = NOW() WHERE "id" = $3`,
-        [nextFailures, nextLockedUntil, user.id],
-      ).catch(() => {});
 
       if (shouldLock) {
         throw new EvAuthError('Too many invalid MPIN attempts. Account locked for 15 minutes.', 429, 'MPIN_LOCKED');
       }
-      throw new EvAuthError('Invalid MPIN', 401, 'INVALID_MPIN', {
+      throw new EvAuthError('Incorrect M-PIN', 400, 'INVALID_MPIN', {
         attemptsRemaining: Math.max(0, MPIN_MAX_FAILURES - nextFailures),
       });
     }
 
     if (cred) {
       await query(
-        `UPDATE "AuthMpinCredentials" SET "failedAttempts" = 0, "lockedUntil" = NULL, "updatedAt" = NOW() WHERE "userId" = $1`,
+        `UPDATE "AuthMpinCredentials" SET "failCount" = 0, "lockedUntil" = NULL, "updatedAt" = NOW() WHERE "userId" = $1`,
         [user.id],
       ).catch(() => {});
     }
-    await query(
-      `UPDATE "Users" SET "mpinFailures" = 0, "mpinLockedUntil" = NULL, "updatedAt" = NOW() WHERE "id" = $1`,
-      [user.id],
-    ).catch(() => {});
 
     return { verified: true };
   }
@@ -906,12 +943,12 @@ export class LegacyEvAuthService {
       () => null,
     );
     return {
-      hasMpin: Boolean(cred || row.mpinHash || row.pin),
+      hasMpin: Boolean(cred || row.mpinHash || row.mpin || row.pin),
       biometricEnabled: Boolean(row.biometricEnabled),
-      twoFactorEnabled: Boolean(row.twoFactorEnabled),
-      hasPassword: Boolean(row.passwordHash),
-      phoneVerified: Boolean(row.phoneVerified),
-      emailVerified: Boolean(row.emailVerified),
+      twoFactorEnabled: Boolean(row.is2FAEnabled ?? row.twoFactorEnabled),
+      hasPassword: Boolean(row.passwordHash ?? row.password),
+      phoneVerified: Boolean(row.isMobileVerified ?? row.phoneVerified),
+      emailVerified: Boolean(row.isEmailVerified ?? row.emailVerified),
     };
   }
 
@@ -937,12 +974,12 @@ export class LegacyEvAuthService {
     const row = await queryOne(`SELECT * FROM "Users" WHERE "id" = $1 LIMIT 1`, [user.id]);
     if (!row) throw new EvAuthError('User not found', 404, 'USER_NOT_FOUND');
 
-    if (row.mpinHash || row.pin) {
+    if (row.mpinHash || row.mpin || row.pin) {
       if (!currentMpin) throw new EvAuthError('Current MPIN is required', 400, 'MISSING_CURRENT_MPIN');
       await this.verifyMpin(user, { mpin: currentMpin });
     }
 
-    assertAcceptableNewMpin(newMpin);
+    assertAcceptableLegacyMpin(newMpin);
     await this.setMpin(user, { mpin: newMpin });
 
     if (isRealEmail(row.email)) {
@@ -960,12 +997,12 @@ export class LegacyEvAuthService {
    * POST /data/ev/security/mpin/send-otp
    */
   async sendMpinOtp(user, body = {}) {
-    let phone = normalizeIndianMobile(body.phone || user?.phone);
+    let phone = normalizeIndianMobile(body.phone || user?.phone)?.national || null;
     let email = normalizeEmail(body.email || user?.email);
 
     if ((!phone && !email) && user?.id) {
-      const row = await queryOne(`SELECT "phone", "email" FROM "Users" WHERE "id" = $1 LIMIT 1`, [user.id]);
-      phone = normalizeIndianMobile(row?.phone);
+      const row = await queryOne(`SELECT "phone", "mobile", "email" FROM "Users" WHERE "id" = $1 LIMIT 1`, [user.id]);
+      phone = normalizeIndianMobile(row?.phone || row?.mobile)?.national || null;
       email = normalizeEmail(row?.email);
     }
 
@@ -1002,7 +1039,7 @@ export class LegacyEvAuthService {
       throw new EvAuthError('Identifier, OTP, and new MPIN are required', 400, 'MISSING_FIELDS');
     }
 
-    assertAcceptableNewMpin(newMpin);
+    assertAcceptableLegacyMpin(newMpin);
 
     let targetUser = null;
     let identifier = rawValue;
@@ -1086,7 +1123,7 @@ export class LegacyEvAuthService {
     }
 
     const userId = body.userId;
-    const phone = body.phone ? normalizeIndianMobile(body.phone) : null;
+    const phone = body.phone ? normalizeIndianMobile(body.phone)?.national || String(body.phone).trim() : null;
     const email = body.email ? normalizeEmail(body.email) : null;
     const biometricToken = body.biometricToken ? String(body.biometricToken) : null;
 

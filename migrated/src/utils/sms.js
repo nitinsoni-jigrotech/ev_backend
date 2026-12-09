@@ -6,7 +6,7 @@ export async function sendSms(number, message, templateId) {
   const senderId = process.env.SMS_SENDER_ID || 'JIGTEC';
 
   if (!apiKey) {
-    console.warn('[sendSms] SMS_API_KEY is not configured; skipping gateway dispatch.');
+    console.error('[sendSms] SMS_API_KEY is not configured; cannot dispatch SMS OTP.');
     return {
       ErrorCode: '999',
       ErrorMessage: 'SMS_API_KEY is not configured',

@@ -26,6 +26,7 @@ config.json
 # Generated SQL dumps (never commit local/copied DB dumps)
 infra/sql/generated_schema_dump.sql
 infra/sql/manual_data_copy.sql
+tests/parity/login-debug-results.json
 
 # Uploads & Temp
 uploads/

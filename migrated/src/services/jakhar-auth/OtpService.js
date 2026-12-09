@@ -6,7 +6,7 @@ import { getJwtSecret, getSecurityFlags } from '../../config/index.js';
 import { query, queryOne, withTransaction } from '../../db/index.js';
 import { createJakharModels, RepositoryStore } from '../../models/index.js';
 import { clearSessionCache } from '../../middleware/authMiddleware.js';
-import { generateOtp, hmacHex, safeEqualHex } from '../../utils/crypto.js';
+import { generateOtp, hmacHex, safeEqualHex, sha256Hex } from '../../utils/crypto.js';
 import { sendOtp as sendEmailOtp } from '../../utils/email.js';
 import { sendSms } from '../../utils/sms.js';
 
@@ -131,11 +131,21 @@ export class OtpService {
       } else {
         user = await queryOne(
           `SELECT * FROM "Users"
-           WHERE (regexp_replace(COALESCE("phone", ''), '\\D', '', 'g') LIKE '%' || $1 OR "phone" = $1)
+           WHERE (
+             regexp_replace(COALESCE("mobile", ''), '\\D', '', 'g') LIKE '%' || $1 OR "mobile" = $1
+             OR regexp_replace(COALESCE("phone", ''), '\\D', '', 'g') LIKE '%' || $1 OR "phone" = $1
+             OR regexp_replace(COALESCE("phoneNumber", ''), '\\D', '', 'g') LIKE '%' || $1 OR "phoneNumber" = $1
+           )
              AND ("status" IS NULL OR LOWER("status") != 'deleted')
            ORDER BY "createdAt" DESC LIMIT 1`,
           [identifier],
-        );
+        ).catch(async () => queryOne(
+          `SELECT * FROM "Users"
+           WHERE (regexp_replace(COALESCE("mobile", "phone", ''), '\\D', '', 'g') LIKE '%' || $1 OR COALESCE("mobile", "phone", '') = $1)
+             AND ("status" IS NULL OR LOWER("status") != 'deleted')
+           ORDER BY "createdAt" DESC LIMIT 1`,
+          [identifier],
+        ));
       }
 
       if (user) {
@@ -195,12 +205,20 @@ export class OtpService {
 
     if (!isTestBypass) {
       if (cleanType === 'email') {
-        await this.sendEmailOtpFn(identifier, otp, null, user?.name || userName);
+        try {
+          await this.sendEmailOtpFn(identifier, otp, null, user?.name || userName);
+        } catch (emailErr) {
+          this.logger.error?.(`[OtpService] Failed to send email OTP to ${identifier}: ${emailErr?.message || emailErr}`);
+          throw emailErr;
+        }
       } else {
         const msg = `${otp} is your OTP for Jakhar's Power Point verification. Valid for 5 minutes. Do not share it with anyone.`;
         const smsRes = await this.sendSmsFn(identifier, msg);
-        if (smsRes && smsRes.ErrorCode && smsRes.ErrorCode !== '000' && process.env.NODE_ENV === 'production') {
-          throw new OtpError('Failed to deliver OTP SMS', 502, 'SMS_DELIVERY_FAILED');
+        if (smsRes && smsRes.ErrorCode && smsRes.ErrorCode !== '000') {
+          this.logger.error?.(`[OtpService] Failed to deliver SMS OTP to ${identifier}: code=${smsRes.ErrorCode} msg=${smsRes.ErrorMessage || 'unknown'}`);
+          if (process.env.NODE_ENV === 'production') {
+            throw new OtpError('Failed to deliver OTP SMS', 502, 'SMS_DELIVERY_FAILED');
+          }
         }
       }
     }
@@ -235,22 +253,22 @@ export class OtpService {
       throw new OtpError('Identifier and OTP are required', 400, 'INVALID_INPUT');
     }
 
-    if (this._isTestBypass(identifier, cleanOtp)) {
-      return { verified: true, value: identifier, type: cleanType, bypassed: true };
-    }
-
     const storedType = `${cleanType}:${purpose}`;
     let record = await this.otpRepo.findActiveByValueAndType(tenantId, identifier, storedType);
     if (!record) {
       record = await this.otpRepo.findActiveByValueAndType(tenantId, identifier, cleanType);
     }
 
-    if (!record) {
-      throw new OtpError('OTP not found or already used. Please request a new OTP.', 400, 'OTP_NOT_FOUND');
+    if (record && new Date(record.expiresAt).getTime() < Date.now()) {
+      throw new OtpError('OTP has expired. Please request a new OTP.', 400, 'OTP_EXPIRED');
     }
 
-    if (new Date(record.expiresAt).getTime() < Date.now()) {
-      throw new OtpError('OTP has expired. Please request a new OTP.', 400, 'OTP_EXPIRED');
+    if (this._isTestBypass(identifier, cleanOtp)) {
+      return { verified: true, value: identifier, type: cleanType, bypassed: true };
+    }
+
+    if (!record) {
+      throw new OtpError('OTP not found or already used. Please request a new OTP.', 400, 'OTP_NOT_FOUND');
     }
 
     const attempts = Number(record.attempts || 0);
@@ -259,7 +277,8 @@ export class OtpService {
     }
 
     const candidateHash = hashOtpValue(identifier, cleanOtp);
-    const matches = safeEqualHex(record.hash, candidateHash) || record.hash === cleanOtp;
+    const shaHash = sha256Hex(cleanOtp);
+    const matches = safeEqualHex(record.hash, candidateHash) || safeEqualHex(record.hash, shaHash) || record.hash === cleanOtp;
 
     if (!matches) {
       await this.otpRepo.updateByPk(record.id, { attempts: attempts + 1 });
@@ -272,7 +291,7 @@ export class OtpService {
     await this.otpRepo.updateByPk(record.id, {
       isVerified: true,
       isUsed: Boolean(consume),
-      verifiedAt: new Date(),
+      updatedAt: new Date(),
     });
 
     return { verified: true, value: identifier, type: cleanType, recordId: record.id };
@@ -282,11 +301,21 @@ export class OtpService {
     const identifier = normalizeOtpIdentifier('phone', phone);
     const user = await queryOne(
       `SELECT * FROM "Users"
-       WHERE (regexp_replace(COALESCE("phone", ''), '\\D', '', 'g') LIKE '%' || $1 OR "phone" = $1)
+       WHERE (
+         regexp_replace(COALESCE("mobile", ''), '\\D', '', 'g') LIKE '%' || $1 OR "mobile" = $1
+         OR regexp_replace(COALESCE("phone", ''), '\\D', '', 'g') LIKE '%' || $1 OR "phone" = $1
+         OR regexp_replace(COALESCE("phoneNumber", ''), '\\D', '', 'g') LIKE '%' || $1 OR "phoneNumber" = $1
+       )
          AND ("status" IS NULL OR LOWER("status") != 'deleted')
        ORDER BY "createdAt" DESC LIMIT 1`,
       [identifier],
-    );
+    ).catch(async () => queryOne(
+      `SELECT * FROM "Users"
+       WHERE (regexp_replace(COALESCE("mobile", "phone", ''), '\\D', '', 'g') LIKE '%' || $1 OR COALESCE("mobile", "phone", '') = $1)
+         AND ("status" IS NULL OR LOWER("status") != 'deleted')
+       ORDER BY "createdAt" DESC LIMIT 1`,
+      [identifier],
+    ));
     if (!user) {
       throw new OtpError('User not found', 404, 'USER_NOT_FOUND');
     }
@@ -296,30 +325,36 @@ export class OtpService {
 
     const sessionId = crypto.randomUUID();
     const secret = getJwtSecret();
+    const role = user.role || 'EV_USER';
     const token = jwt.sign(
       {
         id: user.id,
-        email: user.email,
-        phone: user.phone,
-        role: user.role,
+        user_id: user.id,
+        sub: user.id,
+        preferred_username: user.name || '',
+        email: user.email || '',
+        phone: user.mobile || user.phone,
+        role,
+        roles: [role],
+        tenant_id: String(user.tenantId || 1),
         sessionId,
       },
       secret,
-      { expiresIn: '30d' },
+      { algorithm: 'HS256', expiresIn: process.env.JWT_EXPIRES_IN || '30d' },
     );
 
-    await this.models.LoginSession.create({
-      id: sessionId,
-      userId: user.id,
-      token,
-      ipAddress: reqMeta.ipAddress || null,
-      userAgent: reqMeta.userAgent || null,
-      expiresAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
-      isActive: true,
-    }).catch(() => {});
+    await query(
+      `UPDATE "Users" SET "currentSessionId" = $1, "lastLogin" = NOW(), "updatedAt" = NOW() WHERE "id" = $2`,
+      [sessionId, user.id],
+    ).catch(() => {});
+
+    await query(
+      `INSERT INTO "LoginSessions" (id, "userId", device, location, "ipAddress", "loginAt", "tenantId") VALUES ($1, $2, $3, $4, $5, NOW(), 1)`,
+      [sessionId, user.id, String(reqMeta.userAgent || 'Web Browser').slice(0, 50), 'Platform Network', reqMeta.ipAddress || 'Unknown IP'],
+    ).catch(() => {});
 
     clearSessionCache(user.id);
-    const { passwordHash: _ph, mpinHash: _mh, pin: _p, ...safeUser } = user;
+    const { password: _pw, passwordHash: _ph, mpin: _mp, mpinHash: _mh, pin: _p, ...safeUser } = user;
     return { token, sessionId, user: safeUser };
   }
 
@@ -338,11 +373,10 @@ export class OtpService {
       );
       if (!user) throw new OtpError('User not found', 404, 'USER_NOT_FOUND');
       await query(
-        `UPDATE "Users" SET "passwordHash" = $1, "updatedAt" = NOW() WHERE "id" = $2`,
+        `UPDATE "Users" SET "password" = $1, "passwordUpdatedAt" = NOW(), "updatedAt" = NOW() WHERE "id" = $2`,
         [passwordHash, user.id],
         tx,
       );
-      await query(`UPDATE "LoginSessions" SET "isActive" = false WHERE "userId" = $1`, [user.id], tx).catch(() => {});
       return user;
     });
     clearSessionCache(updated.id);

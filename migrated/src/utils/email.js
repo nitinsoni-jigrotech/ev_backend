@@ -12,7 +12,9 @@ export async function sendEmailCustom(to, subject, html, fromEmail) {
   const emailFromName = process.env.EMAIL_FROM_NAME || "Jakhar's Power Point";
 
   if (!emailUser || !emailPass) {
-    throw new Error('EMAIL_USER and EMAIL_PASS environment variables are required to send email.');
+    const err = new Error('EMAIL_USER and EMAIL_PASS environment variables are required to send email.');
+    console.error('[sendEmailCustom]', err.message);
+    throw err;
   }
 
   const transporter = nodemailer.createTransport({
@@ -57,9 +59,9 @@ export async function sendOtp(email, otp, _phone, name) {
   try {
     await sendEmailCustom(email, 'OTP Verification Code', html);
   } catch (err) {
+    console.error(`[EMAIL] OTP dispatch failed for ${email}: ${err?.message || err}`);
     const isProduction = process.env.APP_ENV === 'production' || process.env.NODE_ENV === 'production';
     if (!isProduction) {
-      console.warn(`[DEV FALLBACK] Email dispatch skipped for ${email}: ${err?.message}`);
       return;
     }
     throw new Error(`Failed to send OTP email: ${err?.message || String(err)}`);

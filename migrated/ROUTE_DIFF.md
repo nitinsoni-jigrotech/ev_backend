@@ -9,9 +9,9 @@ Generated from live runtime introspection of **apps/Server (Fastify)** vs **migr
 | Metric | Old Fastify (`apps/Server`) | New Express (`migrated/`) |
 |---|---:|---:|
 | Raw Framework Registrations (`onRoute` / `_router.stack`) | 1823 | 1262 |
-| Normalized Core Routes (excl. auto-HEAD, `/docs/*`, `/socket.io*`, `*`) | **1117** | **1256** |
-| Live `/docs/json` OpenAPI Paths / Ops | 887 paths / 1107 ops | 156 paths (from `swagger_output.json`) |
-| Missing in New (`METHOD + normalizedPath`) | **61** | — |
+| Normalized Core Routes (excl. auto-HEAD, `/docs/*`, `/socket.io*`, `*`) | **1117** | **1317** (before: 1256) |
+| Live `/docs/json` OpenAPI Paths / Ops | 887 paths / 1107 ops | 156 paths (from stale `swagger_output.json`; updated in Step C) |
+| Missing in New (`METHOD + normalizedPath`) | **0** (before: **61**) | Verified by `tests/route-coverage.test.js` |
 | Only in New (`METHOD + normalizedPath`) | — | **200** |
 
 ## Aliases, Rewrites, Static & WebSockets

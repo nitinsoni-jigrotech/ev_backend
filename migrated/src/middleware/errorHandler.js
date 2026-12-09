@@ -18,6 +18,16 @@ export function createErrorHandler(logger = console) {
 
     if (statusCode >= 500) {
       logger.error?.(`Unhandled error on ${req.method} ${url}:`, err?.message || err);
+    } else if (
+      statusCode === 401 ||
+      statusCode === 403 ||
+      url.includes('/auth/') ||
+      url.includes('/mpin') ||
+      url.includes('/biometric')
+    ) {
+      logger.warn?.(
+        `[AUTH FAILURE] ${req.method} ${url} status=${statusCode} code=${err?.code || 'ERR'} reason=${err?.message || 'Rejected'}`,
+      );
     }
 
     if (url.startsWith('/data/ev/')) {

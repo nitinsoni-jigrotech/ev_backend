@@ -6,6 +6,7 @@ import { Op, query, queryAll, queryOne } from '../../db/index.js';
 import { clearSessionCache, verifyJwtToken } from '../../middleware/authMiddleware.js';
 import { createJakharModels, RepositoryStore } from '../../models/index.js';
 import { LegacyPortalAuthService } from '../jakhar-auth/LegacyPortalAuthService.js';
+import { sendOtp as sendEmailOtp } from '../../utils/email.js';
 import { calculateSessionFinancials, parseEnergy } from '../jakhar-finance/financialUtils.js';
 
 export class AdminDashboardAuthService {
@@ -343,11 +344,15 @@ export class AdminDashboardAuthService {
       throw err;
     }
 
-    const storedPw = String(user.password || '');
-    const isValid = storedPw.startsWith('$2a$') || storedPw.startsWith('$2b$') || storedPw.startsWith('$2y$')
-      ? await bcrypt.compare(String(password || ''), storedPw)
-      : storedPw === password;
+    const storedPw = String(user.password ?? user.passwordHash ?? '');
+    const plainPw = String(password || '');
+    const shaPw = crypto.createHash('sha256').update(plainPw).digest('hex');
+    let isValid = storedPw === plainPw || (storedPw.length === 64 && storedPw.toLowerCase() === shaPw);
+    if (!isValid && (storedPw.startsWith('$2a$') || storedPw.startsWith('$2b$') || storedPw.startsWith('$2y$'))) {
+      isValid = await bcrypt.compare(plainPw, storedPw);
+    }
     if (!isValid) {
+      this.logger.warn?.(`[AUTH FAILURE] Admin login invalid password email=${email} ip=${reqMeta.ip || 'unknown'}`);
       const err = new Error('Invalid email or password');
       err.statusCode = 401;
       throw err;
@@ -358,7 +363,10 @@ export class AdminDashboardAuthService {
       const expiresAt = new Date();
       expiresAt.setMinutes(expiresAt.getMinutes() + 5);
       await User.updateByPk(user.id, { otp, otpExpiresAt: expiresAt });
-      const tempToken = jwt.sign({ id: user.id, isTemp: true }, jwtSecret, { expiresIn: '15m' });
+      sendEmailOtp(user.email, otp, null, user.name).catch((err) => {
+        this.logger.error?.(`[2FA] Failed to send OTP email to ${user.email}: ${err?.message || err}`);
+      });
+      const tempToken = jwt.sign({ id: user.id, sub: user.id, email: user.email, role: user.role, isTemp: true }, jwtSecret, { expiresIn: '15m' });
       return {
         requireOtp: true,
         tempToken,
@@ -367,12 +375,22 @@ export class AdminDashboardAuthService {
     }
 
     const sessionId = crypto.randomUUID();
-    await User.updateByPk(user.id, { currentSessionId: sessionId });
+    await User.updateByPk(user.id, { currentSessionId: sessionId, lastLogin: new Date() });
     clearSessionCache(user.id);
     const token = jwt.sign(
-      { sub: user.id, id: user.id, email: user.email, role: user.role, roles: [user.role], sessionId },
+      {
+        sub: user.id,
+        id: user.id,
+        user_id: user.id,
+        preferred_username: user.name || '',
+        email: user.email,
+        role: user.role,
+        roles: [user.role],
+        tenant_id: String(user.tenantId || 1),
+        sessionId,
+      },
       jwtSecret,
-      { expiresIn: process.env.JWT_EXPIRES_IN || '30d' }
+      { algorithm: 'HS256', expiresIn: process.env.JWT_EXPIRES_IN || '30d' }
     );
 
     const ip = reqMeta.ip || 'Unknown IP';
@@ -428,12 +446,22 @@ export class AdminDashboardAuthService {
     }
 
     const sessionId = crypto.randomUUID();
-    await User.updateByPk(user.id, { otp: null, otpExpiresAt: null, currentSessionId: sessionId });
+    await User.updateByPk(user.id, { otp: null, otpExpiresAt: null, currentSessionId: sessionId, lastLogin: new Date() });
     clearSessionCache(user.id);
     const token = jwt.sign(
-      { sub: user.id, id: user.id, email: user.email, role: user.role, roles: [user.role], sessionId },
+      {
+        sub: user.id,
+        id: user.id,
+        user_id: user.id,
+        preferred_username: user.name || '',
+        email: user.email,
+        role: user.role,
+        roles: [user.role],
+        tenant_id: String(user.tenantId || 1),
+        sessionId,
+      },
       jwtSecret,
-      { expiresIn: process.env.JWT_EXPIRES_IN || '30d' }
+      { algorithm: 'HS256', expiresIn: process.env.JWT_EXPIRES_IN || '30d' }
     );
 
     const ip = reqMeta.ip || 'Unknown IP';
@@ -476,6 +504,9 @@ export class AdminDashboardAuthService {
     const expiresAt = new Date();
     expiresAt.setMinutes(expiresAt.getMinutes() + 5);
     await User.updateByPk(user.id, { otp, otpExpiresAt: expiresAt });
+    sendEmailOtp(user.email, otp, null, user.name).catch((err) => {
+      this.logger.error?.(`[2FA] Failed to resend OTP email to ${user.email}: ${err?.message || err}`);
+    });
 
     return { message: 'A new OTP has been sent to your email.' };
   }
