@@ -748,9 +748,13 @@ describe('Phase 6 Group B: Payment Test-Mode Guard, PayU E2E, Payouts & Money Pa
   });
 
   describe('B.4: Old vs New Exact Money Parity & Rounding Edge Cases', () => {
-    it('matches compiled old financialUtils & settlementUtils outputs identically across edge cases (x.005, x.995, large, 0, negative adjustments, Rs 5 overshoot cap)', async () => {
+    it('matches compiled old financialUtils & settlementUtils outputs identically across edge cases (x.005, x.995, large, 0, negative adjustments, Rs 5 overshoot cap)', async (t) => {
       const oldFinPath = path.join(repoRoot, 'packages/core/dist/src/modules/Jakhar/src/module/financialUtils.js');
       const oldSettlePath = path.join(repoRoot, 'packages/core/dist/src/modules/Jakhar/src/module/settlementUtils.js');
+      if (!fs.existsSync(oldFinPath)) {
+        t.skip('Compiled legacy packages/core/dist financialUtils.js not present (local-only old-vs-new comparison skipped in CI)');
+        return;
+      }
       const oldFin = await import(pathToFileURL(oldFinPath).href);
 
       let oldSettle = null;
@@ -813,7 +817,9 @@ describe('Phase 6 Group B: Payment Test-Mode Guard, PayU E2E, Payouts & Money Pa
           }
         }
       }
+    });
 
+    it('enforces computeBookingPricing rounding edge cases, Rs 5 overshoot cap, and wallet recovery in migrated modules', async () => {
       // computeBookingPricing edge cases (unit-based & targetAmount back-calculation)
       const q1 = computeBookingPricing({ ratePerKwh: 18.555, units: 10.005, station: { sessionFee: 5.005, convenienceFee: 2.995, gstPercent: 18 } });
       assert.equal(q1.energyCharge, 185.64);

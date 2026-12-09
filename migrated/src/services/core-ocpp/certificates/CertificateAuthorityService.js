@@ -43,11 +43,22 @@ export class CertificateAuthorityService {
     this._v2gClient = v2gClient || CertificateAuthorityService._instantiateV2GClient(config, cache, this._logger);
     this._chargingStationClientPromise = chargingStationClient
       ? Promise.resolve(chargingStationClient)
-      : CertificateAuthorityService._instantiateChargingStationClient(
-          config,
+      : null;
+  }
+
+  _getChargingStationClient() {
+    if (!this._chargingStationClientPromise) {
+      this._chargingStationClientPromise =
+        CertificateAuthorityService._instantiateChargingStationClient(
+          this._config,
           this._fileStorage,
           this._logger,
-        );
+        ).catch((err) => {
+          this._chargingStationClientPromise = null;
+          throw err;
+        });
+    }
+    return this._chargingStationClientPromise;
   }
 
   async getCertificateChain(csrString, ocppConnectionName, certificateType) {
@@ -64,14 +75,14 @@ export class CertificateAuthorityService {
         return this._createCertificateChainWithoutRootCA(signedCert, caCerts);
       }
       case 'ChargingStationCertificate':
-        return (await this._chargingStationClientPromise).getCertificateChain(csrString);
+        return (await this._getChargingStationClient()).getCertificateChain(csrString);
       default:
         throw new Error(`Unsupported certificate type: ${certificateType}`);
     }
   }
 
   async signedSubCaCertificateByExternalCA(csrString) {
-    return (await this._chargingStationClientPromise).signCertificateByExternalCA(csrString);
+    return (await this._getChargingStationClient()).signCertificateByExternalCA(csrString);
   }
 
   async getSignedContractData(iso15118SchemaVersion, exiRequest) {
@@ -89,14 +100,14 @@ export class CertificateAuthorityService {
         throw new Error(`V2GRootCertificate not found from ${caCerts}`);
       }
       case 'CSMSRootCertificate':
-        return (await this._chargingStationClientPromise).getRootCACertificate();
+        return (await this._getChargingStationClient()).getRootCACertificate();
       default:
         throw new Error(`Certificate type: ${certificateType} not implemented.`);
     }
   }
 
   async updateSecurityCertChainKeyMap(serverId, certificateChain, privateKey) {
-    (await this._chargingStationClientPromise).updateCertificateChainKeyMap(
+    (await this._getChargingStationClient()).updateCertificateChainKeyMap(
       serverId,
       certificateChain,
       privateKey,
