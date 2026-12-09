@@ -1,6 +1,17 @@
+import { isSafeTestMode, logSafeMode, maskPhone } from './safeMode.js';
+
 export async function sendSms(number, message, templateId) {
   const cleanDigits = String(number || '').replace(/\D/g, '');
   const formattedNumber = cleanDigits.length >= 10 ? cleanDigits.slice(-10) : cleanDigits;
+
+  if (isSafeTestMode()) {
+    logSafeMode('SMS', maskPhone(formattedNumber), `template=${templateId || 'default'}`);
+    return {
+      ErrorCode: '000',
+      ErrorMessage: 'Success',
+      safeMode: true,
+    };
+  }
 
   const apiKey = process.env.SMS_API_KEY;
   const senderId = process.env.SMS_SENDER_ID || 'JIGTEC';

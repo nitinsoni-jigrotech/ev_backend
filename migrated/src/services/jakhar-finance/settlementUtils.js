@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import { Op, query, queryOne } from '../../db/index.js';
 import { createJakharModels } from '../../models/index.js';
 import { getPayUPayoutConfig, isPayoutEnabled } from '../../utils/payu.js';
+import { isSafeTestMode, logSafeMode, maskEmail, maskPhone } from '../../utils/safeMode.js';
 import { calculateSessionFinancials } from './financialUtils.js';
 
 export const SETTLEMENT_HOLD_DAYS = 7;
@@ -487,9 +488,13 @@ export const executePayUSettlementPayout = async ({
   const payoutConfig = getPayUPayoutConfig();
   const isSimulatedMode =
     !isPayoutEnabled() ||
+    isSafeTestMode() ||
     !payoutConfig.clientId ||
     String(payoutConfig.clientId).startsWith('mock_') ||
     String(payoutConfig.clientId).startsWith('CHANGE_ME_');
+  if (isSafeTestMode()) {
+    logSafeMode('PayU Settlement Payout', maskEmail(beneficiaryUser?.email) !== '***' ? maskEmail(beneficiaryUser?.email) : maskPhone(beneficiaryUser?.mobile || beneficiaryUser?.phone), `settlement=${settlement?.id || 'none'}`, log);
+  }
 
   const userObj = beneficiaryUser || (settlement?.ownerId
     ? await models.User.findByPk(String(settlement.ownerId)).catch(() => null)

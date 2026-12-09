@@ -23,10 +23,14 @@ pids/
 data/
 config.json
 
-# Generated SQL dumps (never commit local/copied DB dumps)
+# Generated SQL dumps & recordings (never commit local/copied DB dumps or traffic recordings)
 infra/sql/generated_schema_dump.sql
 infra/sql/manual_data_copy.sql
 tests/parity/login-debug-results.json
+*.dump
+*.full.sql
+recordings/
+tools/recordings/
 
 # Uploads & Temp
 uploads/

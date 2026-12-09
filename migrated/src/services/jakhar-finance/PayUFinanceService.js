@@ -10,6 +10,7 @@ import {
   mapPayUStatusToTopUp,
   verifyPayUResponseHash,
 } from '../../utils/payu.js';
+import { isSafeTestMode, logSafeMode, maskEmail, maskPhone, maskToken } from '../../utils/safeMode.js';
 import { JigroPayProvider, PaymentGatewayRegistry, PayUProvider } from './paymentGateways.js';
 
 export const WalletTopUpStatus = {
@@ -522,6 +523,10 @@ export class PayUFinanceService {
   }
 
   async verifyPayUTopUp(txnid) {
+    if (isSafeTestMode()) {
+      logSafeMode('PayU verify_payment API', maskToken(txnid), 'skipped outbound HTTP', this.logger);
+      return { txnid, payuResponse: { status: 0, msg: 'Safe mode: outbound verify suppressed', transaction_details: {} }, safeMode: true };
+    }
     const cfg = await this.resolveActivePayUConfig();
     const verifyBody = new URLSearchParams({
       key: cfg.key,
@@ -645,7 +650,10 @@ export class PayUFinanceService {
       !payoutConfig.clientId ||
       String(payoutConfig.clientId).startsWith('mock_') ||
       String(payoutConfig.clientId).startsWith('CHANGE_ME_');
-    const isSimulatedMode = !payoutEnabled || hasMockOrUnsetCreds;
+    const isSimulatedMode = !payoutEnabled || hasMockOrUnsetCreds || isSafeTestMode();
+    if (isSafeTestMode()) {
+      logSafeMode('PayU Payout Transfer', maskEmail(body.email) !== '***' ? maskEmail(body.email) : maskPhone(body.phone), `settlement=${body.settlementId || 'direct'}, amount=${body.amount}`, this.logger);
+    }
     const allowedRoles = ['SUPER_ADMIN', 'SUPERADMIN', 'ADMIN', 'SYSTEM_ADMIN', 'FINANCE_MANAGER', 'PLATFORM_ADMIN'];
     const isStaff = allowedRoles.includes(String(user.role || '').toUpperCase()) || isSimulatedMode;
 
@@ -801,10 +809,12 @@ export class PayUFinanceService {
     const payoutConfig = getPayUPayoutConfig();
     if (
       !isPayoutEnabled() ||
+      isSafeTestMode() ||
       !payoutConfig.clientId ||
       String(payoutConfig.clientId).startsWith('mock_') ||
       String(payoutConfig.clientId).startsWith('CHANGE_ME_')
     ) {
+      if (isSafeTestMode()) logSafeMode('PayU Payout Status', maskToken(payoutId), 'skipped outbound HTTP', this.logger);
       return {
         success: true,
         payoutId,
@@ -839,10 +849,12 @@ export class PayUFinanceService {
     const payoutConfig = getPayUPayoutConfig();
     if (
       !isPayoutEnabled() ||
+      isSafeTestMode() ||
       !payoutConfig.clientId ||
       String(payoutConfig.clientId).startsWith('mock_') ||
       String(payoutConfig.clientId).startsWith('CHANGE_ME_')
     ) {
+      if (isSafeTestMode()) logSafeMode('PayU Payout Balance', 'merchantAccount', 'skipped outbound HTTP', this.logger);
       return {
         success: true,
         balance: 150000.00,
@@ -1067,6 +1079,19 @@ export class PayUFinanceService {
       };
     }
 
+    if (isSafeTestMode()) {
+      logSafeMode('JigroPay CheckPayInStatus', maskToken(txnid), 'skipped outbound HTTP', this.logger);
+      return {
+        success: true,
+        status: 'Pending',
+        message: 'Safe mode: external gateway check suppressed',
+        txnid,
+        amount: topUp.amount,
+        topUp,
+        safeMode: true,
+      };
+    }
+
     const cfg = await this.jigroProvider.resolveConfig();
     const token = await this.jigroProvider.getAuthToken(cfg);
     const apiRes = await this.fetchFn(`${cfg.baseUrl}/api/Common/CheckPayInStatus?txnId=${encodeURIComponent(txnid)}`, {
@@ -1147,8 +1172,25 @@ export class PayUFinanceService {
       const isJigro = gateway === 'jigropay' || String(txnid).startsWith('JGP');
 
       try {
+        if (isSafeTestMode()) {
+          logSafeMode('Reconcile Check API', maskToken(txnid), `gateway=${isJigro ? 'jigropay' : 'payu'}`, this.logger);
+          continue;
+        }
         if (isJigro) {
-          const cfg = await this.jigroProvider.resolveConfig();
+          if (isSafeTestMode()) {
+      logSafeMode('JigroPay CheckPayInStatus', maskToken(txnid), 'skipped outbound HTTP', this.logger);
+      return {
+        success: true,
+        status: 'Pending',
+        message: 'Safe mode: external gateway check suppressed',
+        txnid,
+        amount: topUp.amount,
+        topUp,
+        safeMode: true,
+      };
+    }
+
+    const cfg = await this.jigroProvider.resolveConfig();
           const token = await this.jigroProvider.getAuthToken(cfg);
           const apiRes = await this.fetchFn(`${cfg.baseUrl}/api/Common/CheckPayInStatus?txnId=${encodeURIComponent(txnid)}`, {
             method: 'POST',

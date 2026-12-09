@@ -4,8 +4,18 @@ import {
   getMpinUpdatedTemplate,
   getInvoiceEmailTemplate,
 } from './emailTemplates.js';
+import { isSafeTestMode, logSafeMode, maskEmail } from './safeMode.js';
 
 export async function sendEmailCustom(to, subject, html, fromEmail) {
+  if (isSafeTestMode()) {
+    logSafeMode('Email', maskEmail(to), `subject=${String(subject || '').slice(0, 60)}`);
+    return {
+      accepted: [],
+      rejected: [],
+      messageId: 'safe-mode-suppressed',
+      safeMode: true,
+    };
+  }
   const emailUser = process.env.EMAIL_USER;
   const emailPass = (process.env.EMAIL_PASS || '').replace(/\s+/g, '');
   const emailFrom = fromEmail || process.env.EMAIL_FROM || emailUser;

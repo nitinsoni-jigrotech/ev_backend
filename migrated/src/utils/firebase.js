@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import admin from 'firebase-admin';
+import { isSafeTestMode, logSafeMode, maskToken } from './safeMode.js';
 
 let firebaseReady = false;
 
@@ -37,6 +38,10 @@ export function initFirebase(logger = console) {
 
 export async function sendPushNotification(fcmToken, { title, body, data = {} }, logger = console) {
   if (!fcmToken) return { sent: false, reason: 'missing_token' };
+  if (isSafeTestMode()) {
+    logSafeMode('FCM push', maskToken(fcmToken), `title=${String(title || '').slice(0, 50)}`, logger);
+    return { sent: true, messageId: 'safe-mode-fcm', safeMode: true };
+  }
   const app = initFirebase(logger);
   if (!app) return { sent: false, reason: 'firebase_unconfigured' };
   try {

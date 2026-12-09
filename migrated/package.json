@@ -9,6 +9,7 @@
   },
   "scripts": {
     "setup": "node infra/scripts/setup.js",
+    "db:refresh": "node infra/scripts/db-refresh.js",
     "start": "node src/server.js",
     "start:local": "node src/server.js",
     "dev": "node --watch src/server.js",
