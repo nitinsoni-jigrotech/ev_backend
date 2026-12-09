@@ -33,7 +33,7 @@ export function createCrmRouter(container) {
   }
 
   // CRM Charger Request static routes
-  for (const p of ['/data/crm/chargers/request', '/api/crm/chargers/request', '/data/crm/chargers/submit', '/api/crm/chargers/submit']) {
+  for (const p of ['/data/crm/chargers/request', '/api/crm/chargers/request', '/data/admin/crm/chargers/request', '/data/crm/chargers/submit', '/api/crm/chargers/submit']) {
     router.post(p, maybeMultipart, asyncHandler(async (req, res) => res.json(await portalCrmSupportService.submitCrmChargerRequest(req))));
   }
   router.post('/data/crm/stations/:stationId/chargers/request', maybeMultipart, asyncHandler(async (req, res) => res.json(await portalCrmSupportService.submitCrmChargerRequest(req))));
@@ -91,6 +91,7 @@ export function createCrmRouter(container) {
   for (const p of [
     '/data/crm/onboarding/submit',
     '/api/crm/onboarding/submit',
+    '/data/admin/crm/onboarding/submit',
     '/data/crm/onboarding',
     '/api/crm/onboarding',
     '/data/crm/requests',
@@ -184,6 +185,7 @@ export function createCrmRouter(container) {
     router.patch(`${base}/:id`, maybeMultipart, asyncHandler(async (req, res) => res.json(await portalCrmSupportService.patchCrmOnboardingRequest(req))));
     router.put(`${base}/:id`, maybeMultipart, asyncHandler(async (req, res) => res.json(await portalCrmSupportService.patchCrmOnboardingRequest(req))));
   }
+  router.put('/data/admin/crm/onboarding/:id', maybeMultipart, asyncHandler(async (req, res) => res.json(await portalCrmSupportService.patchCrmOnboardingRequest(req))));
 
   return router;
 }

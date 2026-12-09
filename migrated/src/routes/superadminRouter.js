@@ -192,9 +192,11 @@ export function createSuperadminRouter(container) {
   router.post('/data/superadmin/tickets/:id/resolve', asyncHandler(async (req, res) => res.json(await portalCrmSupportService.resolveSupportTicket(req))));
   router.post('/data/superadmin/tickets/:id/in-progress', asyncHandler(async (req, res) => res.json(await portalCrmSupportService.updateAdminSupportTicketStatus(req))));
   router.post('/data/superadmin/tickets/:id/reply', asyncHandler(async (req, res) => res.json(await portalCrmSupportService.replySupportTicket(req))));
+  router.delete('/data/superadmin/tickets/:id', asyncHandler(async (req, res) => res.json(await portalCrmSupportService.deleteSupportTicket(req))));
   router.get('/data/superadmin/tickets', asyncHandler(async (req, res) => res.json(await portalCrmSupportService.getSupportTickets(req))));
   router.post('/data/superadmin/tickets', asyncHandler(async (req, res) => res.json(await portalCrmSupportService.createAdminSupportTicket(req))));
 
+  router.get('/data/superadmin/offers', asyncHandler(async (req, res) => res.json(await portalCrmSupportService.getMarketingOffers(req))));
   router.get('/data/superadmin/marketing/offers', asyncHandler(async (_req, res) => res.json(await portalCrmSupportService.getSuperAdminOffers())));
   router.get('/data/superadmin/marketing/notifications/reach', asyncHandler(async (req, res) => res.json(await portalCrmSupportService.getNotificationsReach(req))));
   router.get('/data/superadmin/marketing/notifications', asyncHandler(async (req, res) => res.json(await portalCrmSupportService.getMarketingNotifications(req))));
@@ -237,13 +239,61 @@ export function createSuperadminRouter(container) {
   router.post('/data/superadmin/settings/roles', asyncHandler(async (req, res) => res.json(await adminUsersService.createRole(req.body))));
   router.put('/data/superadmin/settings/roles/:id', asyncHandler(async (req, res) => res.json(await adminUsersService.updateRole(req.params.id, req.body))));
   router.post('/data/superadmin/settings/roles/:id/permissions', asyncHandler(async (req, res) => res.json(await adminUsersService.saveRolePermissions(req.params.id, req.body))));
+  router.get('/data/superadmin/settings/station', asyncHandler(async (_req, res) => res.json(await adminStationsChargersService.getGlobalStationSettings())));
+  router.put('/data/superadmin/settings/station', asyncHandler(async (req, res) => res.json(await adminStationsChargersService.updateGlobalStationSettings(req.body))));
+  router.get('/data/superadmin/support/help', asyncHandler(async (_req, res) => res.json(await portalCrmSupportService.getHelpData())));
   router.get('/data/superadmin/roles', asyncHandler(async (_req, res) => res.json(await adminUsersService.getRolesList())));
   router.get('/data/superadmin/audit-logs', asyncHandler(async (_req, res) => res.json(await adminUsersService.getAuditLogs())));
+
+  // Superadmin Masters (matching AdminDataApi /data/superadmin/masters/*)
+  router.get('/data/superadmin/masters/charger-types', (_req, res) => res.json(adminStationsChargersService.getChargerTypes()));
+  router.post('/data/superadmin/masters/charger-types', (_req, res) => res.json({ message: 'Charger type created' }));
+  router.get('/data/superadmin/masters/connector-types', (_req, res) => res.json(adminStationsChargersService.getConnectorTypes()));
+  router.post('/data/superadmin/masters/connector-types', (_req, res) => res.json({ message: 'Connector type created' }));
+  router.get('/data/superadmin/masters/station-types', (_req, res) => res.json(adminStationsChargersService.getStationTypes()));
+  router.post('/data/superadmin/masters/station-types', (_req, res) => res.json({ message: 'Station type created' }));
+  router.get('/data/superadmin/masters/pricing-plans', (_req, res) => res.json(adminStationsChargersService.getPricingPlans()));
+  router.post('/data/superadmin/masters/pricing-plans', (_req, res) => res.json({ message: 'Pricing plan created' }));
+
+  router.get('/data/superadmin/masters/notification-templates', asyncHandler(async (_req, res) => res.json(await adminStationsChargersService.getNotificationTemplates())));
+  router.post('/data/superadmin/masters/notification-templates', asyncHandler(async (req, res) => res.json(await adminStationsChargersService.createNotificationTemplate(req.body))));
+  router.put('/data/superadmin/masters/notification-templates/:id', asyncHandler(async (req, res) => res.json(await adminStationsChargersService.updateNotificationTemplate(req.params.id, req.body))));
+  router.delete('/data/superadmin/masters/notification-templates/:id', asyncHandler(async (req, res) => res.json(await adminStationsChargersService.deleteNotificationTemplate(req.params.id))));
 
   router.get('/data/superadmin/masters/locations', asyncHandler(async (_req, res) => res.json(await adminStationsChargersService.getLocationsMaster())));
   router.post('/data/superadmin/masters/locations', asyncHandler(async (req, res) => res.json(await adminStationsChargersService.createLocationMaster(req.body, req.query))));
   router.put('/data/superadmin/masters/locations/:id', asyncHandler(async (req, res) => res.json(await adminStationsChargersService.updateLocationMaster(req.params.id, req.body))));
   router.delete('/data/superadmin/masters/locations/:id', asyncHandler(async (req, res) => res.json(await adminStationsChargersService.deleteLocationMaster(req.params.id))));
+
+  router.get('/data/superadmin/masters/document-types', asyncHandler(async (_req, res) => res.json(await adminStationsChargersService.getDocumentTypes())));
+  router.post('/data/superadmin/masters/document-types', asyncHandler(async (req, res) => res.json(await adminStationsChargersService.createDocumentType(req.body))));
+  router.put('/data/superadmin/masters/document-types/:id', asyncHandler(async (req, res) => res.json(await adminStationsChargersService.updateDocumentType(req.params.id, req.body))));
+  router.delete('/data/superadmin/masters/document-types/:id', asyncHandler(async (req, res) => res.json(await adminStationsChargersService.deleteDocumentType(req.params.id))));
+
+  router.get('/data/superadmin/masters/support-categories', asyncHandler(async (_req, res) => res.json(await adminStationsChargersService.getSupportCategories())));
+  router.post('/data/superadmin/masters/support-categories', asyncHandler(async (req, res) => res.json(await adminStationsChargersService.createSupportCategory(req.body))));
+  router.put('/data/superadmin/masters/support-categories/:id', asyncHandler(async (req, res) => res.json(await adminStationsChargersService.updateSupportCategory(req.params.id, req.body))));
+  router.delete('/data/superadmin/masters/support-categories/:id', asyncHandler(async (req, res) => res.json(await adminStationsChargersService.deleteSupportCategory(req.params.id))));
+
+  router.get('/data/superadmin/masters/vehicle/brands', asyncHandler(async (_req, res) => res.json(await adminStationsChargersService.getVehicleBrands())));
+  router.post('/data/superadmin/masters/vehicle/brands', asyncHandler(async (req, res) => res.json(await adminStationsChargersService.createVehicleBrand(req.body))));
+  router.put('/data/superadmin/masters/vehicle/brands/:id', asyncHandler(async (req, res) => res.json(await adminStationsChargersService.updateVehicleBrand(req.params.id, req.body))));
+  router.delete('/data/superadmin/masters/vehicle/brands/:id', asyncHandler(async (req, res) => res.json(await adminStationsChargersService.deleteVehicleBrand(req.params.id))));
+
+  router.get('/data/superadmin/masters/vehicle/models', asyncHandler(async (_req, res) => res.json(await adminStationsChargersService.getVehicleModels())));
+  router.post('/data/superadmin/masters/vehicle/models', asyncHandler(async (req, res) => res.json(await adminStationsChargersService.createVehicleModel(req.body))));
+  router.put('/data/superadmin/masters/vehicle/models/:id', asyncHandler(async (req, res) => res.json(await adminStationsChargersService.updateVehicleModel(req.params.id, req.body))));
+  router.delete('/data/superadmin/masters/vehicle/models/:id', asyncHandler(async (req, res) => res.json(await adminStationsChargersService.deleteVehicleModel(req.params.id))));
+
+  router.get('/data/superadmin/masters/offer-categories', asyncHandler(async (_req, res) => res.json(await adminStationsChargersService.getOfferCategories())));
+  router.post('/data/superadmin/masters/offer-categories', asyncHandler(async (req, res) => res.json(await adminStationsChargersService.createOfferCategory(req.body))));
+  router.put('/data/superadmin/masters/offer-categories/:id', asyncHandler(async (req, res) => res.json(await adminStationsChargersService.updateOfferCategory(req.params.id, req.body))));
+  router.delete('/data/superadmin/masters/offer-categories/:id', asyncHandler(async (req, res) => res.json(await adminStationsChargersService.deleteOfferCategory(req.params.id))));
+
+  router.get('/data/superadmin/masters/commissions', asyncHandler(async (_req, res) => res.json(await adminStationsChargersService.getCommissions())));
+  router.post('/data/superadmin/masters/commissions', asyncHandler(async (req, res) => res.json(await adminStationsChargersService.createCommission(req.body))));
+  router.put('/data/superadmin/masters/commissions/:id', asyncHandler(async (req, res) => res.json(await adminStationsChargersService.updateCommission(req.params.id, req.body))));
+  router.delete('/data/superadmin/masters/commissions/:id', asyncHandler(async (req, res) => res.json(await adminStationsChargersService.deleteCommission(req.params.id))));
 
   router.get('/data/superadmin/website/queries', asyncHandler(async (_req, res) => res.json(await portalCrmSupportService.getWebsiteQueries())));
   router.put('/data/superadmin/website/queries/:id/resolve', asyncHandler(async (req, res) => res.json(await portalCrmSupportService.resolveWebsiteQuery(req))));

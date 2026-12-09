@@ -2,6 +2,7 @@ import path from 'node:path';
 import express from 'express';
 import { isElevatedRole, isOwnershipChecksEnabled } from '../config/index.js';
 import { validateSchema } from '../middleware/validate.js';
+import { escapeHtml } from '../utils/escape.js';
 import { asyncHandler, resolveCallerUserId, sendFirstExistingHtml } from './routeUtils.js';
 
 export function createPayuRouter(container) {
@@ -159,6 +160,10 @@ export function createPayuRouter(container) {
     '/data/ev/admin/payment-gateways/:id',
     asyncHandler(async (req, res) => res.json(await payuFinanceService.updateAdminGateway(req.params.id, req.body || {}))),
   );
+  router.patch(
+    '/data/ev/admin/payment-gateways/:id',
+    asyncHandler(async (req, res) => res.json(await payuFinanceService.updateAdminGateway(req.params.id, req.body || {}))),
+  );
 
   router.post(
     '/data/ev/admin/payment-gateways/reorder',
@@ -215,6 +220,62 @@ export function createPayuRouter(container) {
   router.get('/payment_tester', (_req, res) => res.redirect('/payment_tester.html'));
   router.get('/payu-test', (_req, res) => res.status(200).json({ status: 'payu-test-ready' }));
   router.get('/payout-test', (_req, res) => res.status(200).json({ status: 'payout-test-ready' }));
+
+  router.get('/payment-success', (req, res) => {
+    const txnid = escapeHtml(String(req.query?.txnid || 'N/A'));
+    const status = escapeHtml(String(req.query?.status || 'success'));
+    return res.type('text/html').send(`<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Payment Successful</title>
+  <script>
+    (function() {
+      try { window.close(); } catch(e) {}
+      try { if (window.Android && window.Android.close) window.Android.close(); } catch(e) {}
+      try { if (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.close) window.webkit.messageHandlers.close.postMessage(''); } catch(e) {}
+    })();
+  </script>
+</head>
+<body style="background:#050806;color:#fff;font-family:sans-serif;display:flex;justify-content:center;align-items:center;min-height:100vh;margin:0;">
+  <div style="text-align:center;padding:40px;max-width:420px;">
+    <h1>Payment Successful</h1>
+    <p>Transaction ID: ${txnid}</p>
+    <p>Status: ${status}</p>
+    <a href="#" onclick="window.close(); return false;">Close Window</a>
+  </div>
+</body>
+</html>`);
+  });
+
+  router.get('/payment-failed', (req, res) => {
+    const txnid = escapeHtml(String(req.query?.txnid || 'N/A'));
+    const reason = escapeHtml(String(req.query?.reason || 'Payment failed at gateway'));
+    return res.type('text/html').send(`<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Payment Failed</title>
+  <script>
+    (function() {
+      try { window.close(); } catch(e) {}
+      try { if (window.Android && window.Android.close) window.Android.close(); } catch(e) {}
+      try { if (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.close) window.webkit.messageHandlers.close.postMessage(''); } catch(e) {}
+    })();
+  </script>
+</head>
+<body style="background:#0a0607;color:#fff;font-family:sans-serif;display:flex;justify-content:center;align-items:center;min-height:100vh;margin:0;">
+  <div style="text-align:center;padding:40px;max-width:420px;">
+    <h1>Payment Failed</h1>
+    <p>Transaction ID: ${txnid}</p>
+    <p>Reason: ${reason}</p>
+    <a href="#" onclick="window.close(); return false;">Close Window</a>
+  </div>
+</body>
+</html>`);
+  });
 
   return router;
 }

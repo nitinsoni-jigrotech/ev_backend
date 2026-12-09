@@ -571,5 +571,14 @@ export function createEvRouter(container) {
     }),
   );
 
+  // Live charging WebSocket route (WebSocket upgrade is handled by EvLiveChargingWsManager on HTTP server 'upgrade')
+  router.get('/data/ev/charging/:bookingId/socket', (req, res) => {
+    return res.status(404).json({
+      message: `Route GET:${req.originalUrl || req.url} requires WebSocket upgrade`,
+      error: 'Not Found',
+      statusCode: 404,
+    });
+  });
+
   return router;
 }
