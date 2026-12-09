@@ -21,7 +21,7 @@ export function createCrmRouter(container) {
     router.get(p, asyncHandler(async (req, res) => res.json(await adminUsersService.getSuperadminOwners(req))));
   }
   for (const p of ['/data/crm/admins', '/data/crm/users/admins', '/api/crm/admins']) {
-    router.get(p, asyncHandler(async () => res.json(await portalCrmSupportService.getCrmAdminsList())));
+    router.get(p, asyncHandler(async (_req, res) => res.json(await portalCrmSupportService.getCrmAdminsList())));
   }
 
   // CRM Onboarding lists & rejections

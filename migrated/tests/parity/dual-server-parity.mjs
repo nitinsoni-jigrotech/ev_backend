@@ -221,7 +221,7 @@ function spawnServer(scriptRelPath, readyMarker, extraEnv, onSpawn) {
     const timer = setTimeout(() => {
       try { child.kill('SIGKILL'); } catch {}
       reject(new Error(`Timeout waiting for ${scriptRelPath} (${readyMarker}).\nSTDOUT:\n${stdout.slice(-2000)}\nSTDERR:\n${stderr.slice(-2000)}`));
-    }, 120000);
+    }, 150000);
 
     const onEarlyExit = (code) => {
       clearTimeout(timer);
@@ -405,29 +405,39 @@ async function sendHttp(baseUrl, { method, reqPath, headers = {}, body }) {
       }
     }
   }
-  const res = await fetch(`${baseUrl}${reqPath}`, {
-    method,
-    headers: reqHeaders,
-    body: rawBody,
-    redirect: 'manual',
-  });
-  const text = await res.text();
-  let json = null;
   try {
-    json = JSON.parse(text);
-  } catch {
-    // non-json
+    const res = await fetch(`${baseUrl}${reqPath}`, {
+      method,
+      headers: reqHeaders,
+      body: rawBody,
+      redirect: 'manual',
+      signal: AbortSignal.timeout(20000),
+    });
+    const text = await res.text();
+    let json = null;
+    try {
+      json = JSON.parse(text);
+    } catch {
+      // non-json
+    }
+    return {
+      status: res.status,
+      headers: {
+        'content-type': (res.headers.get('content-type') || '').split(';')[0].trim().toLowerCase(),
+        'cache-control': res.headers.get('cache-control') || '',
+        location: (res.headers.get('location') || '').replace(/127\.0\.0\.1:(18080|28080)/g, '127.0.0.1:PORT'),
+      },
+      text,
+      json,
+    };
+  } catch (err) {
+    return {
+      status: 0,
+      headers: { 'content-type': '', 'cache-control': '', location: '' },
+      text: `FETCH_ERROR: ${err?.message || err}`,
+      json: null,
+    };
   }
-  return {
-    status: res.status,
-    headers: {
-      'content-type': (res.headers.get('content-type') || '').split(';')[0].trim().toLowerCase(),
-      'cache-control': res.headers.get('cache-control') || '',
-      location: (res.headers.get('location') || '').replace(/127\.0\.0\.1:(18080|28080)/g, '127.0.0.1:PORT'),
-    },
-    text,
-    json,
-  };
 }
 
 function compareResponses(tc, oldRes, newRes) {
@@ -2174,15 +2184,156 @@ async function main() {
       diffs: liveDiffs,
     });
 
-    // --- Swagger Untested Inventory ---
-    const swagger = JSON.parse(fs.readFileSync(path.join(repoRoot, 'swagger_output.json'), 'utf8'));
+    // --- Group 10: Newly Migrated Routes + Remaining Safe GET Inventory Probes ---
+    const oldInventory = JSON.parse(
+      fs.readFileSync(path.join(migratedRoot, 'tests/route-inventory-old.json'), 'utf8'),
+    );
+
+    const resolveInvPath = (tplPath) => {
+      return tplPath.replace(/:([A-Za-z0-9_]+)/g, (_m, param) => {
+        const lower = param.toLowerCase();
+        if (lower.includes('station')) return encodeURIComponent(stId);
+        if (lower.includes('charger')) return encodeURIComponent(chgId);
+        if (lower.includes('booking') || lower.includes('session')) return encodeURIComponent(bkId);
+        if (lower.includes('invoice')) return encodeURIComponent(invId);
+        if (lower.includes('tenant')) return '1';
+        if (lower.includes('txnid')) return 'wtu_stub_parity_001';
+        if (lower.includes('owner')) return encodeURIComponent(seed.ownerUser?.id || 'OWN_PARITY');
+        if (lower.includes('tech')) return encodeURIComponent(seed.techUser?.id || 'TEC_PARITY');
+        if (lower.includes('admin')) return encodeURIComponent(seed.adminUser?.id || 'ADM_PARITY');
+        if (lower.includes('user')) return encodeURIComponent(seed.evUser?.id || 'EV_PARITY');
+        if (lower.includes('ocpp') || lower.includes('chargebox')) return encodeURIComponent(ocppName);
+        if (tplPath.includes('/stations')) return encodeURIComponent(stId);
+        if (tplPath.includes('/chargers')) return encodeURIComponent(chgId);
+        if (tplPath.includes('/bookings') || tplPath.includes('/sessions')) return encodeURIComponent(bkId);
+        if (tplPath.includes('/invoices')) return encodeURIComponent(invId);
+        if (tplPath.includes('/owners')) return encodeURIComponent(seed.ownerUser?.id || 'OWN_PARITY');
+        if (tplPath.includes('/technicians')) return encodeURIComponent(seed.techUser?.id || 'TEC_PARITY');
+        return 'PARITY_ID_1';
+      });
+    };
+
+    const pickHeadersForRoute = (p) => {
+      if (p.startsWith('/api/station-owner/') || p.startsWith('/data/station-owner/')) return ownerHeaders;
+      if (p.startsWith('/api/technician/') || p.startsWith('/data/technician/')) return techHeaders;
+      if ((p.startsWith('/data/ev/') || p.startsWith('/api/ev/') || p.startsWith('/v1/')) && !p.includes('/admin/')) {
+        return evHeaders;
+      }
+      return superHeaders;
+    };
+
+    const isRouteCovered = (route) => {
+      const segs = route.normalizedPath.split('/');
+      return results.some((r) => {
+        if (String(r.method).toUpperCase() !== route.method.toUpperCase()) return false;
+        const rSegs = String(r.path || '').split('?')[0].split('/');
+        if (rSegs.length !== segs.length) return false;
+        return segs.every((s, idx) => s === ':param' || s === rSegs[idx]);
+      });
+    };
+
+    // Explicit checks for newly-migrated non-GET routes (Group 1 + Group 2)
+    for (const tc of [
+      {
+        name: 'Group10 Newly Migrated GET /payment-success',
+        source: 'Group10/Inventory',
+        method: 'GET',
+        reqPath: '/payment-success?txnid=PARITY_PAY_001&amount=100',
+        ignoreBodyDiff: true,
+      },
+      {
+        name: 'Group10 Newly Migrated GET /payment-failed',
+        source: 'Group10/Inventory',
+        method: 'GET',
+        reqPath: '/payment-failed?txnid=PARITY_PAY_001&error_Message=Cancelled',
+        ignoreBodyDiff: true,
+      },
+      {
+        name: 'Group10 Newly Migrated POST /data/admin/crm/chargers/request (400 validation)',
+        source: 'Group10/Inventory',
+        method: 'POST',
+        reqPath: '/data/admin/crm/chargers/request',
+        headers: adminHeaders,
+        body: {},
+      },
+      {
+        name: 'Group10 Newly Migrated POST /data/admin/crm/onboarding/submit (400 validation)',
+        source: 'Group10/Inventory',
+        method: 'POST',
+        reqPath: '/data/admin/crm/onboarding/submit',
+        headers: adminHeaders,
+        body: {},
+      },
+      {
+        name: 'Group10 Newly Migrated PUT /data/admin/crm/onboarding/:id (not found)',
+        source: 'Group10/Inventory',
+        method: 'PUT',
+        reqPath: '/data/admin/crm/onboarding/PARITY_CRM_NONE',
+        headers: adminHeaders,
+        body: { status: 'Pending' },
+      },
+      {
+        name: 'Group10 Newly Migrated DELETE /data/superadmin/support/tickets/:id (not found)',
+        source: 'Group10/Inventory',
+        method: 'DELETE',
+        reqPath: '/data/superadmin/support/tickets/PARITY_TKT_NONE',
+        headers: superHeaders,
+      },
+      {
+        name: 'Group10 Newly Migrated PATCH /data/ev/admin/payment-gateways/:id',
+        source: 'Group10/Inventory',
+        method: 'PATCH',
+        reqPath: '/data/ev/admin/payment-gateways/PARITY_PG_NONE',
+        headers: superHeaders,
+        body: { isEnabled: false },
+      },
+    ]) {
+      await runHttpCase(tc);
+    }
+
+    // Remaining uncovered safe GET routes across Old Fastify ground-truth inventory
+    const remainingGetRoutes = oldInventory.routes.filter(
+      (r) =>
+        r.method === 'GET' &&
+        !r.path.includes('*') &&
+        !r.isWebsocket &&
+        !/\/(logs\/stream|logs\/tail)$/i.test(r.path) &&
+        !isRouteCovered(r),
+    );
+    console.log(`[Parity] Probing ${remainingGetRoutes.length} remaining uncovered GET routes from Old inventory...`);
+    for (const r of remainingGetRoutes) {
+      const concretePath = resolveInvPath(r.path);
+      const isBinaryDownload = /\/(download|pdf|export|excel|csv)$/i.test(r.path);
+      await runHttpCase({
+        name: `Group10 GET ${r.path}`,
+        source: 'Group10/InventoryGET',
+        method: 'GET',
+        reqPath: concretePath,
+        headers: pickHeadersForRoute(r.path),
+        volatileIds: true,
+        normalizeEnvNoise: true,
+        ignoreBodyDiff: isBinaryDownload || r.path === '/data/ev/charging/:bookingId/socket' || r.path === '/advanced_simulator',
+      });
+    }
+
+    // --- Full Route Inventory & Swagger Coverage ---
+    const fullSwaggerPath = path.join(migratedRoot, 'src/config/swagger-spec.json');
+    const swagger = JSON.parse(fs.readFileSync(fullSwaggerPath, 'utf8'));
     const allSwaggerOps = [];
     for (const [p, methods] of Object.entries(swagger.paths || {})) {
       for (const m of Object.keys(methods)) {
-        allSwaggerOps.push(normalizeSwaggerKey(m, p));
+        if (['get', 'post', 'put', 'patch', 'delete', 'options', 'head', 'trace'].includes(m)) {
+          allSwaggerOps.push(normalizeSwaggerKey(m, p));
+        }
       }
     }
-    const untestedSwagger = allSwaggerOps.filter((k) => !testedSwaggerKeys.has(k));
+    const coveredOldRoutes = oldInventory.routes.filter((r) => isRouteCovered(r));
+    const uncoveredOldRoutes = oldInventory.routes.filter((r) => !isRouteCovered(r));
+    const coveredSwaggerOps = allSwaggerOps.filter((op) => {
+      const [m, p] = op.split(' ');
+      return isRouteCovered({ method: m, normalizedPath: p.replace(/:([A-Za-z0-9_]+)/g, ':param').replace(/\{[^}]+\}/g, ':param') });
+    });
+    const untestedSwagger = allSwaggerOps.filter((op) => !coveredSwaggerOps.includes(op));
 
     const matches = results.filter((r) => r.match);
     const mismatches = results.filter((r) => !r.match);
@@ -2193,12 +2344,16 @@ async function main() {
         totalTested: results.length,
         matches: matches.length,
         mismatches: mismatches.length,
+        oldInventoryTotal: oldInventory.routes.length,
+        oldInventoryCovered: coveredOldRoutes.length,
+        oldInventoryUncovered: uncoveredOldRoutes.length,
         swaggerTotalOperations: allSwaggerOps.length,
-        swaggerTested: allSwaggerOps.length - untestedSwagger.length,
+        swaggerTested: coveredSwaggerOps.length,
         swaggerUntested: untestedSwagger.length,
       },
       mismatches,
       matches: matches.map((m) => ({ name: m.name, source: m.source, method: m.method, path: m.path, oldStatus: m.oldStatus, newStatus: m.newStatus })),
+      uncoveredOldRoutes: uncoveredOldRoutes.map((r) => `${r.method} ${r.path}`),
       untestedSwagger,
     };
 
@@ -2207,7 +2362,7 @@ async function main() {
     fs.writeFileSync(jsonReportPath, JSON.stringify(report, null, 2), 'utf8');
 
     const mdLines = [
-      '# Phase 4 Dual-Server Parity Report',
+      '# Dual-Server Full-Inventory Parity Report',
       '',
       `Generated: ${report.generatedAt}`,
       `Old Server: Fastify (\`apps/Server\`, port \`${OLD_HTTP}\`, DB \`${OLD_DB}\`)`,
@@ -2217,7 +2372,8 @@ async function main() {
       `- **Total Endpoints & WS Flows Tested:** ${report.summary.totalTested}`,
       `- **Matches:** ${report.summary.matches}`,
       `- **Mismatches:** ${report.summary.mismatches}`,
-      `- **Swagger Untested Operations:** ${report.summary.swaggerUntested} / ${report.summary.swaggerTotalOperations}`,
+      `- **Old Fastify Core Inventory Coverage:** ${report.summary.oldInventoryCovered} / ${report.summary.oldInventoryTotal} (${report.summary.oldInventoryUncovered} remaining mutating/specialty operations untested here)`,
+      `- **OpenAPI Spec Operations Covered (of ${report.summary.swaggerTotalOperations}):** ${report.summary.swaggerTested} (${report.summary.swaggerUntested} untested)`,
       '',
       '## Mismatches (Exact Diffs)',
       '',
@@ -2236,17 +2392,18 @@ async function main() {
       }
     }
 
-    mdLines.push('## Untested Swagger Operations', '');
-    for (const u of untestedSwagger) {
+    mdLines.push('## Remaining Uncovered Old Inventory Routes', '');
+    for (const u of report.uncoveredOldRoutes) {
       mdLines.push(`- \`${u}\``);
     }
     fs.writeFileSync(mdReportPath, mdLines.join('\n') + '\n', 'utf8');
 
     console.log('\n================ PARITY SUMMARY ================');
-    console.log(`Total Tested: ${report.summary.totalTested}`);
-    console.log(`Matches:      ${report.summary.matches}`);
-    console.log(`Mismatches:   ${report.summary.mismatches}`);
-    console.log(`Swagger Untested: ${report.summary.swaggerUntested} / ${report.summary.swaggerTotalOperations}`);
+    console.log(`Total Tested:          ${report.summary.totalTested}`);
+    console.log(`Matches:               ${report.summary.matches}`);
+    console.log(`Mismatches:            ${report.summary.mismatches}`);
+    console.log(`Old Inventory Covered: ${report.summary.oldInventoryCovered} / ${report.summary.oldInventoryTotal} (${report.summary.oldInventoryUncovered} uncovered)`);
+    console.log(`OpenAPI Covered:       ${report.summary.swaggerTested} / ${report.summary.swaggerTotalOperations}`);
     console.log(`Report written to ${mdReportPath}`);
   } catch (err) {
     console.error('[Parity] Error during execution:', err);

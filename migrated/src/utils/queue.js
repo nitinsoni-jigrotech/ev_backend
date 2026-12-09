@@ -36,7 +36,7 @@ export class RabbitMQConnectionManager extends EventEmitter {
 
       conn.on('error', (err) => {
         this._logger.error?.('RabbitMQ connection error:', err?.message || err);
-        this.emit('error', err);
+        if (this.listenerCount('error') > 0) this.emit('error', err);
       });
 
       conn.on('close', () => {
@@ -51,7 +51,7 @@ export class RabbitMQConnectionManager extends EventEmitter {
       return conn;
     } catch (err) {
       this._logger.error?.('RabbitMQ connect failed:', err?.message || err);
-      this.emit('error', err);
+      if (this.listenerCount('error') > 0) this.emit('error', err);
       if (!this._closing) {
         this._scheduleReconnect();
       }

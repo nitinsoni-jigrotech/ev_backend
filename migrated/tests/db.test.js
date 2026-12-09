@@ -83,6 +83,18 @@ describe('db module', () => {
     assert.equal(upd.sql, 'UPDATE "Users" SET "walletBalance" = $1 WHERE "id" = $2 RETURNING *');
     assert.deepEqual(upd.params, ['100.50', 'U1']);
 
+    const opSel = buildSelect('Bookings', {
+      where: {
+        createdAt: { [Op.between]: ['2026-01-01', '2026-01-31'] },
+        notes: { [Op.notLike]: '%test%', [Op.notILike]: '%spam%' },
+        deletedAt: { [Op.is]: null },
+      },
+    });
+    assert.match(opSel.sql, /"createdAt" BETWEEN \$1 AND \$2/);
+    assert.match(opSel.sql, /"notes" NOT LIKE \$3 AND "notes" NOT ILIKE \$4/);
+    assert.match(opSel.sql, /"deletedAt" IS NULL/);
+    assert.deepEqual(opSel.params, ['2026-01-01', '2026-01-31', '%test%', '%spam%']);
+
     assert.throws(() => buildUpdate('Users', { name: 'X' }, {}), /refusing unconditional UPDATE/);
     assert.throws(() => buildDelete('Users', {}), /refusing unconditional DELETE/);
   });

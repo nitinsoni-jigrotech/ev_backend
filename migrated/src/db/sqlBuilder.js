@@ -22,7 +22,12 @@ export const Op = Object.freeze({
   in: Symbol('in'),
   notIn: Symbol('notIn'),
   like: Symbol('like'),
+  notLike: Symbol('notLike'),
   iLike: Symbol('iLike'),
+  notILike: Symbol('notILike'),
+  between: Symbol('between'),
+  notBetween: Symbol('notBetween'),
+  is: Symbol('is'),
   isNull: Symbol('isNull'),
   notNull: Symbol('notNull'),
   or: Symbol('or'),
@@ -85,9 +90,28 @@ export function buildWhere(where = {}, startIndex = 1) {
             } else if (sym === Op.like) {
               params.push(v);
               clauses.push(`${qCol} LIKE $${idx++}`);
+            } else if (sym === Op.notLike) {
+              params.push(v);
+              clauses.push(`${qCol} NOT LIKE $${idx++}`);
             } else if (sym === Op.iLike) {
               params.push(v);
               clauses.push(`${qCol} ILIKE $${idx++}`);
+            } else if (sym === Op.notILike) {
+              params.push(v);
+              clauses.push(`${qCol} NOT ILIKE $${idx++}`);
+            } else if (sym === Op.between && Array.isArray(v) && v.length >= 2) {
+              params.push(v[0], v[1]);
+              clauses.push(`${qCol} BETWEEN $${idx++} AND $${idx++}`);
+            } else if (sym === Op.notBetween && Array.isArray(v) && v.length >= 2) {
+              params.push(v[0], v[1]);
+              clauses.push(`${qCol} NOT BETWEEN $${idx++} AND $${idx++}`);
+            } else if (sym === Op.is) {
+              if (v === null) clauses.push(`${qCol} IS NULL`);
+              else if (typeof v === 'boolean') clauses.push(`${qCol} IS ${v ? 'TRUE' : 'FALSE'}`);
+              else {
+                params.push(v);
+                clauses.push(`${qCol} = $${idx++}`);
+              }
             } else if (sym === Op.isNull) {
               clauses.push(`${qCol} IS NULL`);
             } else if (sym === Op.notNull) {

@@ -147,9 +147,32 @@ export function createEvRouter(container) {
   router.get('/data/ev/cron/booking-automation', runCronHandler);
   router.get(
     '/data/ev/cron/auto-settlement',
-    asyncHandler(async (_req, res) => {
-      const result = await cronJobsService.runAutoSettlementCron({ manual: true });
-      return res.json({ success: true, ...result });
+    asyncHandler(async (req, res) => {
+      const callerId = resolveCallerUserId(req);
+      let isSuperAdmin = false;
+      if (callerId) {
+        const callerRow = await models.User.findByPk(callerId).catch(() => null);
+        const role = String(callerRow?.role || req.user?.role || '').toUpperCase();
+        if (['SUPER_ADMIN', 'SUPERADMIN', 'SUPER_ADMINISTRATOR'].includes(role) || callerId === 'SA_001') {
+          isSuperAdmin = true;
+        }
+      }
+      if (!isSuperAdmin) {
+        return res
+          .status(403)
+          .json(GlobalResponse.error('Forbidden: Super Admin access required to trigger 7-day PayU settlement cron', 403));
+      }
+      const force = String(req.query?.force ?? 'true').toLowerCase() !== 'false';
+      const settlementCron = await cronJobsService.runAutoSettlementCron({
+        force,
+        triggerSource: 'SUPER_ADMIN_MANUAL',
+      });
+      return res.json({
+        success: true,
+        message: '7-day PayU auto-settlement cron executed successfully',
+        data: settlementCron,
+        executedAt: new Date().toISOString(),
+      });
     }),
   );
 

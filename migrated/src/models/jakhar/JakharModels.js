@@ -237,7 +237,9 @@ export function createJakharModels(logger = console) {
     Evse: new BaseRepository({ tableName: 'Evses', primaryKey: 'id', hasTenantId: true, resolveStationId: true, logger }),
     Connector: new BaseRepository({ tableName: 'Connectors', primaryKey: 'id', hasTenantId: true, resolveStationId: true, logger }),
     ChargingStation: new BaseRepository({ tableName: 'ChargingStations', primaryKey: 'id', hasTenantId: true, logger }),
+    Location: new BaseRepository({ tableName: 'Locations', primaryKey: 'id', hasTenantId: true, logger }),
     Tenant: new BaseRepository({ tableName: 'Tenants', primaryKey: 'id', hasTenantId: false, logger }),
+    TenantPartner: new BaseRepository({ tableName: 'TenantPartners', primaryKey: 'id', hasTenantId: true, logger }),
     Transaction: new BaseRepository({ tableName: 'Transactions', primaryKey: 'id', hasTenantId: true, resolveStationId: true, logger }),
     OCPPMessage: new BaseRepository({ tableName: 'OCPPMessages', primaryKey: 'id', hasTenantId: true, resolveStationId: true, logger }),
 

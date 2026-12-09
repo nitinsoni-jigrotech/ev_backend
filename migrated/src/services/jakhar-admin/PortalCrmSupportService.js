@@ -2884,26 +2884,52 @@ export class PortalCrmSupportService {
     return record;
   }
 
+  async _ensureWebsitePartnerRequestsTable() {
+    if (process.env.READ_ONLY_DB === 'true') return false;
+    await query(
+      `CREATE TABLE IF NOT EXISTS "WebsitePartnerRequests" (
+        "id" UUID PRIMARY KEY,
+        "name" VARCHAR(255) NOT NULL,
+        "businessName" VARCHAR(255) NOT NULL,
+        "city" VARCHAR(255) NOT NULL,
+        "contactNumber" VARCHAR(255) NOT NULL,
+        "chargers" VARCHAR(255) NOT NULL,
+        "businessType" VARCHAR(255) NOT NULL,
+        "status" VARCHAR(255) NOT NULL DEFAULT 'open',
+        "createdAt" TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        "updatedAt" TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      )`,
+    );
+    return true;
+  }
+
   async createPartnerRequest(req) {
     const { WebsitePartnerRequest } = this.models;
+    await this._ensureWebsitePartnerRequestsTable().catch(() => {});
     const { name, businessName, city, contactNumber, chargers, businessType } = req?.body || {};
     return WebsitePartnerRequest.create({
+      id: crypto.randomUUID(),
       name,
       businessName,
       city,
       contactNumber,
-      chargers: parseInt(chargers, 10),
+      chargers: String(parseInt(chargers, 10)),
       businessType,
     });
   }
 
   async getPartnerRequests() {
     const { WebsitePartnerRequest } = this.models;
-    return WebsitePartnerRequest.findAll({ order: [['createdAt', 'DESC']] });
+    await this._ensureWebsitePartnerRequestsTable().catch(() => {});
+    return WebsitePartnerRequest.findAll({ order: [['createdAt', 'DESC']] }).catch((err) => {
+      if (err?.code === '42P01') return [];
+      throw err;
+    });
   }
 
   async deletePartnerRequest(req) {
     const { WebsitePartnerRequest } = this.models;
+    await this._ensureWebsitePartnerRequestsTable().catch(() => {});
     const id = req?.params?.id;
     const existing = await WebsitePartnerRequest.findByPk(id);
     if (!existing) throw createHttpError('Partner request not found', 404);
