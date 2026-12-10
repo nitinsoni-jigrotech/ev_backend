@@ -601,7 +601,9 @@ export class AdminStationsChargersService {
     const Tariff = this.repos.Tariff;
     let station = await Station.findByPk(stId);
     if (!station) {
-      station = await Station.findOne({ where: { [Op.or]: [{ ocppId: stId }, { name: stId }] } });
+      const charger = await Charger.findOne({ where: { [Op.or]: [{ id: stId }, { ocppId: stId }] } });
+      station = charger?.stationId ? await Station.findByPk(charger.stationId) : null;
+      station ??= await Station.findOne({ where: { name: stId } });
     }
     if (!station) {
       const err = new Error('Station not found');
@@ -2203,13 +2205,15 @@ export class AdminStationsChargersService {
   }
 
   async createAdminTariff(body = {}) {
-    return this.repos.Tariff.create({
+    const values = {
       currency: body.currency || 'INR',
       pricePerKwh: body.pricePerKwh || 18.5,
       description: body.description || 'Highway Fast Charge Tariff',
       tenantId: body.tenantId || 1,
       ...body,
-    });
+    };
+    if (typeof values.description === 'string') values.description = JSON.stringify(values.description);
+    return this.repos.Tariff.create(values);
   }
 
   async getAdminTariffs() {
@@ -2219,19 +2223,17 @@ export class AdminStationsChargersService {
   async updateAdminTariff(id, body = {}) {
     const tariff = await this.repos.Tariff.findByPk(id);
     if (!tariff) {
-      const err = new Error('Tariff not found');
-      err.statusCode = 404;
-      throw err;
+      throw new Error('Tariff not found');
     }
-    return this.repos.Tariff.updateByPk(id, body);
+    const values = { ...body };
+    if (typeof values.description === 'string') values.description = JSON.stringify(values.description);
+    return this.repos.Tariff.updateByPk(id, values);
   }
 
   async deleteAdminTariff(id) {
     const tariff = await this.repos.Tariff.findByPk(id);
     if (!tariff) {
-      const err = new Error('Tariff not found');
-      err.statusCode = 404;
-      throw err;
+      throw new Error('Tariff not found');
     }
     await this.repos.Tariff.deleteAll({ id });
     return { success: true };

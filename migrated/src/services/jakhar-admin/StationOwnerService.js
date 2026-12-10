@@ -3159,9 +3159,8 @@ export class StationOwnerService {
     if (!charger) charger = await Charger.findOne({ where: { ocppId: id } });
 
     if (!charger) {
-      const cs = await ChargingStation.findOne({
-        where: { [Op.or]: [{ id }, { ocppConnectionName: id }] },
-      });
+      const cs = await ChargingStation.findOne({ where: { ocppConnectionName: id } })
+        || (/^\d+$/.test(String(id)) ? await ChargingStation.findByPk(id) : null);
       if (!cs) throw createHttpError('Charger not found', 404);
       const csPatch = {};
       const powerNum = parseFloat(String(data.capacity || '').replace(/[^0-9.]/g, ''));

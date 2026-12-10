@@ -174,7 +174,7 @@ export function createRecordingProxyServer({
 async function spawnOldWorker({ tempDb, httpPort, ws0Port, ws1Port, amqpUrl, exchange, env }) {
   const workerPath = path.join(migratedRoot, 'tests/parity/_oldServerWorker.mjs');
   const child = spawn(process.execPath, [workerPath], {
-    cwd: path.resolve(migratedRoot, '..'),
+    cwd: migratedRoot,
     env: {
       ...env,
       DB_NAME: tempDb,
@@ -184,6 +184,7 @@ async function spawnOldWorker({ tempDb, httpPort, ws0Port, ws1Port, amqpUrl, exc
       AMQP_URL: amqpUrl,
       AMQP_EXCHANGE: exchange,
       SAFE_TEST_MODE: 'true',
+      PARITY_STUB_EXTERNALS: '1',
       PARITY_CONFIG_DIR: path.join(migratedRoot, 'tests/parity/.tmp-record-old-cfg'),
     },
     stdio: ['pipe', 'pipe', 'pipe'],

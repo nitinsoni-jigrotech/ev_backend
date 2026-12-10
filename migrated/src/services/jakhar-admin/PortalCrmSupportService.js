@@ -2963,7 +2963,7 @@ export class PortalCrmSupportService {
 
   async createBlog(req) {
     const { WebsiteBlog } = this.models;
-    return WebsiteBlog.create(req?.body || {});
+    return WebsiteBlog.create({ id: crypto.randomUUID(), ...(req?.body || {}) });
   }
 
   async updateBlog(req) {

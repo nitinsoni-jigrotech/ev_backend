@@ -24,6 +24,8 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const repoRoot = path.resolve(__dirname, '../../..');
 const migratedRoot = path.resolve(__dirname, '../..');
+const reportDir = process.env.PARITY_REPORT_DIR ? path.resolve(process.env.PARITY_REPORT_DIR) : __dirname;
+fs.mkdirSync(reportDir, { recursive: true });
 
 const require = createRequire(import.meta.url);
 const pg = require(path.join(migratedRoot, 'node_modules/pg/lib/index.js'));
@@ -116,7 +118,7 @@ function diffDbCounts(before, after, tables) {
 async function startWorker(scriptRel, readyMarker, extraEnv) {
   const scriptPath = path.join(migratedRoot, scriptRel);
   const child = spawn(process.execPath, [scriptPath], {
-    cwd: scriptRel.includes('old') ? repoRoot : migratedRoot,
+    cwd: migratedRoot,
     env: { ...process.env, ...extraEnv },
     stdio: ['pipe', 'pipe', 'pipe'],
   });
@@ -306,6 +308,7 @@ try {
     AUTH_V1_OTP_PEPPER: SHARED_PEPPER,
     AUTH_V1_TEST_NUMBERS: '9999999999:123456,6350481444:123456',
     SAFE_TEST_MODE: 'true',
+    PARITY_STUB_EXTERNALS: '1',
     PAYOUT_ENABLED: 'false',
     PAYU_MODE: 'test',
     ALLOW_PROD_PAYMENTS: 'false',
@@ -442,7 +445,7 @@ try {
   console.log('[Fuzz] Summary:', summary);
 
   fs.writeFileSync(
-    path.join(__dirname, 'MUTATING_FUZZ_REPORT.json'),
+    path.join(reportDir, 'MUTATING_FUZZ_REPORT.json'),
     JSON.stringify({ generatedAt: new Date().toISOString(), summary, results }, null, 2),
   );
 
@@ -471,7 +474,7 @@ try {
       ),
     '',
   ];
-  fs.writeFileSync(path.join(__dirname, 'MUTATING_FUZZ_REPORT.md'), md.join('\n'), 'utf8');
+  fs.writeFileSync(path.join(reportDir, 'MUTATING_FUZZ_REPORT.md'), md.join('\n'), 'utf8');
 } finally {
   await Promise.all([stopWorker(oldWorker), stopWorker(newWorker)]);
   if (oldPool) await oldPool.end().catch(() => {});

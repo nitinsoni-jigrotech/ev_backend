@@ -24,6 +24,8 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const repoRoot = path.resolve(__dirname, '../../..');
 const migratedRoot = path.resolve(__dirname, '../..');
+const reportDir = process.env.PARITY_REPORT_DIR ? path.resolve(process.env.PARITY_REPORT_DIR) : __dirname;
+fs.mkdirSync(reportDir, { recursive: true });
 
 const require = createRequire(import.meta.url);
 const pg = require(path.join(migratedRoot, 'node_modules/pg/lib/index.js'));
@@ -58,10 +60,10 @@ function parseEnvFile(filePath) {
   return out;
 }
 
-const serverEnv = parseEnvFile(path.join(repoRoot, 'apps/Server/.env'));
+const serverEnv = { ...parseEnvFile(path.join(repoRoot, 'apps/Server/.env')), ...process.env };
 const dbHost = serverEnv.DB_HOST || serverEnv.BOOTSTRAP_CITRINEOS_DATABASE_HOST || '127.0.0.1';
 const dbPort = Number(serverEnv.DB_PORT || serverEnv.BOOTSTRAP_CITRINEOS_DATABASE_PORT || 5432);
-const sourceDb = serverEnv.DB_NAME || serverEnv.BOOTSTRAP_CITRINEOS_DATABASE_NAME || 'citrine';
+const sourceDb = serverEnv.CLONE_SOURCE_DB || serverEnv.DB_NAME || serverEnv.BOOTSTRAP_CITRINEOS_DATABASE_NAME || 'citrine';
 const dbUser = serverEnv.DB_USER || serverEnv.BOOTSTRAP_CITRINEOS_DATABASE_USERNAME || 'citrine';
 const dbPass = serverEnv.DB_PASS || serverEnv.BOOTSTRAP_CITRINEOS_DATABASE_PASSWORD || 'citrine';
 const sharedJwtSecret = serverEnv.JWT_SECRET || 'parity-shared-jwt-secret-1234567890';
@@ -209,7 +211,7 @@ function cleanupDatabases() {
 function spawnServer(scriptRelPath, readyMarker, extraEnv, onSpawn) {
   return new Promise((resolve, reject) => {
     const child = spawn(process.execPath, [path.join(repoRoot, scriptRelPath)], {
-      cwd: repoRoot,
+      cwd: migratedRoot,
       env: { ...process.env, ...extraEnv },
       stdio: ['pipe', 'pipe', 'pipe'],
     });
@@ -596,6 +598,7 @@ async function main() {
       AUTH_V1_TEST_NUMBERS: '9999999999:123456',
       ENABLE_TEST_OTP_BYPASS: 'true',
       PARITY_STUB_EXTERNALS: '1',
+      SAFE_TEST_MODE: 'true',
       SMS_API_KEY: 'parity_sms_key',
       EMAIL_USER: 'parity@example.com',
       EMAIL_PASS: 'paritypass',
@@ -2357,8 +2360,8 @@ async function main() {
       untestedSwagger,
     };
 
-    const jsonReportPath = path.join(__dirname, 'PARITY_REPORT.json');
-    const mdReportPath = path.join(__dirname, 'PARITY_REPORT.md');
+    const jsonReportPath = path.join(reportDir, 'PARITY_REPORT.json');
+    const mdReportPath = path.join(reportDir, 'PARITY_REPORT.md');
     fs.writeFileSync(jsonReportPath, JSON.stringify(report, null, 2), 'utf8');
 
     const mdLines = [

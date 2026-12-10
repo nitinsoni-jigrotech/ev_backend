@@ -64,7 +64,7 @@ export function createHealthRouter(container) {
         path.resolve(process.cwd(), 'uploads/advanced_simulator.html'),
         path.resolve(process.cwd(), 'apps/Server/uploads/advanced_simulator.html'),
       ];
-      return sendFirstExistingHtml(res, possiblePaths, () => res.status(404).send('Simulator HTML not found'));
+      return sendFirstExistingHtml(res, possiblePaths, () => res.status(404).type('text/plain').send('Simulator HTML not found'));
     }),
   );
 

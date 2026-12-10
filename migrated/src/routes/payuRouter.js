@@ -222,7 +222,7 @@ export function createPayuRouter(container) {
       );
     }),
   );
-  router.get('/payment_tester', (_req, res) => res.redirect('/payment_tester.html'));
+  router.get('/payment_tester', (_req, res) => res.location('/payment_tester.html').status(302).end());
   router.get('/payu-test', (_req, res) =>
     res.type('text/html').send(`<!DOCTYPE html>
 <html lang="en">
