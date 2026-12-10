@@ -582,9 +582,9 @@ describe('Phase 6 Group C: Previously Untested Areas', () => {
 
       const payuSvc = new PayUFinanceService({ logger: silentLogger });
       await Promise.all([
-        payuSvc.processTopUpResult('TU-RACE', 'success', 'M1'),
-        payuSvc.processTopUpResult('TU-RACE', 'success', 'M2'),
-        payuSvc.processTopUpResult('TU-RACE', 'success', 'M3'),
+        payuSvc.processTopUpResult('TU-RACE', 'success', 'M1', null, { amt: '250.00' }),
+        payuSvc.processTopUpResult('TU-RACE', 'success', 'M2', null, { amt: '250.00' }),
+        payuSvc.processTopUpResult('TU-RACE', 'success', 'M3', null, { amt: '250.00' }),
       ]);
       assert.equal(walletBal, 350);
       assert.equal(creditTxCount, 1);

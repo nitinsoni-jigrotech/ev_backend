@@ -1131,24 +1131,31 @@ export class EvBookingChargingService {
       throw new EvBookingError('Only upcoming bookings can be cancelled', 400, 'INVALID_STATUS');
     }
 
-    const refundAmount = Math.round(Number(b.amountReserved || b.amount || 0) * 100) / 100;
     const now = new Date();
 
     const updated = await withTransaction(async (tx) => {
+      const current = await queryOne('SELECT * FROM "Bookings" WHERE "id" = $1 FOR UPDATE', [id], tx);
+      if (!current || !['upcoming', 'confirmed'].includes(current.status)) {
+        throw new EvBookingError('Only upcoming bookings can be cancelled', 400);
+      }
+      if (current.paymentStatus === 'processing') {
+        throw new EvBookingError('PayU payment is awaiting confirmation', 409, 'PAYMENT_PENDING');
+      }
+      const refundAmount = Math.round(Number(current.amountReserved || current.amount || 0) * 100) / 100;
       const updRes = await query(
         `UPDATE "Bookings"
          SET "status" = 'cancelled', "isLive" = false, "endTime" = $1, "durationMinutes" = 0,
              "paymentStatus" = $2, "refundedAmount" = $3, "updatedAt" = NOW()
          WHERE "id" = $4 AND "status" IN ('upcoming', 'confirmed')
          RETURNING *`,
-        [now, refundAmount > 0 ? 'refunded' : b.paymentStatus, refundAmount, b.id],
+        [now, refundAmount > 0 ? 'refunded' : current.paymentStatus, refundAmount, b.id],
         tx,
       );
       if (updRes.rowCount === 0) {
         throw new EvBookingError('Only upcoming bookings can be cancelled', 400);
       }
 
-      if (refundAmount > 0 && b.userId && b.paymentStatus === 'completed') {
+      if (refundAmount > 0 && b.userId && current.paymentStatus === 'completed') {
         await query(
           `UPDATE "Users" SET "walletBalance" = COALESCE("walletBalance", 0) + $1, "updatedAt" = NOW() WHERE "id" = $2`,
           [refundAmount, b.userId],
@@ -1186,8 +1193,8 @@ export class EvBookingChargingService {
 
     return {
       booking: toBookingCard(updated, null, null, req),
-      refundAmount: refundAmount > 0 ? refundAmount : 0,
-      refundLabel: refundAmount > 0 ? `₹${refundAmount.toFixed(2)} refunded to wallet` : null,
+      refundAmount: Number(updated.refundedAmount || 0),
+      refundLabel: Number(updated.refundedAmount) > 0 ? `?${Number(updated.refundedAmount).toFixed(2)} refunded to wallet` : null,
     };
   }
 
@@ -1228,21 +1235,18 @@ export class EvBookingChargingService {
     }
     const station = b.stationId ? await this.models.Station.findByPk(b.stationId).catch(() => null) : null;
 
-    if (b.paymentStatus === 'completed') {
-      return {
-        message: 'Booking already paid',
-        paymentStatus: 'completed',
-        paidFrom: b.paidFrom,
-        booking: toBookingCard(b, station, null, req),
-      };
-    }
-
     const method = body.method || 'wallet';
-    const amount = Math.round((b.amountReserved || b.amount || 0) * 100) / 100;
-    let paidFrom = 'wallet';
+    const { updated, paidFrom, amount, alreadyPaid } = await withTransaction(async (tx) => {
+      const b = await queryOne(`SELECT * FROM "Bookings" WHERE "id" = $1 FOR UPDATE`, [id], tx);
+      if (!b) throw new EvBookingError('Booking not found', 404, 'BOOKING_NOT_FOUND');
+      if (b.paymentStatus === 'completed') return { updated: b, paidFrom: b.paidFrom, alreadyPaid: true };
+      if (b.paymentStatus === 'processing') {
+        throw new EvBookingError('PayU payment is awaiting confirmation', 409, 'PAYMENT_PENDING');
+      }
+      const amount = Math.round((b.amountReserved || b.amount || 0) * 100) / 100;
+      let paidFrom = 'upi';
 
-    if (method === 'wallet') {
-      await withTransaction(async (tx) => {
+      if (method === 'wallet') {
         const user = await queryOne(`SELECT * FROM "Users" WHERE "id" = $1 FOR UPDATE`, [b.userId], tx);
         if (!user) throw new EvBookingError('User not found', 404, 'USER_NOT_FOUND');
         if ((Number(user.walletBalance) || 0) < amount) {
@@ -1268,27 +1272,27 @@ export class EvBookingChargingService {
           },
           { transaction: tx },
         );
-      });
-      paidFrom = 'wallet';
-    } else if (method === 'card') {
-      if (body.paymentMethodId) {
-        const card = await this.models.SavedCard.findByPk(body.paymentMethodId);
-        if (!card || card.userId !== b.userId) {
-          throw new EvBookingError('Saved card not found', 404, 'CARD_NOT_FOUND');
+        paidFrom = 'wallet';
+      } else if (method === 'card') {
+        if (body.paymentMethodId) {
+          const card = await this.models.SavedCard.findByPk(body.paymentMethodId, { transaction: tx });
+          if (!card || card.userId !== b.userId) throw new EvBookingError('Saved card not found', 404, 'CARD_NOT_FOUND');
         }
+        paidFrom = 'card';
       }
-      paidFrom = 'card';
-    } else {
-      paidFrom = 'upi';
-    }
 
-    const updated = await this.models.Booking.updateByPk(b.id, {
-      paymentStatus: 'completed',
-      status: 'confirmed',
-      paidFrom,
-      confirmedAt: b.confirmedAt || new Date(),
-      updatedAt: new Date(),
+      const updated = await this.models.Booking.updateByPk(b.id, {
+        paymentStatus: 'completed',
+        status: 'confirmed',
+        paidFrom,
+        confirmedAt: b.confirmedAt || new Date(),
+        updatedAt: new Date(),
+      }, { transaction: tx });
+      return { updated, paidFrom, amount };
     });
+    if (alreadyPaid) {
+      return { message: 'Booking already paid', paymentStatus: 'completed', paidFrom, booking: toBookingCard(updated, station, null, req) };
+    }
     const invoice = await this.invoiceService.ensureBookingInvoice({ ...updated, paymentStatus: 'completed', paidFrom }).catch(() => null);
 
     return {
