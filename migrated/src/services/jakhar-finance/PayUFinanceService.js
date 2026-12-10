@@ -4,13 +4,13 @@ import { createJakharModels } from '../../models/index.js';
 import { escapeHtml } from '../../utils/escape.js';
 import {
   generatePayURequestHash,
-  getPayUConfig,
   getPayUPayoutConfig,
   isPayoutEnabled,
   mapPayUStatusToTopUp,
   verifyPayUResponseHash,
 } from '../../utils/payu.js';
 import { isSafeTestMode, logSafeMode, maskEmail, maskPhone, maskToken } from '../../utils/safeMode.js';
+import { InvoiceService } from './InvoiceService.js';
 import { JigroPayProvider, PaymentGatewayRegistry, PayUProvider } from './paymentGateways.js';
 
 export const WalletTopUpStatus = {
@@ -76,15 +76,38 @@ export class PayUFinanceService {
     if (!this.registry.hasProvider('payu')) this.registry.register(this.payuProvider);
     if (!this.registry.hasProvider('jigropay')) this.registry.register(this.jigroProvider);
     this.fetchFn = deps.fetch || fetch;
+    this.invoiceService = deps.invoiceService || new InvoiceService({ models: this.models, logger: deps.logger });
     this.logger = deps.logger || console;
   }
 
   async resolveActivePayUConfig() {
     try {
       return await this.payuProvider.resolveConfig();
-    } catch {
-      return getPayUConfig();
+    } catch (error) {
+      this.logger.warn?.(`[PayU] ${error.message}`);
+      throw error;
     }
+  }
+
+  isValidPayUCallback(cfg, payload, txnid) {
+    return (!payload.key || payload.key === cfg.key) && Boolean(payload.status && txnid) &&
+      verifyPayUResponseHash(payload.hash, {
+        ...payload,
+        txnid,
+        key: cfg.key,
+        salt: cfg.salt,
+        additionalCharges: payload.additionalCharges ?? payload.additional_charges,
+      });
+  }
+
+  async applyVerifiedPayUCallback(payload, txnid) {
+    const cfg = await this.resolveActivePayUConfig();
+    if (!this.isValidPayUCallback(cfg, payload, txnid)) {
+      this.logger.warn?.(`[PayU] Callback checksum missing or invalid txnid=${maskToken(txnid)}`);
+      return false;
+    }
+    await this.processPayUResult(txnid, mapPayUStatusToTopUp(payload.status), payload.mihpayid, payload.error_Message, payload);
+    return true;
   }
 
   async _upsertWalletTransaction(tx, { userId, amount, title, status, description, reference, paymentMode }) {
@@ -127,10 +150,20 @@ export class PayUFinanceService {
         return { updated: false, notFound: true };
       }
 
+      if (topUp.paymentGateway && topUp.paymentGateway.toLowerCase() !== 'payu') {
+        return { updated: false, topUp };
+      }
+      const paidAmount = payuData?.amount ?? payuData?.amt ?? payuData?.transaction_amount;
+      if (result === 'success' && (paidAmount == null || !Number.isFinite(Number(paidAmount)) ||
+          Math.round(Number(paidAmount) * 100) !== Math.round(Number(topUp.amount) * 100))) {
+        this.logger.warn?.(`[PayU] Amount missing or mismatched txnid=${maskToken(txnid)}`);
+        return { updated: false, topUp };
+      }
+
       if (topUp.status === WalletTopUpStatus.Success) {
         return { updated: false, duplicate: true, topUp };
       }
-      if (topUp.status === WalletTopUpStatus.Failed && result === 'failed') {
+      if (topUp.status === WalletTopUpStatus.Failed) {
         return { updated: false, duplicate: true, topUp };
       }
 
@@ -172,7 +205,7 @@ export class PayUFinanceService {
       }
 
       if (result === 'pending') {
-        await query(
+        const res = await query(
           `UPDATE "WalletTopUps"
            SET "status" = 'pending',
                "gatewayRef" = COALESCE($1, "gatewayRef"),
@@ -190,7 +223,7 @@ export class PayUFinanceService {
           ],
           tx,
         );
-        return { updated: true, topUp };
+        return { updated: res.rowCount > 0, topUp };
       }
 
       // Atomic compare-and-set on WalletTopUps
@@ -338,8 +371,38 @@ export class PayUFinanceService {
     }
 
     const txnid = `wtu${crypto.randomUUID().replace(/-/g, '').slice(0, 20)}`;
+    await withTransaction(async (tx) => {
+      await this.models.WalletTopUp.create({
+        id: txnid,
+        userId,
+        amount,
+        status: WalletTopUpStatus.Processing,
+        paymentMethod: body.paymentMethod || 'payu',
+        paymentGateway: 'payu',
+        paymentMethodLabel: body.paymentMethodLabel || (body.paymentMethod ? String(body.paymentMethod).toUpperCase() : 'PayU'),
+        upiId: body.upiId || null,
+      }, { transaction: tx });
+
+      await this.models.WalletTransaction.create({
+        id: crypto.randomUUID(),
+        userId,
+        type: 'credit',
+        amount,
+        title: 'Wallet Top-Up (PayU)',
+        category: 'topup',
+        status: 'Pending',
+        description: `PayU top-up initiated ₹${amount.toFixed(2)}`,
+        reference: txnid,
+        paymentMode: body.paymentMethodLabel || body.paymentMethod || 'PayU',
+      }, { transaction: tx });
+
+    });
+    return this.buildPayUCheckout(cfg, user, txnid, amount, body);
+  }
+
+  buildPayUCheckout(cfg, user, txnid, amount, body, product = 'topup') {
     const amountStr = amount.toFixed(2);
-    const productinfo = body.productinfo || 'EV Wallet Top-Up';
+    const productinfo = body.productinfo || (product === 'booking' ? 'EV Charging Booking' : 'EV Wallet Top-Up');
     const firstname = body.firstname || user.name || 'User';
     const email = body.email || user.email || '';
     const phone = body.phone || user.mobile || '';
@@ -364,30 +427,6 @@ export class PayUFinanceService {
       salt: cfg.salt,
     });
 
-    await this.models.WalletTopUp.create({
-      id: txnid,
-      userId,
-      amount,
-      status: WalletTopUpStatus.Processing,
-      paymentMethod: body.paymentMethod || 'payu',
-      paymentGateway: 'payu',
-      paymentMethodLabel: body.paymentMethodLabel || (body.paymentMethod ? String(body.paymentMethod).toUpperCase() : 'PayU'),
-      upiId: body.upiId || null,
-    });
-
-    await this.models.WalletTransaction.create({
-      id: crypto.randomUUID(),
-      userId,
-      type: 'credit',
-      amount,
-      title: 'Wallet Top-Up (PayU)',
-      category: 'topup',
-      status: 'Pending',
-      description: `PayU top-up initiated ₹${amountStr}`,
-      reference: txnid,
-      paymentMode: body.paymentMethodLabel || body.paymentMethod || 'PayU',
-    });
-
     const userCredential = email ? `${cfg.key}:${email}` : `${cfg.key}:default`;
     const vasHash = crypto.createHash('sha512').update(`${cfg.key}|vas_for_mobile_sdk|default|${cfg.salt}`).digest('hex');
     const paymentRelatedDetailsHash = crypto.createHash('sha512').update(`${cfg.key}|payment_related_details_for_mobile_sdk|${userCredential}|${cfg.salt}`).digest('hex');
@@ -396,7 +435,7 @@ export class PayUFinanceService {
 
     return {
       gateway: 'payu',
-      topUpId: txnid,
+      ...(product === 'booking' ? { paymentId: txnid } : { topUpId: txnid }),
       amount: amountStr,
       currency: 'INR',
       sdkData: {
@@ -428,34 +467,108 @@ export class PayUFinanceService {
     };
   }
 
+  async initiateBookingPayU(userId, bookingId, body = {}) {
+    if (!userId) throw new FinanceError('User ID is required', 401, 'UNAUTHORIZED');
+    const user = await this.models.User.findByPk(userId);
+    if (!user) throw new FinanceError('User not found', 404, 'USER_NOT_FOUND');
+    const cfg = await this.resolveActivePayUConfig();
+    const payment = await withTransaction(async (tx) => {
+      const booking = await queryOne('SELECT * FROM "Bookings" WHERE "id" = $1 FOR UPDATE', [bookingId], tx);
+      if (!booking) throw new FinanceError('Booking not found', 404, 'BOOKING_NOT_FOUND');
+      if (booking.userId !== userId) throw new FinanceError('Forbidden', 403, 'FORBIDDEN');
+      if (['completed', 'refunded'].includes(booking.paymentStatus) || ['cancelled', 'completed', 'failed'].includes(booking.status)) {
+        throw new FinanceError('Booking is no longer payable', 409, 'BOOKING_NOT_PAYABLE');
+      }
+      const pending = await queryOne(
+        `SELECT "id", "amount" FROM "Payments" WHERE "bookingId" = $1 AND "status" = 'pending'`, [bookingId], tx,
+      );
+      if (pending) return pending;
+      const amount = Math.round(Number(booking.amountReserved || booking.amount) * 100) / 100;
+      if (!Number.isFinite(amount) || amount < 1) throw new FinanceError('Invalid booking amount', 400, 'INVALID_AMOUNT');
+      const paymentId = `bkp${crypto.randomUUID().replace(/-/g, '').slice(0, 20)}`;
+      await query(
+        `INSERT INTO "Payments" ("id", "bookingId", "userId", "amount", "status") VALUES ($1, $2, $3, $4, 'pending')`,
+        [paymentId, bookingId, userId, amount], tx,
+      );
+      await query(`UPDATE "Bookings" SET "paymentStatus" = 'processing', "updatedAt" = NOW() WHERE "id" = $1`, [bookingId], tx);
+      return { id: paymentId, amount };
+    });
+    return { bookingId, ...this.buildPayUCheckout(cfg, user, payment.id, Number(payment.amount), body, 'booking') };
+  }
+
+  async processPayUResult(txnid, result, gatewayRef, failureReason, gatewayData) {
+    if (!String(txnid).startsWith('bkp')) {
+      return this.processTopUpResult(txnid, result, gatewayRef, failureReason, gatewayData);
+    }
+    if (result === 'pending') return { updated: false };
+    const booking = await withTransaction(async (tx) => {
+      const payment = await queryOne('SELECT * FROM "Payments" WHERE "id" = $1', [txnid], tx);
+      if (!payment || payment.status !== 'pending') return null;
+      const b = await queryOne('SELECT * FROM "Bookings" WHERE "id" = $1 FOR UPDATE', [payment.bookingId], tx);
+      if (!b || b.paymentStatus !== 'processing') return null;
+      const paidAmount = gatewayData?.amount ?? gatewayData?.amt ?? gatewayData?.transaction_amount;
+      if (result === 'success' && (paidAmount == null ||
+          Math.round(Number(paidAmount) * 100) !== Math.round(Number(payment.amount) * 100))) {
+        this.logger.warn?.(`[PayU] Booking amount missing or mismatched txnid=${maskToken(txnid)}`);
+        return null;
+      }
+      const claimed = await query(
+        `UPDATE "Payments" SET "status" = $2, "gatewayRef" = $3, "failureReason" = $4, "updatedAt" = NOW()
+         WHERE "id" = $1 AND "status" = 'pending'`,
+        [txnid, result, gatewayRef || null, failureReason || null], tx,
+      );
+      if (!claimed.rowCount) return null;
+      if (result === 'failed') {
+        return queryOne(
+          `UPDATE "Bookings" SET "paymentStatus" = 'pending', "updatedAt" = NOW() WHERE "id" = $1 RETURNING *`,
+          [b.id], tx,
+        );
+      }
+      return queryOne(
+        `UPDATE "Bookings" SET "paymentStatus" = 'completed', "status" = 'confirmed', "paidFrom" = 'payu',
+          "confirmedAt" = COALESCE("confirmedAt", NOW()), "updatedAt" = NOW() WHERE "id" = $1 RETURNING *`,
+        [b.id], tx,
+      );
+    });
+    if (booking && result === 'success') {
+      await this.invoiceService.ensureBookingInvoice(booking).catch((error) =>
+        this.logger.warn?.(`[PayU] Booking invoice error booking=${booking.id}: ${error.message}`),
+      );
+    }
+    return { updated: Boolean(booking), booking };
+  }
+
+  reconcilePendingBookingPayments() {
+    this.pendingBookingPaymentRun ??= this.runPendingBookingPaymentReconciliation().finally(() => {
+      this.pendingBookingPaymentRun = null;
+    });
+    return this.pendingBookingPaymentRun;
+  }
+
+  async runPendingBookingPaymentReconciliation() {
+    const pending = await queryAll(
+      `SELECT "id" FROM "Payments" WHERE "status" = 'pending' AND "createdAt" < NOW() - INTERVAL '10 minutes'
+        ORDER BY "createdAt" ASC LIMIT 100`,
+    );
+    let updated = 0;
+    for (const { id } of pending) {
+      try {
+        const { txnData } = await this.fetchPayUVerification(id);
+        const result = mapPayUStatusToTopUp(txnData?.status);
+        if (result === 'pending') continue;
+        if ((await this.processPayUResult(id, result, txnData.mihpayid, txnData.error_Message, txnData)).updated) updated += 1;
+      } catch (error) {
+        this.logger.warn?.(`[BOOKING PAYMENT CRON] Verification failed txnid=${maskToken(id)}: ${error.details?.details || error.message}`);
+      }
+    }
+    this.logger.info?.(`[BOOKING PAYMENT CRON] Found ${pending.length} pending payments, updated ${updated}`);
+    return { count: pending.length, updated };
+  }
+
   async handlePayUSuccess(payload = {}) {
     const txnid = payload.txnid || payload.transactionId || payload.txnid_1 || payload.udf1 || payload.mihpayid || 'none';
-    const status = payload.status || 'success';
-
-    if (txnid && txnid !== 'none' && txnid !== 'undefined') {
-      const cfg = await this.resolveActivePayUConfig();
-      if (payload.hash) {
-        const hashValid = verifyPayUResponseHash(payload.hash, {
-          salt: cfg.salt,
-          status,
-          udf5: payload.udf5 || '',
-          udf4: payload.udf4 || '',
-          udf3: payload.udf3 || '',
-          udf2: payload.udf2 || '',
-          udf1: payload.udf1 || '',
-          email: payload.email || '',
-          firstname: payload.firstname || '',
-          productinfo: payload.productinfo || '',
-          amount: payload.amount || '',
-          txnid,
-          key: cfg.key,
-        });
-        if (!hashValid) {
-          this.logger.error?.(`[PayU] Checksum FAILED on success callback txnid=${txnid}`);
-        }
-      }
-      const mapped = mapPayUStatusToTopUp(status);
-      await this.processTopUpResult(txnid, mapped, payload.mihpayid, payload.error_Message, payload);
+    if (txnid !== 'none' && txnid !== 'undefined') {
+      await this.applyVerifiedPayUCallback(payload, txnid);
     }
 
     return `<html><head><meta name="viewport" content="width=device-width, initial-scale=1"></head><body><script>setTimeout(function(){if(window.PayU){window.PayU.close();}try{window.close();}catch(e){}},10);</script></body></html>`;
@@ -466,67 +579,18 @@ export class PayUFinanceService {
     const status = payload.status || 'failure';
     const failureReason = payload.error_Message || payload.field9 || `PayU status: ${status}`;
 
-    if (txnid && txnid !== 'none' && txnid !== 'undefined') {
-      const cfg = await this.resolveActivePayUConfig();
-      if (payload.hash) {
-        const hashValid = verifyPayUResponseHash(payload.hash, {
-          salt: cfg.salt,
-          status,
-          udf5: payload.udf5 || '',
-          udf4: payload.udf4 || '',
-          udf3: payload.udf3 || '',
-          udf2: payload.udf2 || '',
-          udf1: payload.udf1 || '',
-          email: payload.email || '',
-          firstname: payload.firstname || '',
-          productinfo: payload.productinfo || '',
-          amount: payload.amount || '',
-          txnid,
-          key: cfg.key,
-        });
-        if (!hashValid) {
-          this.logger.error?.(`[PayU] Checksum FAILED on failure callback txnid=${txnid}`);
-        }
-      }
-      await this.processTopUpResult(txnid, 'failed', payload.mihpayid, failureReason, payload);
+    if (txnid !== 'none' && txnid !== 'undefined') {
+      await this.applyVerifiedPayUCallback({ ...payload, error_Message: failureReason }, txnid);
     }
 
     return `<html><head><meta name="viewport" content="width=device-width, initial-scale=1"></head><body style="text-align:center;padding-top:50px;font-family:sans-serif;"><h2>Payment Failed</h2><p>${escapeHtml(failureReason)}</p></body></html>`;
   }
 
   async handlePayUWebhook(body = {}) {
-    const cfg = await this.resolveActivePayUConfig();
-    const hashValid = verifyPayUResponseHash(body.hash || '', {
-      salt: cfg.salt,
-      status: body.status,
-      udf5: body.udf5,
-      udf4: body.udf4,
-      udf3: body.udf3,
-      udf2: body.udf2,
-      udf1: body.udf1,
-      email: body.email,
-      firstname: body.firstname,
-      productinfo: body.productinfo,
-      amount: body.amount,
-      txnid: body.txnid,
-      key: cfg.key,
-    });
-
-    if (!hashValid) {
-      this.logger.error?.(`[PayU] Webhook Checksum FAILED for txnid=${body.txnid}`);
-      return { status: 'checksum_failed' };
-    }
-
-    const result = mapPayUStatusToTopUp(body.status);
-    await this.processTopUpResult(body.txnid, result, body.mihpayid, body.error_Message, body);
-    return { status: 'ok' };
+    return { status: (await this.applyVerifiedPayUCallback(body, body.txnid)) ? 'ok' : 'checksum_failed' };
   }
 
-  async verifyPayUTopUp(txnid) {
-    if (isSafeTestMode()) {
-      logSafeMode('PayU verify_payment API', maskToken(txnid), 'skipped outbound HTTP', this.logger);
-      return { txnid, payuResponse: { status: 0, msg: 'Safe mode: outbound verify suppressed', transaction_details: {} }, safeMode: true };
-    }
+  async fetchPayUVerification(txnid) {
     const cfg = await this.resolveActivePayUConfig();
     const verifyBody = new URLSearchParams({
       key: cfg.key,
@@ -540,19 +604,34 @@ export class PayUFinanceService {
       const response = await this.fetchFn(cfg.verifyApiUrl, {
         method: 'POST',
         headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        redirect: 'error',
+        signal: AbortSignal.timeout(10_000),
         body: verifyBody,
       });
+      if (response.ok === false) throw new Error(`HTTP ${response.status}`);
       data = await response.json();
+      if (!data?.transaction_details || typeof data.transaction_details !== 'object' ||
+          Array.isArray(data.transaction_details)) {
+        throw new Error('Missing or invalid transaction_details in PayU response');
+      }
+      const txnData = Object.hasOwn(data.transaction_details, txnid) ? data.transaction_details[txnid] : undefined;
+      if (txnData !== undefined && (typeof txnData?.status !== 'string' || (txnData.txnid && txnData.txnid !== txnid))) {
+        throw new Error('Invalid transaction details for requested PayU transaction');
+      }
+      return { data, txnData };
     } catch (err) {
       throw new FinanceError('PayU Verify API call failed', 502, 'PAYU_VERIFY_FAILED', {
         error: 'PayU Verify API call failed',
         details: err?.message || String(err),
       });
     }
-    const txnData = data?.transaction_details?.[txnid];
-    if (txnData) {
+  }
+
+  async verifyPayUTopUp(txnid) {
+    const { data, txnData } = await this.fetchPayUVerification(txnid);
+    if (txnData && !/^not[ _]?found$/i.test(txnData.status.trim())) {
       const result = mapPayUStatusToTopUp(txnData.status);
-      await this.processTopUpResult(txnid, result, txnData.mihpayid, txnData.error_Message, txnData);
+      await this.processPayUResult(txnid, result, txnData.mihpayid, txnData.error_Message, txnData);
     }
     return { txnid, payuResponse: data };
   }
@@ -561,30 +640,15 @@ export class PayUFinanceService {
     const txnid = body.txnid || body.transactionId || body.result?.txnid;
     if (!txnid) throw new FinanceError('Missing txnid in SDK callback response', 400, 'MISSING_TXNID');
 
-    const cfg = await this.resolveActivePayUConfig();
-    const rawStatus = body.status || body.result?.status || 'success';
-    if (body.hash && rawStatus) {
-      const hashValid = verifyPayUResponseHash(body.hash, {
-        salt: cfg.salt,
-        status: rawStatus,
-        udf5: body.udf5,
-        udf4: body.udf4,
-        udf3: body.udf3,
-        udf2: body.udf2,
-        udf1: body.udf1,
-        email: body.email,
-        firstname: body.firstname,
-        productinfo: body.productinfo,
-        amount: body.amount,
-        txnid: body.txnid || txnid,
-        key: cfg.key,
-      });
-      if (hashValid) {
-        const result = mapPayUStatusToTopUp(rawStatus);
-        await this.processTopUpResult(txnid, result, body.mihpayid || body.result?.mihpayid, body.error_Message, body);
-        const topUp = await this.models.WalletTopUp.findByPk(txnid);
-        return { success: true, status: result, topUp };
-      }
+    if (String(txnid).startsWith('bkp')) {
+      if (!body.hash || !(await this.applyVerifiedPayUCallback(body, txnid))) await this.verifyPayUTopUp(txnid);
+      const payment = await queryOne('SELECT * FROM "Payments" WHERE "id" = $1', [txnid]);
+      return { success: true, status: payment?.status || 'pending', payment };
+    }
+
+    if (body.hash && await this.applyVerifiedPayUCallback(body, txnid)) {
+      const topUp = await this.models.WalletTopUp.findByPk(txnid);
+      return { success: true, status: topUp?.status || 'processing', topUp };
     }
 
     const verifyData = await this.verifyPayUTopUp(txnid).catch(() => null);
@@ -592,7 +656,7 @@ export class PayUFinanceService {
     const txnData = verifyData?.payuResponse?.transaction_details?.[txnid];
     return {
       success: true,
-      status: txnData ? mapPayUStatusToTopUp(txnData.status) : (topUp?.status || 'processing'),
+      status: topUp?.status || 'processing',
       topUp,
       ...(txnData ? { payuResponse: txnData } : {}),
     };
@@ -1079,59 +1143,19 @@ export class PayUFinanceService {
       };
     }
 
-    if (isSafeTestMode()) {
-      logSafeMode('JigroPay CheckPayInStatus', maskToken(txnid), 'skipped outbound HTTP', this.logger);
+    const { result, gatewayRef, failureReason } = await this.fetchJigroPayVerification(txnid);
+    if (result !== 'pending') {
+      const success = result === 'success';
+      const { topUp: updatedTopUp } = await this.processJigroPayTopUpResult(txnid, success, gatewayRef, failureReason);
       return {
-        success: true,
-        status: 'Pending',
-        message: 'Safe mode: external gateway check suppressed',
-        txnid,
-        amount: topUp.amount,
-        topUp,
-        safeMode: true,
-      };
-    }
-
-    const cfg = await this.jigroProvider.resolveConfig();
-    const token = await this.jigroProvider.getAuthToken(cfg);
-    const apiRes = await this.fetchFn(`${cfg.baseUrl}/api/Common/CheckPayInStatus?txnId=${encodeURIComponent(txnid)}`, {
-      method: 'POST',
-      headers: { accept: '*/*', Authorization: `Bearer ${token}` },
-      body: '',
-    });
-    const apiData = await apiRes.json();
-    const statusString = String(apiData?.data?.statusString || apiData?.statusString || apiData?.data?.status || '').toUpperCase();
-    const numStatus = apiData?.data?.status !== undefined ? Number(apiData.data.status) : undefined;
-
-    const isSuccess = ['SUCCESS', 'COMPLETED', 'SUCCESSFUL'].includes(statusString) || numStatus === 0 || numStatus === 2;
-    const isFailed = ['FAILED', 'REJECTED', 'CANCELLED', 'EXPIRED'].includes(statusString) || numStatus === 3;
-
-    if (isSuccess) {
-      const gatewayRef = apiData?.data?.transactionId || apiData?.data?.orderId || txnid;
-      const { topUp: updatedTopUp } = await this.processJigroPayTopUpResult(txnid, true, gatewayRef);
-      return {
-        success: true,
-        status: 'Success',
-        message: 'Payment verified and completed successfully',
+        success,
+        status: success ? 'Success' : 'Failed',
+        message: success ? 'Payment verified and completed successfully' : failureReason,
         txnid,
         amount: topUp.amount,
         topUp: updatedTopUp,
       };
     }
-
-    if (isFailed) {
-      const failureReason = apiData?.message || apiData?.data?.remark || 'Payment failed at gateway';
-      const { topUp: updatedTopUp } = await this.processJigroPayTopUpResult(txnid, false, undefined, failureReason);
-      return {
-        success: false,
-        status: 'Failed',
-        message: failureReason,
-        txnid,
-        amount: topUp.amount,
-        topUp: updatedTopUp,
-      };
-    }
-
     return {
       success: true,
       status: 'Pending',
@@ -1142,7 +1166,39 @@ export class PayUFinanceService {
     };
   }
 
-  async reconcilePendingTopUps() {
+  async fetchJigroPayVerification(txnid) {
+    const cfg = await this.jigroProvider.resolveConfig();
+    const token = await this.jigroProvider.getAuthToken(cfg);
+    const apiRes = await this.fetchFn(`${cfg.baseUrl}/api/Common/CheckPayInStatus?txnId=${encodeURIComponent(txnid)}`, {
+      method: 'POST',
+      redirect: 'error',
+      signal: AbortSignal.timeout(10_000),
+      headers: { accept: '*/*', Authorization: `Bearer ${token}` },
+      body: '',
+    });
+    if (apiRes.ok === false) throw new Error(`JigroPay verify HTTP ${apiRes.status}`);
+    const apiData = await apiRes.json();
+    const statusString = String(apiData?.data?.statusString || apiData?.statusString || apiData?.data?.status || '').toUpperCase();
+    const numStatus = apiData?.data?.status !== undefined ? Number(apiData.data.status) : undefined;
+
+    const isSuccess = ['SUCCESS', 'COMPLETED', 'SUCCESSFUL'].includes(statusString) || numStatus === 0 || numStatus === 2;
+    const isFailed = ['FAILED', 'REJECTED', 'CANCELLED', 'EXPIRED'].includes(statusString) || numStatus === 3;
+
+    if (isSuccess) {
+      return { result: 'success', gatewayRef: apiData?.data?.transactionId || apiData?.data?.orderId || txnid };
+    }
+    const failureReason = apiData?.message || apiData?.data?.remark || 'Payment failed at gateway';
+    return { result: isFailed ? 'failed' : 'pending', failureReason };
+  }
+
+  reconcilePendingTopUps() {
+    this.pendingTopUpRun ??= this.runPendingTopUpReconciliation().finally(() => {
+      this.pendingTopUpRun = null;
+    });
+    return this.pendingTopUpRun;
+  }
+
+  async runPendingTopUpReconciliation() {
     const tenMinutesAgo = new Date(Date.now() - 10 * 60 * 1000);
     const pendingTopUps = await queryAll(
       `SELECT * FROM "WalletTopUps"
@@ -1152,6 +1208,7 @@ export class PayUFinanceService {
     );
 
     if (pendingTopUps.length === 0) {
+      this.logger.info?.('[PAYMENT CRON] Found 0 pending top-ups, updated 0');
       return {
         success: true,
         count: 0,
@@ -1172,106 +1229,28 @@ export class PayUFinanceService {
       const isJigro = gateway === 'jigropay' || String(txnid).startsWith('JGP');
 
       try {
-        if (isSafeTestMode()) {
-          logSafeMode('Reconcile Check API', maskToken(txnid), `gateway=${isJigro ? 'jigropay' : 'payu'}`, this.logger);
-          continue;
-        }
+        let outcome;
+        let result;
         if (isJigro) {
-          if (isSafeTestMode()) {
-      logSafeMode('JigroPay CheckPayInStatus', maskToken(txnid), 'skipped outbound HTTP', this.logger);
-      return {
-        success: true,
-        status: 'Pending',
-        message: 'Safe mode: external gateway check suppressed',
-        txnid,
-        amount: topUp.amount,
-        topUp,
-        safeMode: true,
-      };
-    }
-
-    const cfg = await this.jigroProvider.resolveConfig();
-          const token = await this.jigroProvider.getAuthToken(cfg);
-          const apiRes = await this.fetchFn(`${cfg.baseUrl}/api/Common/CheckPayInStatus?txnId=${encodeURIComponent(txnid)}`, {
-            method: 'POST',
-            headers: { accept: '*/*', Authorization: `Bearer ${token}` },
-            body: '',
-          });
-          const apiData = await apiRes.json();
-          const statusString = String(apiData?.data?.statusString || apiData?.statusString || apiData?.data?.status || '').toUpperCase();
-          const numStatus = apiData?.data?.status !== undefined ? Number(apiData.data.status) : undefined;
-          const isSuccess = ['SUCCESS', 'COMPLETED', 'SUCCESSFUL'].includes(statusString) || numStatus === 0 || numStatus === 2;
-          const isFailed = ['FAILED', 'REJECTED', 'CANCELLED', 'EXPIRED'].includes(statusString) || numStatus === 3;
-
-          if (isSuccess) {
-            const gatewayRef = apiData?.data?.transactionId || apiData?.data?.orderId || txnid;
-            await this.processJigroPayTopUpResult(txnid, true, gatewayRef);
-            reconciledSuccess += 1;
-            details.push({ txnid, gateway: 'jigropay', status: 'Success' });
-          } else if (isFailed || new Date(t.createdAt).getTime() < Date.now() - 15 * 60 * 1000) {
-            const reason = apiData?.message || apiData?.data?.remark || 'Payment timed out or cancelled by user';
-            await this.processJigroPayTopUpResult(txnid, false, undefined, reason);
-            reconciledFailed += 1;
-            details.push({ txnid, gateway: 'jigropay', status: 'Failed', reason });
-          }
+          const { result: status, gatewayRef, failureReason } = await this.fetchJigroPayVerification(txnid);
+          result = status;
+          if (result === 'pending') continue;
+          outcome = await this.processJigroPayTopUpResult(txnid, result === 'success', gatewayRef, failureReason);
         } else {
-          let cfg = null;
-          try {
-            cfg = await this.resolveActivePayUConfig();
-          } catch {
-            cfg = null;
-          }
-
-          if (cfg && cfg.key && cfg.salt) {
-            const verifyBody = new URLSearchParams({
-              key: cfg.key,
-              command: 'verify_payment',
-              var1: txnid,
-              hash: generateVerifyHash(cfg.key, 'verify_payment', txnid, cfg.salt),
-            }).toString();
-
-            const response = await this.fetchFn(cfg.verifyApiUrl, {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-              body: verifyBody,
-            });
-            const data = await response.json();
-            const txnData = data?.transaction_details?.[txnid];
-
-            if (txnData) {
-              const result = mapPayUStatusToTopUp(txnData.status);
-              if (result === 'success') {
-                await this.processTopUpResult(txnid, 'success', txnData.mihpayid, undefined, txnData);
-                reconciledSuccess += 1;
-                details.push({ txnid, gateway: 'payu', status: 'Success' });
-              } else if (result === 'failed') {
-                await this.processTopUpResult(txnid, 'failed', txnData.mihpayid, txnData.error_Message || 'Payment failed at PayU', txnData);
-                reconciledFailed += 1;
-                details.push({ txnid, gateway: 'payu', status: 'Failed' });
-              } else if (new Date(t.createdAt).getTime() < Date.now() - 20 * 60 * 1000) {
-                await this.processTopUpResult(txnid, 'failed', txnData.mihpayid, 'Payment expired or abandoned by user', txnData);
-                reconciledFailed += 1;
-                details.push({ txnid, gateway: 'payu', status: 'Failed', reason: 'Expired' });
-              }
-            } else {
-              await this.processTopUpResult(txnid, 'failed', undefined, 'Payment abandoned or cancelled by user');
-              reconciledFailed += 1;
-              details.push({ txnid, gateway: 'payu', status: 'Failed', reason: 'Abandoned at checkout' });
-            }
-          } else if (new Date(t.createdAt).getTime() < Date.now() - 15 * 60 * 1000) {
-            await this.processTopUpResult(txnid, 'failed', undefined, 'Payment timed out or cancelled by user');
-            reconciledFailed += 1;
-            details.push({ txnid, gateway: 'unknown', status: 'Failed', reason: 'Timed out' });
-          }
+          const { txnData } = await this.fetchPayUVerification(txnid);
+          result = mapPayUStatusToTopUp(txnData?.status);
+          if (result === 'pending') continue;
+          outcome = await this.processTopUpResult(txnid, result, txnData.mihpayid, txnData.error_Message, txnData);
         }
-      } catch {
-        if (new Date(t.createdAt).getTime() < Date.now() - 30 * 60 * 1000) {
-          await this.processTopUpResult(txnid, 'failed', undefined, 'Payment timed out or cancelled by user').catch(() => {});
-          reconciledFailed += 1;
-          details.push({ txnid, status: 'Failed', reason: 'Timed out after error' });
-        }
+        if (!outcome.updated) continue;
+        if (result === 'success') reconciledSuccess += 1;
+        else reconciledFailed += 1;
+        details.push({ txnid, gateway: isJigro ? 'jigropay' : 'payu', status: result === 'success' ? 'Success' : 'Failed' });
+      } catch (error) {
+        this.logger.warn?.(`[PAYMENT CRON] Verification failed txnid=${maskToken(txnid)}: ${error.details?.details || error.message}`);
       }
     }
+    this.logger.info?.(`[PAYMENT CRON] Found ${pendingTopUps.length} pending top-ups, updated ${reconciledSuccess + reconciledFailed}`);
 
     return {
       success: true,

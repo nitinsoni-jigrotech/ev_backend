@@ -24,11 +24,11 @@ describe('infra-native module', () => {
   it('validates .env.example targets jakhar_ev_new, APP_NAME=all, all ports, and avoids legacy citrine DB', () => {
     const envExample = fs.readFileSync(path.join(migratedRoot, '.env.example'), 'utf8');
     assert.match(envExample, /^APP_NAME=all$/m);
-    assert.match(envExample, /^PORT=8080$/m);
-    assert.match(envExample, /^WS_PORT_0=8081$/m);
-    assert.match(envExample, /^WS_PORT_1=8082$/m);
-    assert.match(envExample, /^WS_PORT_2=8443$/m);
-    assert.match(envExample, /^WS_PORT_3=8444$/m);
+    assert.match(envExample, /^PORT=9080$/m);
+    assert.match(envExample, /^WS_PORT_0=9081$/m);
+    assert.match(envExample, /^WS_PORT_1=9082$/m);
+    assert.match(envExample, /^WS_PORT_2=9443$/m);
+    assert.match(envExample, /^WS_PORT_3=9444$/m);
     assert.match(envExample, /^DB_NAME=jakhar_ev_new$/m);
     assert.match(envExample, /^DB_USER=jakhar_ev_user$/m);
     assert.match(envExample, /^JWT_SECRET=CHANGE_ME_/m);

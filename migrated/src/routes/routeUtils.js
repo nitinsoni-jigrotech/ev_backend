@@ -47,7 +47,7 @@ export function logAuthEnvDiagnostics({ logger = console, env = process.env } = 
   const safeMode = isSafeTestMode(env);
   if (safeMode) {
     logger.info?.(
-      `[AUTH ENV] SAFE_TEST_MODE=true: real SMS/Email/FCM/Payment calls are suppressed; use AUTH_V1_TEST_NUMBERS (${env.AUTH_V1_TEST_NUMBERS ? 'configured' : 'unset'}) for OTP login.`,
+      `[AUTH ENV] SAFE_TEST_MODE=true: use AUTH_V1_TEST_NUMBERS (${env.AUTH_V1_TEST_NUMBERS ? 'configured' : 'unset'}) for OTP login.`,
     );
   }
   const fb = initFirebase(logger);
@@ -205,6 +205,7 @@ export function buildRouteContainer(deps = {}) {
   const payuFinanceService = deps.payuFinanceService || new PayUFinanceService({
     models,
     registry: paymentRegistry,
+    invoiceService,
     logger,
   });
 

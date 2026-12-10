@@ -74,6 +74,23 @@ export async function ensureStartupSchemaAndCrons({
   startCrons = true,
 } = {}) {
   await runAutoHeal(logger).catch((err) => logger.warn?.('runAutoHeal warning:', err?.message || err));
+  if (process.env.READ_ONLY_DB !== 'true') {
+    await query(`
+      CREATE TABLE IF NOT EXISTS "Payments" (
+        "id" VARCHAR(255) PRIMARY KEY,
+        "bookingId" VARCHAR(255) NOT NULL REFERENCES "Bookings" ("id"),
+        "userId" VARCHAR(255) NOT NULL REFERENCES "Users" ("id"),
+        "amount" NUMERIC(14, 2) NOT NULL CHECK ("amount" > 0),
+        "status" VARCHAR(16) NOT NULL CHECK ("status" IN ('pending', 'success', 'failed')),
+        "gatewayRef" TEXT,
+        "failureReason" TEXT,
+        "createdAt" TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        "updatedAt" TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      );
+      CREATE UNIQUE INDEX IF NOT EXISTS "payments_one_pending_per_booking"
+        ON "Payments" ("bookingId") WHERE "status" = 'pending';
+    `).catch((error) => logger.error?.(`[BOOKING PAYMENTS] Schema setup failed: ${error.message}`));
+  }
   if (container?.cronJobsService?.ensureAdminColumns) {
     await container.cronJobsService.ensureAdminColumns().catch((err) =>
       logger.warn?.('ensureAdminColumns warning:', err?.message || err),
@@ -126,6 +143,9 @@ export async function ensureStartupSchemaAndCrons({
     const paymentReconcileTimer = setInterval(() => {
       container?.payuFinanceService?.reconcilePendingTopUps?.().catch((err) =>
         logger.error?.('[PAYMENT CRON] error:', err?.message || err),
+      );
+      container?.payuFinanceService?.reconcilePendingBookingPayments?.().catch((err) =>
+        logger.error?.('[BOOKING PAYMENT CRON] error:', err?.message || err),
       );
       container?.cronJobsService?.reconcileStaleBookings?.().catch((err) =>
         logger.error?.('[RECONCILE CRON] error:', err?.message || err),

@@ -301,6 +301,9 @@ describe('services/jakhar-finance module', () => {
       let walletBalance = 50;
 
       const { pool } = makeMockPool(async (sql, params) => {
+        if (sql.includes('FROM "PaymentGatewayConfigs"') && params[0] === 'jigropay') {
+          return { rows: [{ mode: 'test', testCredentials: { memberCode: 'test-member', apiKey: 'test-key' } }] };
+        }
         if (sql.includes('FROM "WalletTopUps"')) {
           return { rows: topUpState.id === params[0] ? [{ ...topUpState }] : [] };
         }

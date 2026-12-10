@@ -5,7 +5,6 @@ import {
   getPayUConfig,
   verifyPayUResponseHash,
 } from '../../utils/payu.js';
-import { isSafeTestMode, logSafeMode, maskEmail, maskPhone, maskToken } from '../../utils/safeMode.js';
 
 export class PaymentGatewayRegistry {
   static _instance = null;
@@ -51,73 +50,8 @@ export class PayUProvider {
   }
 
   async resolveConfig() {
-    let envCfg = {};
-    try {
-      envCfg = getPayUConfig();
-    } catch {
-      // Allow DB credentials fallback in non-prod or DB-configured environments
-    }
-
-    try {
-      const dbConfig = await this.models.PaymentGatewayConfig.findByPk('payu').catch(() => null);
-      if (dbConfig || envCfg.key) {
-        const allowProd = String(process.env.ALLOW_PROD_PAYMENTS || '').toLowerCase() === 'true';
-        const rawMode = (dbConfig?.mode || envCfg.mode || (allowProd && process.env.NODE_ENV === 'production' ? 'production' : 'test')).toLowerCase();
-        const mode = allowProd && rawMode === 'production' ? 'production' : 'test';
-        const isProd = mode === 'production';
-
-        const activeCreds = isProd
-          ? dbConfig?.productionCredentials || dbConfig?.credentials
-          : dbConfig?.testCredentials || dbConfig?.credentials;
-
-        const key =
-          activeCreds?.merchantKey ||
-          activeCreds?.key ||
-          (isProd ? process.env.PAYU_MERCHANT_KEY_PROD : process.env.PAYU_MERCHANT_KEY_TEST) ||
-          envCfg.key ||
-          (!isProd ? process.env.PAYU_MERCHANT_KEY || '' : '');
-
-        const salt =
-          activeCreds?.merchantSalt ||
-          activeCreds?.salt ||
-          (isProd ? process.env.PAYU_MERCHANT_SALT_PROD : process.env.PAYU_MERCHANT_SALT_TEST) ||
-          envCfg.salt ||
-          (!isProd ? process.env.PAYU_MERCHANT_SALT || '' : '');
-
-        if (!key || !salt) {
-          throw new Error(`PayU ${mode} credentials are not configured.`);
-        }
-
-        let baseUrl = activeCreds?.baseUrl;
-        if (!baseUrl || (!isProd && baseUrl.includes('secure.payu.in')) || (isProd && baseUrl.includes('test.payu.in'))) {
-          baseUrl = isProd ? 'https://secure.payu.in' : 'https://test.payu.in';
-        }
-        baseUrl = baseUrl.replace(/\/_payment\/?$/, '').replace(/\/+$/, '');
-
-        const verifyApiUrl = isProd
-          ? 'https://info.payu.in/merchant/postservice.php?form=2'
-          : 'https://test.payu.in/merchant/postservice.php?form=2';
-
-        return {
-          ...envCfg,
-          key,
-          salt,
-          mode,
-          baseUrl,
-          verifyApiUrl,
-          successUrl: envCfg.successUrl || process.env.PAYU_SUCCESS_URL || 'http://localhost:8080/data/ev/payu/success',
-          failureUrl: envCfg.failureUrl || process.env.PAYU_FAILURE_URL || 'http://localhost:8080/data/ev/payu/failure',
-        };
-      }
-    } catch (err) {
-      if (envCfg.key && envCfg.salt) return envCfg;
-      throw err;
-    }
-
-    if (!envCfg.key || !envCfg.salt) {
-      throw new Error('PayU credentials are not configured.');
-    }
-    return envCfg;
+    const dbConfig = await this.models.PaymentGatewayConfig?.findByPk('payu').catch(() => null);
+    return getPayUConfig(process.env, dbConfig);
   }
 
   async initiatePayment(params) {
@@ -255,48 +189,39 @@ export class JigroPayProvider {
   }
 
   async resolveConfig() {
-    try {
-      const dbConfig = await this.models.PaymentGatewayConfig.findByPk('jigropay').catch(() => null);
-      if (dbConfig) {
-        const mode = (dbConfig.mode || 'test').toLowerCase();
-        const isProd = mode === 'production';
-        const activeCreds = isProd
-          ? dbConfig.productionCredentials || dbConfig.credentials
-          : dbConfig.testCredentials || dbConfig.credentials;
-
-        let baseUrl = activeCreds?.baseUrl || 'https://api.jigropay.com';
-        if (baseUrl.includes('jigropay.in') || !baseUrl.includes('api.')) {
-          baseUrl = 'https://api.jigropay.com';
-        }
-        baseUrl = baseUrl.replace(/\/+$/, '');
-
-        const memberCode = activeCreds?.memberCode || process.env.JIGROPAY_MEMBER_CODE || '';
-        const apiKey = activeCreds?.apiKey || process.env.JIGROPAY_API_KEY || '';
-        const secretKey = activeCreds?.secretKey || process.env.JIGROPAY_SECRET_KEY || '';
-
-        return { memberCode, apiKey, secretKey, baseUrl, mode };
-      }
-    } catch {
-      // Fallback to env
-    }
-    const isProd = process.env.NODE_ENV === 'production';
+    const dbConfig = await this.models.PaymentGatewayConfig?.findByPk('jigropay').catch(() => null);
+    const mode = /^(production|prod|live)$/i.test(process.env.JIGROPAY_MODE || dbConfig?.mode)
+      ? 'production' : 'test';
+    const dbMode = /^(production|prod|live)$/i.test(dbConfig?.mode) ? 'production' : 'test';
+    const modeCredentials = mode === 'production' ? dbConfig?.productionCredentials : dbConfig?.testCredentials;
+    const credentials = modeCredentials || (dbMode === mode ? dbConfig?.credentials : undefined);
+    const baseUrl = (credentials?.baseUrl || process.env.JIGROPAY_BASE_URL || 'https://api.jigropay.com').replace(/\/+$/, '');
     return {
-      memberCode: process.env.JIGROPAY_MEMBER_CODE || '',
-      apiKey: process.env.JIGROPAY_API_KEY || '',
-      secretKey: process.env.JIGROPAY_SECRET_KEY || '',
-      baseUrl: process.env.JIGROPAY_BASE_URL || 'https://api.jigropay.com',
-      mode: isProd ? 'production' : 'test',
+      mode,
+      baseUrl,
+      memberCode: credentials?.memberCode || process.env.JIGROPAY_MEMBER_CODE || '',
+      apiKey: credentials?.apiKey || (mode === 'production' && process.env.JIGROPAY_API_KEY_PROD) || process.env.JIGROPAY_API_KEY || '',
+      secretKey: credentials?.secretKey || (mode === 'production' && process.env.JIGROPAY_SECRET_KEY_PROD) || process.env.JIGROPAY_SECRET_KEY || '',
     };
   }
 
   async getAuthToken(cfg) {
-    if (isSafeTestMode()) {
-      logSafeMode('JigroPay Auth/GenerateToken', maskToken(cfg?.memberCode || 'member'), `mode=${cfg?.mode || 'test'}`);
-      return 'safe-mode-jigropay-token';
+    const url = new URL(cfg.baseUrl);
+    if (url.protocol !== 'https:' || url.username || url.password) {
+      throw new Error('JigroPay requires an HTTPS endpoint without embedded credentials');
+    }
+    if (String(process.env.ALLOW_PROD_PAYMENTS).toLowerCase() !== 'true' &&
+        (cfg.mode === 'production' || /^(prod|live)\./i.test(url.hostname) || /\/prod(?:\/|$)/i.test(url.pathname))) {
+      throw new Error('JigroPay production endpoint is blocked by ALLOW_PROD_PAYMENTS');
+    }
+    if (!cfg.memberCode || !cfg.apiKey) {
+      throw new Error(`JigroPay ${cfg.mode} credentials missing: member code or API key`);
     }
     try {
       const res = await this.fetchFn(`${cfg.baseUrl}/api/Auth/GenerateToken`, {
         method: 'POST',
+        redirect: 'error',
+        signal: AbortSignal.timeout(10_000),
         headers: { accept: '*/*', 'Content-Type': 'application/json' },
         body: JSON.stringify({ memberCode: cfg.memberCode, apiKey: cfg.apiKey }),
       });
@@ -323,37 +248,29 @@ export class JigroPayProvider {
     const txnid = `JGP${crypto.randomUUID().replace(/-/g, '').slice(0, 16)}`;
     const amountNum = Math.round(amount);
 
-    let payInData;
-    if (isSafeTestMode()) {
-      logSafeMode('JigroPay PayIn/Create', maskEmail(params.email) !== '***' ? maskEmail(params.email) : maskPhone(params.phone), `txnid=${txnid}, amount=${amountNum}`);
-      payInData = {
-        isSuccess: true,
-        safeMode: true,
-        data: { paymentLink: `${cfg.baseUrl}/safe-mode/pay/${txnid}`, orderId: txnid },
-      };
-    } else {
-      const token = await this.getAuthToken(cfg);
-      const payInRes = await this.fetchFn(`${cfg.baseUrl}/api/PayIn/Create`, {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${token}`,
-          'Content-Type': 'application/json',
-          MemberCode: cfg.memberCode,
-          ApiSecretKey: cfg.secretKey,
-        },
-        body: JSON.stringify({
-          txnId: txnid,
-          name: params.firstname || 'User',
-          amount: amountNum,
-          mobileNo: params.phone || '9876543210',
-          emailAddress: params.email || 'user@example.com',
-          remark: params.productinfo || 'EV Wallet Top-Up',
-        }),
-      });
-      payInData = await payInRes.json();
-      if (payInData && payInData.isSuccess === false) {
-        throw new Error(payInData.message || 'JigroPay payment creation failed');
-      }
+    const token = await this.getAuthToken(cfg);
+    const payInRes = await this.fetchFn(`${cfg.baseUrl}/api/PayIn/Create`, {
+      method: 'POST',
+      redirect: 'error',
+      signal: AbortSignal.timeout(10_000),
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json',
+        MemberCode: cfg.memberCode,
+        ApiSecretKey: cfg.secretKey,
+      },
+      body: JSON.stringify({
+        txnId: txnid,
+        name: params.firstname || 'User',
+        amount: amountNum,
+        mobileNo: params.phone || '9876543210',
+        emailAddress: params.email || 'user@example.com',
+        remark: params.productinfo || 'EV Wallet Top-Up',
+      }),
+    });
+    const payInData = await payInRes.json();
+    if (payInData && payInData.isSuccess === false) {
+      throw new Error(payInData.message || 'JigroPay payment creation failed');
     }
 
     await this.models.WalletTopUp.create({

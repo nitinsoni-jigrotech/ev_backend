@@ -284,7 +284,7 @@ describe('Phase 6 Group B: Payment Test-Mode Guard, PayU E2E, Payouts & Money Pa
                 [var1]: {
                   status: var1 === topUpRow?.id ? 'success' : 'failure',
                   mihpayid: 'MIH-VERIFY-777',
-                  amount: '250.00',
+                  amt: Number(topUpsMap.get(var1)?.amount || 0).toFixed(2),
                   error_Message: var1 === topUpRow?.id ? '' : 'Bank Declined',
                 },
               },
@@ -393,7 +393,18 @@ describe('Phase 6 Group B: Payment Test-Mode Guard, PayU E2E, Payouts & Money Pa
       // 6. Failure redirect updates failed top-up, never credits wallet
       const init2 = await svc.initiatePayU('ev-1', { amount: 150 });
       const failRedirect = await requestApp(app, 'POST', '/data/ev/payu/failure', {
-        body: { txnid: init2.topUpId, status: 'failure', error_Message: 'User cancelled' },
+        body: {
+          txnid: init2.topUpId,
+          status: 'failure',
+          error_Message: 'User cancelled',
+          amount: init2.amount,
+          productinfo: init2.sdkData.productInfo,
+          firstname: init2.sdkData.firstName,
+          email: init2.sdkData.email,
+          hash: crypto.createHash('sha512').update(
+            `TEST_PAYU_SALT_DEV_VALUE_32CH|failure|||||||||||${init2.sdkData.email}|${init2.sdkData.firstName}|${init2.sdkData.productInfo}|${init2.amount}|${init2.topUpId}|TEST_PAYU_KEY_DEV`,
+          ).digest('hex'),
+        },
       });
       assert.equal(failRedirect.status, 200);
       assert.match(String(failRedirect.text || ''), /window\.PayU\.close|Payment Failed/i);

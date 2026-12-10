@@ -44,7 +44,7 @@ describe('Part 0: db:refresh safety guards & SAFE_TEST_MODE=true', () => {
     assert.equal(valid.target.targetDb, 'jakhar_ev_new');
   });
 
-  it('suppresses real SMS, Email, FCM, JigroPay & PayU outbound HTTP in SAFE_TEST_MODE=true with masked logs', async () => {
+  it('suppresses real SMS, email, FCM and payouts while allowing test payment calls', async () => {
     process.env.SAFE_TEST_MODE = 'true';
     process.env.SMS_API_KEY = 'real_key_should_not_fire';
     process.env.EMAIL_USER = 'real@example.com';
@@ -53,10 +53,12 @@ describe('Part 0: db:refresh safety guards & SAFE_TEST_MODE=true', () => {
     const logs = [];
     const origInfo = console.info;
     console.info = (...args) => logs.push(args.join(' '));
-    let fetchCalled = false;
-    const mockFetch = async () => {
-      fetchCalled = true;
-      throw new Error('Should never fetch in SAFE_TEST_MODE');
+    const urls = [];
+    const mockFetch = async (url) => {
+      urls.push(url);
+      return { ok: true, json: async () => url.includes('jigropay')
+        ? { token: 'jigro-test-token' }
+        : { status: 0, transaction_details: {} } };
     };
 
     try {
@@ -74,17 +76,31 @@ describe('Part 0: db:refresh safety guards & SAFE_TEST_MODE=true', () => {
       assert.equal(fcmRes.safeMode, true);
 
       const jgp = new JigroPayProvider({ fetch: mockFetch });
-      const tok = await jgp.getAuthToken({ memberCode: 'MEM12345678', mode: 'test' });
-      assert.equal(tok, 'safe-mode-jigropay-token');
+      const tok = await jgp.getAuthToken({
+        memberCode: 'test-member', apiKey: 'test-api-key',
+        mode: 'test', baseUrl: 'https://uat.jigropay.example',
+      });
+      assert.equal(tok, 'jigro-test-token');
+      await assert.rejects(jgp.getAuthToken({
+        memberCode: 'test-member', apiKey: 'test-api-key',
+        mode: 'test', baseUrl: 'https://prod.jigropay.example',
+      }), /blocked by ALLOW_PROD_PAYMENTS/);
 
       const payuSvc = new PayUFinanceService({
         fetch: mockFetch,
+        payuProvider: { id: 'payu', resolveConfig: async () => ({
+          key: 'test-key', salt: 'test-salt', verifyApiUrl: 'https://test.payu.in/merchant/postservice.php?form=2',
+        }) },
         logger: { info: (...a) => logs.push(a.join(' ')), warn: () => {}, error: () => {} },
       });
       const verRes = await payuSvc.verifyPayUTopUp('wtu_safe_mode_test_1234');
-      assert.equal(verRes.safeMode, true);
+      assert.equal(verRes.payuResponse.status, 0);
+      await payuSvc.getPayoutBalance();
 
-      assert.equal(fetchCalled, false);
+      assert.deepEqual(urls, [
+        'https://uat.jigropay.example/api/Auth/GenerateToken',
+        'https://test.payu.in/merchant/postservice.php?form=2',
+      ]);
       const joined = logs.join('\n');
       assert.match(joined, /\[SAFE_MODE\] would send SMS to 98\*\*\*\*\*\*10/);
       assert.match(joined, /\[SAFE_MODE\] would send Email to d\*\*\*@example\.com/);

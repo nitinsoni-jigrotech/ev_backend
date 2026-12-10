@@ -34,7 +34,8 @@ import {
 import { MemoryCache, RedisCache } from './utils/cache.js';
 import { createLogger } from './utils/logger.js';
 import { OCPPValidator } from './utils/ocppValidator.js';
-import { validatePaymentEnvironmentOnStartup } from './utils/payu.js';
+import { logPayUConfigDiagnostics, validatePaymentEnvironmentOnStartup } from './utils/payu.js';
+import { isSafeTestMode } from './utils/safeMode.js';
 import { initFirebase } from './utils/firebase.js';
 import { LocalStorage } from './utils/storage.js';
 import {
@@ -113,7 +114,11 @@ export class CitrineExpressServer {
     this.models = this.options.models || createJakharModels(this.logger);
     this.repositories = this.options.repositories || new RepositoryStore(this.logger);
     const gatewayRows = await this.models?.PaymentGatewayConfig?.findAll?.().catch(() => []);
-    validatePaymentEnvironmentOnStartup({ log: this.logger, env: process.env, dbConfigs: gatewayRows });
+    const { allowProd } = validatePaymentEnvironmentOnStartup({ log: this.logger, env: process.env, dbConfigs: gatewayRows });
+    logPayUConfigDiagnostics(this.logger, process.env, gatewayRows);
+    this.logger.info?.(
+      `[PAYMENTS] SAFE_TEST_MODE=${isSafeTestMode()} blocked by safe mode: ${isSafeTestMode() ? 'real SMS, email, FCM push, payout calls' : 'none'}; allowed by safe mode: PayU test initiate, verify_payment, hash, webhooks, JigroPay test calls; production payment endpoints: ${allowProd ? 'allowed' : 'blocked'}`,
+    );
 
     const fileStorage = new LocalStorage(
       this.bootstrapConfig?.fileAccess?.local?.defaultFilePath || path.resolve(process.cwd(), 'data'),

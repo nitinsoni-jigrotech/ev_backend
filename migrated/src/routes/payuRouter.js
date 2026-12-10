@@ -1,4 +1,5 @@
 import path from 'node:path';
+import { queryOne } from '../db/index.js';
 import express from 'express';
 import { isElevatedRole, isOwnershipChecksEnabled } from '../config/index.js';
 import { validateSchema } from '../middleware/validate.js';
@@ -64,7 +65,9 @@ export function createPayuRouter(container) {
     '/data/ev/payu/verify/:txnid',
     asyncHandler(async (req, res) => {
       if (isOwnershipChecksEnabled()) {
-        const topUp = await models.WalletTopUp.findByPk(req.params.txnid).catch(() => null);
+        const topUp = req.params.txnid.startsWith('bkp')
+          ? await queryOne('SELECT "userId" FROM "Payments" WHERE "id" = $1', [req.params.txnid])
+          : await models.WalletTopUp.findByPk(req.params.txnid).catch(() => null);
         const caller = resolveCallerUserId(req);
         if (topUp && caller && topUp.userId && String(topUp.userId) !== String(caller) && !isElevatedRole(req)) {
           return res.status(403).json({ success: false, message: 'Forbidden' });
@@ -197,8 +200,10 @@ export function createPayuRouter(container) {
   router.post('/data/ev/jigropay/verify/:txnid', handleJigroPayVerify);
 
   const reconcileHandler = asyncHandler(async (_req, res) => {
-    const out = await payuFinanceService.reconcilePendingTopUps();
-    return res.json(out);
+    const [out, bookings] = await Promise.all([
+      payuFinanceService.reconcilePendingTopUps(), payuFinanceService.reconcilePendingBookingPayments?.(),
+    ]);
+    return res.json(bookings?.count ? { ...out, bookingPayments: bookings } : out);
   });
   router.get('/data/ev/payment/cron/reconcile-pending', reconcileHandler);
   router.post('/data/ev/payment/cron/reconcile-pending', reconcileHandler);

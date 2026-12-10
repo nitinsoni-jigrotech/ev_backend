@@ -258,7 +258,14 @@ export function createEvRouter(container) {
   router.put('/data/ev/bookings/:id/cancel', asyncHandler(async (req, res) => res.json(await evBookingService.cancelBooking(req.params.id, resolveCallerUserId(req), req))));
   router.post('/data/ev/bookings/:id/cancel', asyncHandler(async (req, res) => res.json(await evBookingService.cancelBooking(req.params.id, resolveCallerUserId(req), req))));
   router.post('/data/ev/bookings/:id/rebook', asyncHandler(async (req, res) => res.json(await evBookingService.rebookBooking(requireUserId(req), req.params.id, req.body || {}, req))));
-  router.post('/data/ev/bookings/:id/pay', asyncHandler(async (req, res) => res.json(await evBookingService.payBooking(requireUserId(req), req.params.id, req.body || {}, req))));
+  router.post('/data/ev/bookings/:id/pay', asyncHandler(async (req, res) => {
+    const caller = requireUserId(req);
+    if (req.body?.method === 'payu') {
+      const checkout = await container.payuFinanceService.initiateBookingPayU(caller, req.params.id, req.body);
+      return res.json(GlobalResponse.success('PayU checkout initiated', checkout));
+    }
+    return res.json(await evBookingService.payBooking(caller, req.params.id, req.body || {}, req));
+  }));
 
   // Sessions & Live Charging
   router.get('/data/ev/sessions/:id/completed-summary', asyncHandler(async (req, res) => res.json(await evBookingService.getSessionCompletedSummary(req.params.id, resolveCallerUserId(req), req))));

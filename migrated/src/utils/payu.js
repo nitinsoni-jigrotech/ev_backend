@@ -116,43 +116,82 @@ export function validatePaymentEnvironmentOnStartup({ log = console, env = proce
   return { allowProd, violations };
 }
 
-export function getPayUConfig(env = process.env) {
+export function getPayUConfig(env = process.env, dbConfig) {
   const allowProd = String(env.ALLOW_PROD_PAYMENTS || '').toLowerCase() === 'true';
   const envModeRaw = (
     env.PAYU_MODE ||
     env.PAYU_ENVIRONMENT ||
+    dbConfig?.mode ||
     (allowProd && env.NODE_ENV === 'production' ? 'production' : 'test')
   ).toLowerCase();
 
-  const mode = allowProd && envModeRaw === 'production' ? 'production' : 'test';
-  const key =
-    (mode === 'production'
-      ? env.PAYU_MERCHANT_KEY_PROD || env.PAYU_MERCHANT_KEY
-      : env.PAYU_MERCHANT_KEY_TEST || env.PAYU_MERCHANT_KEY) || '';
-  const salt =
-    (mode === 'production'
-      ? env.PAYU_MERCHANT_SALT_PROD || env.PAYU_MERCHANT_SALT
-      : env.PAYU_MERCHANT_SALT_TEST || env.PAYU_MERCHANT_SALT) || '';
+  const mode = allowProd && /^(production|prod|live)$/.test(envModeRaw) ? 'production' : 'test';
+  const modeCredentials = mode === 'production' ? dbConfig?.productionCredentials : dbConfig?.testCredentials;
+  const dbMode = /^(production|prod|live)$/i.test(dbConfig?.mode) ? 'production' : 'test';
+  const credentials = modeCredentials || (dbMode === mode ? dbConfig?.credentials : undefined);
+  const suffix = mode === 'production' ? 'PROD' : 'TEST';
+  const key = credentials?.merchantKey || credentials?.key || env[`PAYU_MERCHANT_KEY_${suffix}`] || env.PAYU_MERCHANT_KEY;
+  const salt = credentials?.merchantSalt || credentials?.salt || env[`PAYU_MERCHANT_SALT_${suffix}`] || env.PAYU_MERCHANT_SALT;
 
   if (!key || !salt) {
     throw new Error(
-      `PayU ${mode} credentials are not configured. Set PAYU_MERCHANT_KEY_${mode.toUpperCase()} and PAYU_MERCHANT_SALT_${mode.toUpperCase()} in .env`,
+      `PayU ${mode} credentials missing: ${[!key && `PAYU_MERCHANT_KEY_${suffix}`, !salt && `PAYU_MERCHANT_SALT_${suffix}`].filter(Boolean).join(', ')} (environment or PaymentGatewayConfigs)`,
     );
   }
+  if (mode === 'test' && (isKnownProdKey(key) || isKnownProdSalt(salt))) {
+    throw new Error('PayU test credential mismatch: production key or salt selected');
+  }
 
+  const callbackBase = (env.PUBLIC_API_URL || env.BACKEND_URL || `http://localhost:${env.PORT || 9080}`).replace(/\/+$/, '');
   return {
     mode,
     key,
     salt,
     baseUrl: mode === 'production' ? 'https://secure.payu.in' : 'https://test.payu.in',
-    successUrl: env.PAYU_SUCCESS_URL || 'http://localhost:8080/data/ev/payu/success',
-    failureUrl: env.PAYU_FAILURE_URL || 'http://localhost:8080/data/ev/payu/failure',
-    webhookUrl: env.PAYU_WEBHOOK_URL,
+    successUrl: env.PAYU_SUCCESS_URL || `${callbackBase}/data/ev/payu/success`,
+    failureUrl: env.PAYU_FAILURE_URL || `${callbackBase}/data/ev/payu/failure`,
+    webhookUrl: env.PAYU_WEBHOOK_URL || `${callbackBase}/data/ev/payu/webhook`,
     verifyApiUrl:
       mode === 'production'
         ? 'https://info.payu.in/merchant/postservice.php?form=2'
         : 'https://test.payu.in/merchant/postservice.php?form=2',
   };
+}
+
+export function logPayUConfigDiagnostics(log, env, dbConfigs) {
+  try {
+    const cfg = getPayUConfig(env, dbConfigs?.find((row) => row.id === 'payu'));
+    const port = String(env.PORT || 9080);
+    for (const [name, value] of Object.entries({
+      PUBLIC_API_URL: env.PUBLIC_API_URL,
+      BACKEND_URL: env.BACKEND_URL,
+      PAYU_SUCCESS_URL: cfg.successUrl,
+      PAYU_FAILURE_URL: cfg.failureUrl,
+      PAYU_WEBHOOK_URL: cfg.webhookUrl,
+    })) {
+      if (!value) continue;
+      try {
+        const url = new URL(value);
+        if (!['http:', 'https:'].includes(url.protocol)) throw new Error();
+        if (['localhost', '127.0.0.1', '[::1]'].includes(url.hostname) && url.port !== port) {
+          log.warn?.(`[PayU] ${name} port mismatch (expected API port ${port})`);
+        }
+      } catch {
+        log.warn?.(`[PayU] ${name} must be an absolute HTTP(S) URL`);
+      }
+    }
+    for (const [name, expected] of Object.entries({
+      PAYU_BASE_URL: cfg.baseUrl,
+      PAYU_VERIFY_URL: cfg.verifyApiUrl,
+      PAYU_VERIFY_API_URL: cfg.verifyApiUrl,
+    })) {
+      if (env[name] && env[name].replace(/\/+$/, '') !== expected) {
+        log.warn?.(`[PayU] ${name} differs from the configured ${cfg.mode} endpoint (${expected})`);
+      }
+    }
+  } catch (error) {
+    log.warn?.(`[PayU] ${error.message}`);
+  }
 }
 
 export function validatePayUConfigOnStartup(log = console, env = process.env, dbConfigs = []) {
@@ -249,12 +288,16 @@ export function verifyPayUResponseHash(
     amount,
     txnid,
     key,
+    additionalCharges,
+    splitInfo,
   },
 ) {
   if (typeof receivedHash !== 'string' || !/^[0-9a-fA-F]{128}$/.test(receivedHash)) {
     return false;
   }
-  const hashString = `${salt}|${status}||||||${udf5}|${udf4}|${udf3}|${udf2}|${udf1}|${email}|${firstname}|${productinfo}|${amount}|${txnid}|${key}`;
+  const prefix = additionalCharges == null || additionalCharges === '' ? '' : `${additionalCharges}|`;
+  const split = splitInfo == null || splitInfo === '' ? '' : `${splitInfo}|`;
+  const hashString = `${prefix}${salt}|${status}|${split}|||||${udf5}|${udf4}|${udf3}|${udf2}|${udf1}|${email}|${firstname}|${productinfo}|${amount}|${txnid}|${key}`;
   const computed = sha512(hashString);
   return crypto.timingSafeEqual(
     Buffer.from(computed, 'hex'),
@@ -263,8 +306,8 @@ export function verifyPayUResponseHash(
 }
 
 export function mapPayUStatusToTopUp(payuStatus) {
-  const s = String(payuStatus || '').toLowerCase();
+  const s = String(payuStatus || '').trim().toLowerCase();
   if (s === 'success') return 'success';
-  if (s === 'pending' || s === 'not found' || s === 'not_found' || s === 'notfound') return 'pending';
-  return 'failed';
+  if (s === 'failure' || s === 'failed' || s === 'usercancelled') return 'failed';
+  return 'pending';
 }
