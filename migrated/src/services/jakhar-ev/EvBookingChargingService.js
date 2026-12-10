@@ -1,9 +1,13 @@
 import crypto from 'node:crypto';
+import { setTimeout as delay } from 'node:timers/promises';
 import { OCPP_CallAction, OCPPVersion } from '../../config/constants.js';
 import { isElevatedRole, isOwnershipChecksEnabled } from '../../config/index.js';
 import { query, queryAll, queryOne, withTransaction } from '../../db/index.js';
 import { createJakharModels } from '../../models/index.js';
 import { sendPushNotification } from '../../utils/firebase.js';
+import { liveSessionEmitter } from '../../utils/validation.js';
+import { CacheNamespace } from '../../utils/cache.js';
+import { createIdentifier } from '../core-ocpp/base.js';
 import { calculateSessionFinancials, resolveCommissionAndFeeRates } from '../jakhar-finance/financialUtils.js';
 import { InvoiceService } from '../jakhar-finance/InvoiceService.js';
 import {
@@ -361,10 +365,13 @@ export class EvBookingChargingService {
   constructor(deps = {}) {
     this.models = deps.models || createJakharModels(deps.logger || console);
     this.invoiceService = deps.invoiceService || new InvoiceService({ models: this.models, logger: deps.logger });
-    this.ocppModule = deps.ocppModule || null;
-    this.liveSessionEmitter = deps.liveSessionEmitter || null;
+    this.ocppSender = deps.ocppSender || deps.ocppModule || null;
+    this.ocppRouter = deps.ocppRouter;
+    this.smartCharging = deps.smartCharging;
+    this.cache = deps.cache;
+    this.liveSessionEmitter = deps.liveSessionEmitter || liveSessionEmitter;
     this.sendPushNotificationFn = deps.sendPushNotification || sendPushNotification;
-    this.broadcastLiveChargingFn = deps.broadcastLiveCharging || (async () => {});
+    this.broadcastLiveChargingFn = deps.broadcastLiveCharging || (async (sessionId) => this.liveSessionEmitter.emitSessionUpdate({ sessionId }));
     this.logger = deps.logger || console;
   }
 
@@ -897,6 +904,51 @@ export class EvBookingChargingService {
     return b.chargerId;
   }
 
+  async resolveOcppTarget(booking) {
+    const name = await this._resolveOcppConnectionName(booking);
+    if (!name) throw new Error('Charger connection identifier missing');
+    const station = await queryOne(
+      `SELECT "tenantId", "protocol" FROM "ChargingStations" WHERE "ocppConnectionName" = $1 LIMIT 1`, [name],
+    );
+    if (!station) throw new Error(`Charger not registered: ${name}`);
+    const tenantId = station.tenantId ?? 1;
+    const identifier = createIdentifier(tenantId, name);
+    const cached = await this.cache?.get(identifier, CacheNamespace.Connections);
+    if (this.cache && !cached) throw new Error(`Charger not connected: ${identifier}`);
+    const connection = typeof cached === 'string' ? JSON.parse(cached) : cached;
+    return { name, tenantId, protocol: connection?.protocol || station.protocol || OCPPVersion.OCPP1_6 };
+  }
+
+  async sendChargingCommand(target, action, payload, sender = this.ocppSender) {
+    const { name, tenantId, protocol } = target;
+    const correlationId = crypto.randomUUID();
+    try {
+      if (!sender?.sendCall || this.ocppRouter?.hasCommandConsumer(tenantId, name) === false) {
+        throw new Error('No RabbitMQ consumer for charger commands');
+      }
+      const queued = await sender.sendCall(name, tenantId, protocol, action, payload, undefined, correlationId);
+      if (!queued?.success) throw new Error(typeof queued?.payload === 'string' ? queued.payload : 'OCPP command was not published');
+
+      if (!this.cache) return;
+      const deadline = Date.now() + Math.min(14, sender.config?.maxCallLengthSeconds || 14) * 1000;
+      while (Date.now() < deadline) {
+        const response = await this.cache.get(correlationId, name);
+        if (response != null) {
+          const confirmation = typeof response === 'string' ? JSON.parse(response) : response;
+          if (confirmation.status && !['Accepted', 'Scheduled'].includes(confirmation.status)) {
+            throw new Error(`Charger rejected command: ${confirmation.status}`);
+          }
+          return confirmation;
+        }
+        await delay(100);
+      }
+      throw new Error(`Charger command timed out waiting for ${action} confirmation`);
+    } catch (error) {
+      this.logger.warn?.(`[OCPP] tenant=${tenantId} charger=${name} action=${action} id=${correlationId} reason=${error.message}`);
+      throw error;
+    }
+  }
+
   async _resolveNumericConnectorId(b) {
     if (!b.connectorId) return 1;
     const raw = String(b.connectorId).trim();
@@ -1113,7 +1165,7 @@ export class EvBookingChargingService {
       stationId,
       chargerId,
       connectorId: booking.connectorId,
-      startTime: new Date(booking.startTime).toISOString(),
+      startTime: new Date(booking.startTime || start).toISOString(),
       amount: booking.amount || 0,
       status: booking.status,
     });
@@ -1567,7 +1619,7 @@ export class EvBookingChargingService {
     if (['completed', 'cancelled'].includes(b.status)) {
       throw new EvBookingError('This booking can no longer be charged', 400);
     }
-    if (b.status === 'active' || b.isLive) {
+    if (['starting', 'active', 'stopping'].includes(b.status) || b.isLive) {
       throw new EvBookingError('Charging is already in progress', 409);
     }
     if (b.paymentStatus !== 'completed') {
@@ -1575,59 +1627,50 @@ export class EvBookingChargingService {
     }
 
     const connErr = await this._verifyChargerConnected(b);
-    if (connErr) throw new EvBookingError(`Cannot start charging: ${connErr}`, 400);
+    if (connErr) {
+      this.logger.warn?.(`[OCPP] booking=${b.id} reason=${connErr}`);
+      throw new EvBookingError(`Cannot start charging: ${connErr}`, 400);
+    }
 
     const claim = await query(
-      `UPDATE "Bookings" SET "status" = 'starting', "updatedAt" = NOW() WHERE "id" = $1 AND "status" = $2`,
+      `UPDATE "Bookings"
+       SET "status" = 'starting', "isLive" = true, "isPaused" = false, "startTime" = NOW(),
+           "initialBattery" = COALESCE("initialBattery", "chargePercent", 0), "updatedAt" = NOW()
+       WHERE "id" = $1 AND "status" = $2 RETURNING *`,
       [b.id, b.status],
     );
     if (claim.rowCount === 0) {
       throw new EvBookingError('Charging is already starting or in progress', 409);
     }
 
-    const ocppConnectionName = await this._resolveOcppConnectionName(b);
-    if (ocppConnectionName && this.ocppModule?.sendCall) {
-      const evseId = await this._resolveNumericConnectorId(b);
-      const idTokenVal = body.idToken || (b.userId ? `USR_${String(b.userId).replace(/[^a-zA-Z0-9]/g, '').slice(0, 15)}` : `BK_${String(b.id).replace(/[^a-zA-Z0-9]/g, '').slice(0, 15)}`);
-      const idTokenTypeVal = body.idTokenType || 'ISO14443';
+    if (this.ocppSender) {
       try {
-        const cs = await queryOne(`SELECT "protocol" FROM "ChargingStations" WHERE "ocppConnectionName" = $1`, [ocppConnectionName]).catch(() => null);
-        const protocol = String(cs?.protocol || 'ocpp1.6');
-        let conf;
-        if (protocol.includes('1.6')) {
-          conf = await this.ocppModule.sendCall(ocppConnectionName, 1, OCPPVersion.OCPP1_6, OCPP_CallAction.RemoteStartTransaction, {
-            connectorId: evseId,
-            idTag: idTokenVal,
-          });
-          if (conf && (conf.status === 'Rejected' || conf.status === 'Unknown')) {
-            throw new Error(`Charger rejected start: ${conf.status}`);
-          }
+        const target = await this.resolveOcppTarget(b);
+        const evseId = await this._resolveNumericConnectorId(b);
+        const idToken = body.idToken || (b.userId ? `USR_${String(b.userId).replace(/[^a-zA-Z0-9]/g, '').slice(0, 15)}` : `BK_${String(b.id).replace(/[^a-zA-Z0-9]/g, '').slice(0, 15)}`);
+        if (target.protocol === OCPPVersion.OCPP1_6) {
+          await this.sendChargingCommand(target, OCPP_CallAction.RemoteStartTransaction, { connectorId: evseId, idTag: idToken });
         } else {
-          const remoteStartId = crypto.randomInt(1, 2147483647);
-          conf = await this.ocppModule.sendCall(ocppConnectionName, 1, OCPPVersion.OCPP2_0_1, OCPP_CallAction.RequestStartTransaction, {
-            remoteStartId,
+          await this.sendChargingCommand(target, OCPP_CallAction.RequestStartTransaction, {
+            remoteStartId: crypto.randomInt(1, 2147483647),
             evseId,
-            idToken: { idToken: idTokenVal, type: idTokenTypeVal },
+            idToken: { idToken, type: body.idTokenType || 'ISO14443' },
           });
-          if (conf && conf.status === 'Rejected') {
-            throw new Error(`Charger rejected start: ${conf.status}`);
-          }
         }
-      } catch (err) {
-        await query(`UPDATE "Bookings" SET "status" = 'cancelled', "isLive" = false WHERE "id" = $1`, [b.id]).catch(() => {});
-        throw new EvBookingError(`Charging request failed: ${err.message}`, 400);
+      } catch (error) {
+        this.logger.warn?.(`[OCPP START] booking=${b.id} reason=${error.message}`);
+        if (!error.message.includes('timed out')) {
+          await query(
+            `UPDATE "Bookings" SET "status" = $2, "isLive" = $3, "isPaused" = $4, "startTime" = $5, "initialBattery" = $6
+             WHERE "id" = $1 AND "status" = 'starting'`,
+            [b.id, b.status, Boolean(b.isLive), Boolean(b.isPaused), b.startTime, b.initialBattery],
+          );
+        }
+        throw new EvBookingError(`Charging request failed: ${error.message}`, 400);
       }
     }
 
-    const updated = await this.models.Booking.updateByPk(b.id, {
-      status: 'starting',
-      isLive: true,
-      isPaused: false,
-      startTime: b.status === 'starting' || b.status === 'active' ? b.startTime : new Date(),
-      initialBattery: b.initialBattery ?? b.chargePercent ?? 0,
-      updatedAt: new Date(),
-    });
-
+    const updated = await this.models.Booking.findByPk(b.id) || claim.rows?.[0];
     const [station, vehicle] = await Promise.all([
       b.stationId ? this.models.Station.findByPk(b.stationId).catch(() => null) : null,
       b.vehicleId ? this.models.Vehicle.findByPk(b.vehicleId).catch(() => null) : null,
@@ -1699,6 +1742,20 @@ export class EvBookingChargingService {
       throw new EvBookingError('Booking is already active or no longer resumable', 409);
     }
 
+    if (this.smartCharging) {
+      try {
+        const target = await this.resolveOcppTarget(b);
+        const evseId = await this._resolveNumericConnectorId(b);
+        await this.sendChargingCommand(target, OCPP_CallAction.ClearChargingProfile,
+          target.protocol === OCPPVersion.OCPP1_6
+            ? { connectorId: evseId }
+            : { chargingProfileCriteria: { evseId } },
+          this.smartCharging,
+        );
+      } catch (error) {
+        this.logger.warn?.(`[OCPP RESUME] booking=${b.id} reason=${error.message}`);
+      }
+    }
     this.broadcastLiveChargingFn(b.id).catch(() => {});
     return { bookingId: b.id, isPaused: false };
   }
@@ -1722,11 +1779,38 @@ export class EvBookingChargingService {
 
     if (['active', 'starting', 'stopping'].includes(b.status)) {
       const claim = await query(
-        `UPDATE "Bookings" SET "status" = 'stopping', "updatedAt" = NOW() WHERE "id" = $1 AND "status" IN ('active', 'starting', 'stopping')`,
-        [b.id],
+        `UPDATE "Bookings" SET "status" = 'stopping', "updatedAt" = NOW()
+         WHERE "id" = $1 AND "status" = $2
+           AND ("status" <> 'stopping' OR "updatedAt" < NOW() - INTERVAL '8 seconds')`,
+        [b.id, b.status],
       );
       if (claim.rowCount === 0) {
         throw new EvBookingError('Charging session is already being stopped or is no longer active', 409);
+      }
+    }
+
+    if (this.ocppSender && ['active', 'starting', 'stopping'].includes(b.status)) {
+      const transaction = b.linkedTxDbId
+        ? await queryOne(`SELECT "transactionId" FROM "Transactions" WHERE "id" = $1 AND "isActive" = true`, [b.linkedTxDbId])
+        : null;
+      if (transaction?.transactionId) {
+        try {
+          const target = await this.resolveOcppTarget(b);
+          const isV16 = target.protocol === OCPPVersion.OCPP1_6;
+          const transactionId = isV16 ? Number(transaction.transactionId) : String(transaction.transactionId);
+          await this.sendChargingCommand(target,
+            isV16 ? OCPP_CallAction.RemoteStopTransaction : OCPP_CallAction.RequestStopTransaction,
+            { transactionId },
+          );
+          const current = await this.models.Booking.findByPk(b.id);
+          return { bookingId: b.id, status: current?.status || 'stopping' };
+        } catch (error) {
+          this.logger.warn?.(`[OCPP STOP] booking=${b.id} reason=${error.message}`);
+          if (!error.message.includes('timed out')) {
+            await query(`UPDATE "Bookings" SET "status" = $2 WHERE "id" = $1 AND "status" = 'stopping'`, [b.id, b.status]);
+          }
+          throw new EvBookingError(`Charging stop failed: ${error.message}`, 400);
+        }
       }
     }
 

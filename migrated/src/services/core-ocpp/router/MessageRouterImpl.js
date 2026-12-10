@@ -68,6 +68,10 @@ export class MessageRouterImpl extends AbstractMessageRouter {
     return next;
   }
 
+  hasCommandConsumer(tenantId, ocppConnectionName) {
+    return this._handler.hasConsumer?.(createIdentifier(tenantId, ocppConnectionName));
+  }
+
   async registerConnection(tenantId, ocppConnectionName, protocol) {
     const connectionIdentifier = createIdentifier(tenantId, ocppConnectionName);
     return this._withConnectionLock(connectionIdentifier, async () => {

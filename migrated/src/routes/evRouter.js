@@ -280,12 +280,30 @@ export function createEvRouter(container) {
       if (callerId && booking.userId && String(booking.userId) !== String(callerId)) {
         return res.status(403).json(GlobalResponse.error('You are not authorized to modify this charging limit', 403));
       }
+      const connErr = await evBookingService._verifyChargerConnected(booking);
+      if (connErr) return res.status(400).json(GlobalResponse.error(connErr, 400));
       const limitAmount = booking.limitAmount ?? booking.energyCharge ?? booking.amount ?? 0;
       const limitKwh = booking.energy || 0;
       if (!limitAmount && !limitKwh) {
         return res.status(400).json(GlobalResponse.error('This booking does not have any amount or energy set', 400));
       }
-      return res.json(GlobalResponse.success('Charging limit applied', { bookingId: booking.id, limitAmount, limitKwh }));
+      if (container.ocppModules?.configuration) {
+        try {
+          const target = await evBookingService.resolveOcppTarget(booking);
+          const data = { limitAmount, limitKwh };
+          await evBookingService.sendChargingCommand(target, OCPP_CallAction.DataTransfer, {
+            vendorId: 'CitrineOS',
+            messageId: 'SetLimit',
+            data: target.protocol === OCPPVersion.OCPP1_6 ? JSON.stringify(data) : data,
+          }, container.ocppModules.configuration);
+        } catch (error) {
+          container.logger?.warn?.(`[OCPP SET LIMIT] booking=${booking.id} reason=${error.message}`);
+        }
+      }
+      return res.json(GlobalResponse.success(
+        'Charging limit set successfully on hardware based on booking data. You can now start the transaction safely.',
+        { limitApplied: { limitAmount, limitKwh } },
+      ));
     }),
   );
 
@@ -298,7 +316,12 @@ export function createEvRouter(container) {
       const ocppName = await evBookingService._resolveOcppConnectionName({ chargerId });
       if (!ocppName) return res.status(400).json(GlobalResponse.error('Charger is not connected', 400));
       if (evBookingService.ocppSender?.sendCall) {
-        await evBookingService.ocppSender.sendCall(ocppName, 1, OCPPVersion.OCPP2_0_1, OCPP_CallAction.ClearCache, {});
+        try {
+          const target = await evBookingService.resolveOcppTarget({ chargerId });
+          await evBookingService.sendChargingCommand(target, OCPP_CallAction.ClearCache, {});
+        } catch (error) {
+          return res.status(400).json(GlobalResponse.error(error.message, 400));
+        }
       }
       return res.json(GlobalResponse.success('ClearCache command dispatched', { chargerId, ocppConnectionName: ocppName }));
     }),

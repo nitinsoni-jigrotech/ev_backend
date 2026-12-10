@@ -317,7 +317,7 @@ export class SmartChargingModule extends AbstractModule {
       await this.sendCall(
         ocppConnectionName,
         message.context.tenantId,
-        OCPPVersion.OCPP2_1,
+        message.protocol,
         OCPP_CallAction.GetChargingProfiles,
         {
           requestId: await this._idGenerator.generateRequestId(

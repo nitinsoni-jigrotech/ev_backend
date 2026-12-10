@@ -331,6 +331,12 @@ export class RabbitMqReceiver {
     });
   }
 
+  hasConsumer(identifier) {
+    return this._subscriptions.some((sub) =>
+      sub.identifier === identifier && this._consumedQueues.has(sub.queueName),
+    );
+  }
+
   async unsubscribe(identifier) {
     const matching = this._subscriptions.filter((sub) => sub.identifier === identifier);
     const remaining = this._subscriptions.filter((sub) => sub.identifier !== identifier);

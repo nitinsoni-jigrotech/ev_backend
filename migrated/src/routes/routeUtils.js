@@ -224,6 +224,9 @@ export function buildRouteContainer(deps = {}) {
     invoiceService,
     logger,
     ocppSender: deps.ocppSender,
+    ocppRouter: deps.ocppRouter,
+    smartCharging: deps.ocppModules?.smartcharging,
+    cache,
   });
   const evConsumerService = deps.evConsumerService || new EvConsumerService({
     models,

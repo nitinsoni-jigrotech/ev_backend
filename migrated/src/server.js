@@ -145,6 +145,9 @@ export class CitrineExpressServer {
     const amqpUrl = this.systemConfig?.util?.messageBroker?.amqp?.url;
     const amqpExchange = this.systemConfig?.util?.messageBroker?.amqp?.exchange || 'citrineos';
     if (amqpUrl && this.options.connectBroker !== false) {
+      const brokerUrl = new URL(amqpUrl);
+      const vhost = decodeURIComponent(brokerUrl.pathname.slice(1)) || '/';
+      this.logger.info?.(`[OCPP AMQP] broker=${brokerUrl.host} vhost=${vhost} exchange=${amqpExchange} commandQueue=rabbit_queue_<connection-identifier>`);
       this.connectionManager = new RabbitMQConnectionManager(
         this.systemConfig.maxReconnectDelay || 30,
         amqpUrl,
@@ -359,6 +362,7 @@ export class CitrineExpressServer {
       ocppModules: this.ocppModules,
       networkConnection: this.networkConnection,
       ocppSender: this.ocppModules.evdriver,
+      ocppRouter: this.router,
       systemConfig: fullSystemConfig,
     });
 
