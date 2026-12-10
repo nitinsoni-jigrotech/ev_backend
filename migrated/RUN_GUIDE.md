@@ -188,3 +188,34 @@ node tools/replay.mjs --file recordings/old-YYYY-MM-DD.ndjson
 ```
 - Replay automatic session tokens (`__TOKEN_*__`) aur `Idempotency-Key` map karega aur status, headers, aur JSON body diff karke `migrated/REPLAY_REPORT.md` generate karega.
 
+## Phase 8 payment and OCPP checks
+
+Run from `migrated` against a disposable restore of `jakhar_ev_new` with an isolated RabbitMQ vhost and exchange. Keep the protected old and copied databases outside test worker connection settings. The local listeners are HTTP 9080, OCPP 9081 and 9082, and optional TLS listeners 9443 and 9444.
+
+### PayU test checkout
+
+1. Set `SAFE_TEST_MODE=true`, `PAYU_MODE=test`, `ALLOW_PROD_PAYMENTS=false`, and `PAYOUT_ENABLED=false`. Set the test credential pair in the PayU gateway config or through `PAYU_MERCHANT_KEY_TEST` and `PAYU_MERCHANT_SALT_TEST`. Check the startup payment diagnostics.
+2. Sign in as an EV user. Start a wallet checkout with `POST /data/ev/payu/initiate` and `{"amount":25}`. Start a booking checkout on an unpaid booking with `POST /data/ev/bookings/<id>/pay` and `{"method":"payu"}`.
+3. POST the returned checkout fields to `https://test.payu.in/_payment` from a browser form. Use `merchantKey` as `key`, `transactionId` as `txnid`, `productInfo` as `productinfo`, `firstName` as `firstname`, and `hashMap.paymentHash` as `hash`. Pass `amount`, `email`, `phone`, `surl`, `furl`, and populated UDFs as returned. Complete or fail the payment with PayU's published test options. [PayU hosted checkout sandbox](https://docs.payu.in/docs/payu-hosted-checkout-test-integration)
+4. Call `GET /data/ev/payu/verify/<txnid>`. Check `WalletTopUps` and its ledger reference for a wallet transaction, or `Payments` and `Bookings.paymentStatus` for a booking. To trigger both scheduled payment jobs immediately, call `POST /data/ev/payment/cron/reconcile-pending`. The jobs process pending rows older than ten minutes every five minutes.
+
+For a local signed callback, save the checkout response as a private file. Use the test salt associated with that checkout in the current terminal. Run the tamper test before delivering success.
+
+```powershell
+node tools/payu-webhook.mjs checkout.json success http://localhost:9080/data/ev/payu/webhook --tamper
+node tools/payu-webhook.mjs checkout.json success http://localhost:9080/data/ev/payu/webhook --replay
+```
+
+For provider delivery, run `ngrok http 9080` or `cloudflared tunnel --url http://localhost:9080` and use the HTTPS URL for `PAYU_SUCCESS_URL`, `PAYU_FAILURE_URL`, and `PAYU_WEBHOOK_URL`, retaining their `/data/ev/payu/*` paths. Restart the clone worker and register the public webhook URL in the PayU test dashboard. The public callback URL needs to stay active for the duration of the checkout. Close the tunnel when the test ends.
+
+### OCPP simulator
+
+Use a registered charger connection name from your test clone. Choose an existing booking connector and specify its number with `OCPP_SIM_CONNECTOR` if it differs from 1. For Basic authentication use `OCPP_SIM_PASSWORD` in your terminal or pass the password as the fourth argument. Use `OCPP_SIM_URL` to choose the host, tenant path or `wss://` scheme. For a private TLS CA, set Node's `NODE_EXTRA_CA_CERTS` before launching the simulator.
+
+```powershell
+node tools/ocpp-sim.mjs 1.6 CHARGER_CONNECTION_NAME 9081
+node tools/ocpp-sim.mjs 2.0.1 CHARGER_CONNECTION_NAME 9081
+node tools/ocpp-sim.mjs 2.1 CHARGER_CONNECTION_NAME 9081
+```
+
+Create the booking from the EV API. Call set-limit, start, pause, resume and stop under `/data/ev/charging/<bookingId>`. Check live HTTP status at `/live` and the live WebSocket at `/socket?token=<EV-user-JWT>`. The simulator prints OCPP frames. The API log shows the matching command ID, and the final hardware event updates the booking, wallet and invoice.

@@ -1,5 +1,37 @@
 # Final Migration, Phase 6 & Phase 7 Verification Report (`migrated/`)
 
+## Phase 8 verification on 10 December 2026
+
+Phase 8 ran against disposable PostgreSQL restores from the Docker copy of `jakhar_ev_new` and isolated RabbitMQ vhosts. The native Windows PostgreSQL instance on 5432 served a different data directory. The initial native smoke tests used a temporary restore of its `citrine` database. Test mutations ran only on disposable restores.
+
+| Check | Verified result |
+| --- | --- |
+| Build checks | Lint passed for 186 JavaScript files. The full test suite on the Docker-backed environment passed 138 of 138 with no skips. |
+| PayU and wallet | PayU?s real sandbox accepted signed verification and confirmed hosted wallet and booking successes. Both success callbacks were delivered to the local clone from the sandbox browser flow. The live failure attempts stayed pending at the PayU 3-D Secure step. The clone suite verified failed, pending, not found and malformed gateway responses, tamper protection, callback replay, one wallet credit, one wallet debit, one cancellation refund and parallel idempotency. |
+| Payment schedule | Both five-minute jobs logged scheduled runs during the live smoke. The manual route invoked both reconciliation paths and produced one actual status update per branch on the copied-data clone. |
+| OCPP app charging | All three simulator versions exercised start, limit, pause, resume, live HTTP and WebSocket, stop and final meter. Each live RabbitMQ run linked the hardware transaction, completed the booking, delivered 0.125 kWh of simulated meter data, added a ?14.15 wallet refund and ?0.07 land-owner rent credit, and had one invoice. |
+| Dual-server parity | 564 of 693 HTTP and socket cases matched. 129 differed, including 127 with equal statuses and two outcome mismatches. There were zero reported header-diff cases after the HTTP fixes. The cases covered 666 of 1,117 old inventory operations. |
+| Mutating fuzz | 178 of 451 matched status, normalized body and DB row-count deltas. 402 matched status and DB row-count deltas. 412 matched status and 435 matched DB row-count deltas. There were 34 shared 5xx responses, four legacy-only 5xx responses and zero Express-only 5xx responses. |
+| Replay | A fresh redacted recording of three cloned legacy HTTP reads matched 3 of 3 on the Express replay. [Replay results](REPLAY_REPORT.md) |
+
+### Mutating fuzz breakdown
+
+| Matching checks | Cases |
+| --- | ---: |
+| Status, body and DB row counts | 178 |
+| Status and DB row counts | 224 |
+| Status and body | 4 |
+| Status only | 6 |
+| DB row counts only | 33 |
+| None of the three | 6 |
+
+The fuzz DB check compares changes in table row counts. The focused payment and charging runs checked specific stored statuses, wallet balances and ledger amounts. Parity?s normalization handles known volatile fields. The 129 remaining dual-server mismatches include missing fields in 97 cases. The unreviewed body differences cannot all be attributed to noise. The two different outcomes are the Express-only public query submission route and the Socket.IO station-screen connection where the legacy side returned an error.
+
+The automated suite includes in-process OCPP module, reconnect and TLS coverage. Live old/new per-frame comparison across every module, full settlement credit/debit comparison, and external delivery through a merchant webhook tunnel remain open. For the provider callback setup and reproducible checkout and charging steps, see [PAYMENT_DEBUG.md](PAYMENT_DEBUG.md), [OCPP_DEBUG.md](OCPP_DEBUG.md), and [RUN_GUIDE.md](RUN_GUIDE.md).
+
+The sections below preserve the earlier migration report.
+
+
 **Branch:** `migration/nodejs-express`  
 **Stack:** Node.js (ESM) + Express 4 + raw parameterized `pg` + `amqplib` + `ws` + Socket.IO 4 + `swagger-ui-express`  
 **Target DB:** `jakhar_ev_new` (PostgreSQL + PostGIS, cloned schema + data copy from read-only `citrine`)
