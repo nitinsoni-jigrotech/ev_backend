@@ -114,7 +114,7 @@ nodeTest('phase 8 real-data clone payment and wallet reconciliation', { skip: !d
     const createPending = async (amount) => {
       const id = 'phase8-' + randomUUID();
       await pool.query(
-        'INSERT INTO "Bookings" ("id","userId","status","paymentStatus","amount","amountReserved","startTime") VALUES ($1,$2,\'upcoming\',\'pending\',$3,$3,NOW())',
+        'INSERT INTO "Bookings" ("id","userId","status","paymentStatus","amount","amountReserved","startTime","createdAt","updatedAt") VALUES ($1,$2,\'upcoming\',\'pending\',$3,$3,NOW(),NOW(),NOW())',
         [id, user.id, amount],
       );
       return id;
