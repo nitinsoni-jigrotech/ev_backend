@@ -48,7 +48,7 @@ nodeTest('phase 8 real-data clone payment and wallet reconciliation', async (t) 
     const ledger = async (reference) => (await pool.query(
       'SELECT "type", "amount", "status" FROM "WalletTransactions" WHERE "reference" = $1', [reference],
     )).rows;
-    const { key, salt } = { key: 'phase8-fixture-key', salt: 'phase8-fixture-salt' };
+    const { key, salt } = { key: 'dummy_key', salt: 'dummy_salt' };
     const replies = new Map();
     const payuFinanceService = new PayUFinanceService({
       logger,
