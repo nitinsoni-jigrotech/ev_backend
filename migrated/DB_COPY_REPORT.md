@@ -1,8 +1,8 @@
 # Database Exact Copy & Checksum Report
 
-Generated: 2026-12-09T09:30:10.760Z
-Source DB (read-only): `citrine` on `127.0.0.1:5432`
-Target DB (fresh recreate): `jakhar_ev_new` on `127.0.0.1:5432`
+Generated: 2026-12-16T06:08:50.049Z
+Source DB (read-only): `citrine` on `127.0.0.1:5433`
+Target DB (fresh recreate): `jakhar_ev_new` on `127.0.0.1:5434`
 
 ## Summary
 - **Total Public Tables Compared:** 116 (`0` mismatches)
@@ -14,7 +14,7 @@ Target DB (fresh recreate): `jakhar_ev_new` on `127.0.0.1:5432`
 
 | Table | Old Count | New Count | Old MD5 | New MD5 | Status |
 |---|---:|---:|---|---|---|
-| `Users` | 49 | 49 | `bb7a72632bf978c12f162906ce934166` | `bb7a72632bf978c12f162906ce934166` | MATCH |
+| `Users` | 49 | 49 | `45a97e004dd968b792f128cac28bf70c` | `45a97e004dd968b792f128cac28bf70c` | MATCH |
 | `AuthIdentities` | 13 | 13 | `674f4ed90dcb34e4ae28dea6c135020d` | `674f4ed90dcb34e4ae28dea6c135020d` | MATCH |
 | `AuthSessions` | 39 | 39 | `d888f56ba6e55a26485a74a593ab17d9` | `d888f56ba6e55a26485a74a593ab17d9` | MATCH |
 | `AuthMpinCredentials` | 15 | 15 | `90322dd2fd00764f781afaa93134d703` | `90322dd2fd00764f781afaa93134d703` | MATCH |
@@ -37,7 +37,7 @@ Target DB (fresh recreate): `jakhar_ev_new` on `127.0.0.1:5432`
 | Table | Old Count | New Count | Match |
 |---|---:|---:|---|
 | `AccountDeleteRequests` | 5 | 5 | MATCH |
-| `ActivityLogs` | 50 | 50 | MATCH |
+| `ActivityLogs` | 54 | 54 | MATCH |
 | `AppVersionConfigs` | 1 | 1 | MATCH |
 | `ApprovalRequests` | 0 | 0 | MATCH |
 | `AsyncJobStatuses` | 0 | 0 | MATCH |
@@ -88,7 +88,7 @@ Target DB (fresh recreate): `jakhar_ev_new` on `127.0.0.1:5432`
 | `LocalListVersions` | 0 | 0 | MATCH |
 | `LocationMasters` | 0 | 0 | MATCH |
 | `Locations` | 17 | 17 | MATCH |
-| `LoginSessions` | 157 | 157 | MATCH |
+| `LoginSessions` | 161 | 161 | MATCH |
 | `MessageInfos` | 0 | 0 | MATCH |
 | `MeterValues` | 4310 | 4310 | MATCH |
 | `NotificationTemplates` | 0 | 0 | MATCH |
@@ -157,7 +157,7 @@ Target DB (fresh recreate): `jakhar_ev_new` on `127.0.0.1:5432`
 
 | Sequence | Old Value | New Value | Match |
 |---|---|---|---|
-| `ActivityLogs_id_seq` | `215 (called=true)` | `215 (called=true)` | MATCH |
+| `ActivityLogs_id_seq` | `219 (called=true)` | `219 (called=true)` | MATCH |
 | `Authorizations_id_seq` | `517 (called=true)` | `517 (called=true)` | MATCH |
 | `Certificates_id_seq` | `1 (called=false)` | `1 (called=false)` | MATCH |
 | `ChangeConfigurations_id_seq` | `1 (called=false)` | `1 (called=false)` | MATCH |

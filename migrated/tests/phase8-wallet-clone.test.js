@@ -4,7 +4,7 @@ import nodeTest from 'node:test';
 import { once } from 'node:events';
 import express from 'express';
 import pg from 'pg';
-import { resolveDbConnection, assertSafeTempDbName } from '../tools/cloneTempDb.mjs';
+import { resolveDbConnection, assertSafeTempDbName, cloneTempDatabase, dropTempDatabase } from '../tools/cloneTempDb.mjs';
 import { setDbPool } from '../src/db/index.js';
 import { ensureStartupSchemaAndCrons } from '../src/app.js';
 import { createEvRouter } from '../src/routes/evRouter.js';
@@ -12,11 +12,23 @@ import { createPayuRouter } from '../src/routes/payuRouter.js';
 import { PayUFinanceService } from '../src/services/jakhar-finance/PayUFinanceService.js';
 import { EvBookingChargingService } from '../src/services/jakhar-ev/EvBookingChargingService.js';
 
-const database = process.env.PHASE8_TEST_DB;
-nodeTest('phase 8 real-data clone payment and wallet reconciliation', { skip: !database && 'Set PHASE8_TEST_DB to a disposable real-data clone' }, async () => {
+nodeTest('phase 8 real-data clone payment and wallet reconciliation', async (t) => {
+  const cfg = resolveDbConnection();
+  let database = process.env.PHASE8_TEST_DB;
+  let autoCloned = false;
+  if (!database) {
+    const candidate = `jakhar_phase8_auto_${Date.now()}`;
+    try {
+      cloneTempDatabase({ tempDb: candidate, sourceDb: cfg.database || 'jakhar_ev_new', ...cfg });
+      database = candidate;
+      autoCloned = true;
+    } catch (err) {
+      t.skip(`Set PHASE8_TEST_DB or start PG (${cfg.host}:${cfg.port}/${cfg.database}): ${err.message}`);
+      return;
+    }
+  }
   assertSafeTempDbName(database);
   assert.match(database, /^jakhar_phase8_[a-z0-9_]+$/);
-  const cfg = resolveDbConnection();
   const pool = new pg.Pool({ host: cfg.host, port: cfg.port, user: cfg.user, password: cfg.password, database });
   setDbPool(pool);
   process.env.SAFE_TEST_MODE = 'true';
@@ -159,5 +171,8 @@ nodeTest('phase 8 real-data clone payment and wallet reconciliation', { skip: !d
     if (server) await new Promise((resolve) => server.close(resolve));
     setDbPool(null);
     await pool.end();
+    if (autoCloned) {
+      dropTempDatabase({ tempDb: database, ...cfg });
+    }
   }
 });

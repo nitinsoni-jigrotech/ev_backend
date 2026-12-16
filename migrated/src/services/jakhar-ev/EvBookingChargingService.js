@@ -1887,6 +1887,8 @@ export class EvBookingChargingService {
           adminCommissionType: resolved.adminCommissionType,
           adminPerKwhRate: resolved.adminPerKwhRate,
           stationOverrides: station || undefined,
+          rate,
+          forceRecalculate: true,
         },
       );
 
@@ -1900,86 +1902,154 @@ export class EvBookingChargingService {
              "actualAmount" = $2,
              "refundedAmount" = $3,
              "gstAmount" = $4,
-             "ownerCommissionAmount" = $5,
-             "adminCommissionAmount" = $6,
-             "superAdminCommissionAmount" = $7,
-             "landOwnerCommissionAmount" = $8,
-             "gatewayFeeAmount" = $9,
-             "financialSnapshot" = $10,
+             "paymentStatus" = $5,
+             "ownerId" = COALESCE("ownerId", $12),
+             "adminId" = COALESCE("adminId", $13),
+             "ownerCommissionAmount" = $6,
+             "adminCommissionAmount" = $7,
+             "superAdminCommissionAmount" = $8,
+             "landOwnerCommissionAmount" = $9,
+             "gatewayFeeAmount" = $10,
+             "financialSnapshot" = $11,
              "finalMeterReceived" = true,
              "updatedAt" = NOW()
-         WHERE "id" = $11
+         WHERE "id" = $14
          RETURNING *`,
         [
           energy,
           actual,
           refund,
           retainedGST,
+          refund > 0 ? 'refunded' : 'completed',
           snapFin.ownerCommission,
           snapFin.adminCommission,
           snapFin.superAdminCommission,
           snapFin.landOwnerCommission,
           snapFin.gatewayFee,
           snapFin.financialSnapshot,
+          creditedOwnerId,
+          creditedAdminId,
           locked.id,
         ],
         tx,
       );
 
+      // Idempotent Land Owner wallet credit (matches EvAppDataApi.ts / TransactionsModule.js)
+      try {
+        const landOwnerComm = Number(snapFin.landOwnerCommission) || 0;
+        const creditedLandOwnerId = station?.landOwnerId ?? locked.landOwnerId ?? null;
+        if (landOwnerComm > 0 && creditedLandOwnerId) {
+          const existingLoTxs = await queryAll(
+            `SELECT * FROM "WalletTransactions"
+             WHERE "userId" = $1 AND "reference" = $2 AND "category" IN ('RENT_CREDIT', 'RENT_ADJUSTMENT')
+             FOR UPDATE`,
+            [creditedLandOwnerId, locked.id],
+            tx,
+          );
+          const totalPriorCredits = existingLoTxs.reduce((sum, wtx) => sum + (Number(wtx.amount) || 0), 0);
+          const roundedPrior = Math.round(totalPriorCredits * 100) / 100;
+          const targetComm = Math.round(landOwnerComm * 100) / 100;
+          const delta = Math.round((targetComm - roundedPrior) * 100) / 100;
+          if (delta > 0) {
+            const isInitialCredit = existingLoTxs.length === 0;
+            const loUser = await queryOne(`SELECT "id", "walletBalance" FROM "Users" WHERE "id" = $1 FOR UPDATE`, [creditedLandOwnerId], tx);
+            if (loUser) {
+              const newLoBal = Math.round(((Number(loUser.walletBalance) || 0) + delta) * 100) / 100;
+              await query(`UPDATE "Users" SET "walletBalance" = $1, "updatedAt" = NOW() WHERE "id" = $2`, [newLoBal, creditedLandOwnerId], tx);
+            }
+            await this.models.WalletTransaction.create(
+              {
+                id: crypto.randomUUID(),
+                userId: creditedLandOwnerId,
+                type: 'credit',
+                amount: delta,
+                title: isInitialCredit ? 'Land Lease Rent — Charging Session' : 'Land Lease Rent — Meter Adjustment',
+                category: isInitialCredit ? 'RENT_CREDIT' : 'RENT_ADJUSTMENT',
+                status: 'Success',
+                description: isInitialCredit
+                  ? `Land rent for session ${locked.bookingCode || locked.id} (${energy.toFixed(3)} kWh)`
+                  : `Incremental land rent adjustment for session ${locked.bookingCode || locked.id}`,
+                reference: locked.id,
+                paymentMode: 'Wallet',
+              },
+              { transaction: tx },
+            );
+          }
+        }
+      } catch (loErr) {
+        this.logger.warn?.(`[stopCharging] Failed to create Land Owner wallet entry: ${loErr?.message || loErr}`);
+      }
+
       if (refund > 0 && locked.userId) {
-        await query(
-          `UPDATE "Users" SET "walletBalance" = COALESCE("walletBalance", 0) + $1, "updatedAt" = NOW() WHERE "id" = $2`,
-          [refund, locked.userId],
+        const existingRefund = await queryOne(
+          `SELECT * FROM "Refunds" WHERE "bookingId" = $1 LIMIT 1 FOR UPDATE`,
+          [locked.id],
           tx,
-        );
-        await this.models.WalletTransaction.create(
-          {
-            id: crypto.randomUUID(),
-            userId: locked.userId,
-            type: 'credit',
-            amount: refund,
-            title: 'Session Refund',
-            category: 'refund',
-            status: 'Success',
-            description: `Unused balance refund for booking ${locked.id}`,
-            reference: locked.id,
-            paymentMode: 'Wallet',
-          },
-          { transaction: tx },
-        );
-        refundRecord = await this.models.Refund.create(
-          {
-            id: crypto.randomUUID(),
-            bookingId: locked.id,
-            userId: locked.userId,
-            amount: refund,
-            reason: 'Unused reserved balance refunded after session completion',
-            status: 'approved',
-          },
-          { transaction: tx },
-        );
+        ).catch(() => null);
+        if (!existingRefund) {
+          await query(
+            `UPDATE "Users" SET "walletBalance" = COALESCE("walletBalance", 0) + $1, "updatedAt" = NOW() WHERE "id" = $2`,
+            [refund, locked.userId],
+            tx,
+          );
+          await this.models.WalletTransaction.create(
+            {
+              id: crypto.randomUUID(),
+              userId: locked.userId,
+              type: 'credit',
+              amount: refund,
+              title: 'Session Refund',
+              category: 'refund',
+              status: 'Success',
+              description: `Unused balance refund for booking ${locked.id}`,
+              reference: locked.id,
+              paymentMode: 'Wallet',
+            },
+            { transaction: tx },
+          );
+          refundRecord = await this.models.Refund.create(
+            {
+              id: crypto.randomUUID(),
+              bookingId: locked.id,
+              userId: locked.userId,
+              amount: refund,
+              reason: 'Unused reserved balance refunded after session completion',
+              status: 'approved',
+            },
+            { transaction: tx },
+          );
+        } else {
+          refundRecord = existingRefund;
+        }
       } else if (refund < 0 && locked.userId) {
-        const extraDue = Math.abs(refund);
-        await query(
-          `UPDATE "Users" SET "walletBalance" = ROUND((COALESCE("walletBalance", 0) - $1)::numeric, 2), "updatedAt" = NOW() WHERE "id" = $2`,
-          [extraDue, locked.userId],
+        const existingOvershoot = await queryOne(
+          `SELECT * FROM "WalletTransactions" WHERE "userId" = $1 AND "reference" = $2 AND "category" = 'charge' AND "title" = 'Overshoot Recovery' LIMIT 1 FOR UPDATE`,
+          [locked.userId, locked.id],
           tx,
-        );
-        await this.models.WalletTransaction.create(
-          {
-            id: crypto.randomUUID(),
-            userId: locked.userId,
-            type: 'debit',
-            amount: extraDue,
-            title: 'Overshoot Recovery',
-            category: 'charge',
-            status: 'Success',
-            description: `Charging session overshoot recovery (${energy} kWh delivered)`,
-            reference: locked.id,
-            paymentMode: 'Wallet',
-          },
-          { transaction: tx },
-        );
+        ).catch(() => null);
+        if (!existingOvershoot) {
+          const extraDue = Math.abs(refund);
+          await query(
+            `UPDATE "Users" SET "walletBalance" = ROUND((COALESCE("walletBalance", 0) - $1)::numeric, 2), "updatedAt" = NOW() WHERE "id" = $2`,
+            [extraDue, locked.userId],
+            tx,
+          );
+          await this.models.WalletTransaction.create(
+            {
+              id: crypto.randomUUID(),
+              userId: locked.userId,
+              type: 'debit',
+              amount: extraDue,
+              title: 'Overshoot Recovery',
+              category: 'charge',
+              status: 'Success',
+              description: `Charging session overshoot recovery (${energy} kWh delivered)`,
+              reference: locked.id,
+              paymentMode: 'Wallet',
+            },
+            { transaction: tx },
+          );
+        }
       }
 
       return { alreadyCompleted: false, booking: updRes.rows?.[0] || locked };
