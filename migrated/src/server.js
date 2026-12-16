@@ -394,26 +394,6 @@ export class CitrineExpressServer {
     const host = this.systemConfig?.centralSystem?.host || '0.0.0.0';
     const port = Number(this.systemConfig?.centralSystem?.port ?? 8080);
 
-    await new Promise((resolve, reject) => {
-      this.httpServer.once('error', reject);
-      this.httpServer.listen(port, host, () => resolve());
-    });
-
-    this.logger.info?.(`Server listening on http://${host}:${port} (tenant=${DEFAULT_TENANT_ID}, ocpp=${OCPPVersion.OCPP2_0_1})`);
-
-    if (this.options.runStartupTasks !== false) {
-      this.cronHandle = await ensureStartupSchemaAndCrons({
-        container: this.container,
-        logger: this.logger,
-        startCrons: this.options.startCrons !== false,
-      });
-      await reconcileOrphanedSessionsOnStartup({
-        models: this.models,
-        logger: this.logger,
-        container: this.container,
-      });
-    }
-
     if (this.options.registerSignals !== false) {
       for (const sig of ['SIGINT', 'SIGTERM', 'SIGQUIT']) {
         const handler = () => {
@@ -428,6 +408,30 @@ export class CitrineExpressServer {
         };
         process.on(sig, handler);
         this._signalHandlers.push([sig, handler]);
+      }
+    }
+
+    await new Promise((resolve, reject) => {
+      this.httpServer.once('error', reject);
+      this.httpServer.listen(port, host, () => resolve());
+    });
+
+    this.logger.info?.(`Server listening on http://${host}:${port} (tenant=${DEFAULT_TENANT_ID}, ocpp=${OCPPVersion.OCPP2_0_1})`);
+
+    if (this.options.runStartupTasks !== false && !this._isShuttingDown) {
+      this.cronHandle = await ensureStartupSchemaAndCrons({
+        container: this.container,
+        logger: this.logger,
+        startCrons: this.options.startCrons !== false,
+      });
+      if (this._isShuttingDown) {
+        this.cronHandle?.stopTimers?.();
+      } else {
+        await reconcileOrphanedSessionsOnStartup({
+          models: this.models,
+          logger: this.logger,
+          container: this.container,
+        });
       }
     }
 
