@@ -47,14 +47,6 @@ export function createErrorHandler(logger = console) {
       );
     }
 
-    if (statusCode >= 500) {
-      return res.status(statusCode).json({
-        statusCode,
-        error: 'Internal Server Error',
-        message: isProd ? 'Internal Server Error' : err?.message || 'Internal Server Error',
-      });
-    }
-
     if (statusCode === 400 && Array.isArray(err?.validation)) {
       return res.status(400).json({
         statusCode: 400,
@@ -64,12 +56,42 @@ export function createErrorHandler(logger = console) {
       });
     }
 
+    const mode = res.locals?.errorEnvelopeMode;
+    if (mode === 'admin') {
+      const msg =
+        statusCode >= 500 && isProd ? 'Internal Server Error' : err?.message || 'Server error';
+      return res.status(statusCode).json({
+        success: false,
+        message: msg,
+        error: msg,
+        statusCode,
+      });
+    }
+
+    if (mode === 'messageOnly') {
+      return res.status(statusCode).json({
+        message:
+          statusCode >= 500 && isProd
+            ? 'Internal Server Error'
+            : err?.message || 'Internal Server Error',
+      });
+    }
+
+    if (statusCode >= 500) {
+      return res.status(statusCode).json({
+        statusCode,
+        error: 'Internal Server Error',
+        message: isProd ? 'Internal Server Error' : err?.message || 'Internal Server Error',
+      });
+    }
+
     const HTTP_ERRORS = {
       400: 'Bad Request',
       401: 'Unauthorized',
       403: 'Forbidden',
       404: 'Not Found',
       409: 'Conflict',
+      410: 'Gone',
       422: 'Unprocessable Entity',
       429: 'Too Many Requests',
     };

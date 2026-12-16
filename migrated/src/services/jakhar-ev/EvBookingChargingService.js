@@ -5,7 +5,7 @@ import { isElevatedRole, isOwnershipChecksEnabled } from '../../config/index.js'
 import { query, queryAll, queryOne, withTransaction } from '../../db/index.js';
 import { createJakharModels } from '../../models/index.js';
 import { sendPushNotification } from '../../utils/firebase.js';
-import { liveSessionEmitter } from '../../utils/validation.js';
+import { GlobalResponse, liveSessionEmitter } from '../../utils/validation.js';
 import { CacheNamespace } from '../../utils/cache.js';
 import { createIdentifier } from '../core-ocpp/base.js';
 import { calculateSessionFinancials, resolveCommissionAndFeeRates } from '../jakhar-finance/financialUtils.js';
@@ -49,6 +49,92 @@ export class EvBookingError extends Error {
     this.statusCode = statusCode;
     this.code = code;
   }
+}
+
+export function formatLiveSessionResponse(b, station, vehicle, metrics, req = null) {
+  const formatIstTime = (d, includeDate) => {
+    if (!d) return '';
+    const istDt = new Date(new Date(d).getTime() + 5.5 * 60 * 60 * 1000);
+    let h = istDt.getUTCHours();
+    const m = istDt.getUTCMinutes().toString().padStart(2, '0');
+    const ampm = h >= 12 ? 'PM' : 'AM';
+    h = h % 12 || 12;
+    const time = `${h.toString().padStart(2, '0')}:${m} ${ampm}`;
+    if (!includeDate) return time;
+    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    return `${istDt.getUTCDate()} ${months[istDt.getUTCMonth()]} ${istDt.getUTCFullYear()}, ${time}`;
+  };
+
+  const chargingStatus = statusLabel(b);
+  const isLive = !!b.isLive || b.status === 'active';
+  const isPaused = !!b.isPaused;
+  const rate = Number(b.ratePerKwh) || 0;
+  const reserved = Number(b.amount) || Number(b.totalCost) || 0;
+
+  const progressPercent = metrics.percentComplete !== undefined ? Number(metrics.percentComplete) : 0;
+  const batterySoc = b.chargePercent && Number(b.chargePercent) > 0 ? Number(b.chargePercent) : null;
+  const powerKw = Number(metrics.powerRatingKw) || 0;
+  const energy = Number(metrics.unitsConsumed) || 0;
+  const cost = Math.round((Number(metrics.costConsumedSoFar) || 0) * 100) / 100;
+  const timeMins = Number(metrics.timeRemainingMin) || 0;
+  const elapsed = Number(metrics.chargingTimeSecs) || 0;
+  const elapsedFmt = `${Math.floor(elapsed / 60).toString().padStart(2, '0')}:${Math.floor(elapsed % 60).toString().padStart(2, '0')}`;
+
+  return {
+    bookingId: b.id || '',
+    bookingCode: b.bookingCode || '',
+    chargingStatus,
+    actions: {
+      canPause: isLive && !isPaused,
+      canResume: isLive && isPaused,
+      canStop: isLive,
+    },
+    isLive,
+    isPaused,
+    startTime: formatIstTime(b.startTime, true),
+    startTimeFormatted: formatIstTime(b.startTime, false),
+    station: {
+      id: station?.id || '',
+      name: station?.name || '',
+      address: [station?.address, station?.city, station?.state].filter(Boolean).join(', '),
+      image: resolveImageUrl(station?.image, req),
+      connectorType: extractString(b.connectorType) || extractString(station?.connectorType) || '',
+    },
+    vehicle: {
+      id: vehicle?.id || '',
+      name: [vehicle?.brand, vehicle?.model].filter(Boolean).join(' ') || '',
+      vehicleNumber: vehicle?.vehicleNumber || '',
+    },
+    pricing: {
+      currency: 'INR',
+      currencySymbol: '₹',
+      ratePerKwh: rate,
+      rateLabel: `₹${rate.toFixed(2)} / kWh`,
+      amountReserved: reserved,
+      amountReservedLabel: `₹${reserved.toFixed(2)}`,
+    },
+    telemetry: {
+      chargingStatus,
+      isLive,
+      isPaused,
+      chargePercent: progressPercent,
+      percentComplete: progressPercent,
+      battery: batterySoc,
+      batteryLevel: batterySoc,
+      vehicleBatterySoC: b.chargePercent ? Number(b.chargePercent) : null,
+      progressLabel: `${progressPercent}%`,
+      power: powerKw,
+      powerLabel: `${powerKw} kW`,
+      energyDelivered: energy,
+      energyDeliveredLabel: `${energy} kWh`,
+      currentCost: cost,
+      currentCostLabel: `₹${cost.toFixed(2)}`,
+      timeRemainingMins: timeMins,
+      timeRemainingLabel: timeMins === 1 ? '1 min' : `${timeMins} mins`,
+      elapsedSecs: elapsed,
+      elapsedFormatted: elapsedFmt,
+    },
+  };
 }
 
 export function statusLabel(b) {
@@ -1679,7 +1765,7 @@ export class EvBookingChargingService {
     return { booking: toBookingCard(updated || b, station, vehicle, req) };
   }
 
-  async getLiveCharging(bookingId, requestingUserId = null) {
+  async getLiveCharging(bookingId, requestingUserId = null, req = null) {
     const b = await this.models.Booking.findByPk(bookingId);
     if (!b) throw new EvBookingError('Booking not found', 404, 'BOOKING_NOT_FOUND');
     if (requestingUserId && b.userId && b.userId !== requestingUserId) {
@@ -1690,16 +1776,8 @@ export class EvBookingChargingService {
       b.vehicleId ? this.models.Vehicle.findByPk(b.vehicleId).catch(() => null) : null,
     ]);
     const metrics = calculateSessionMetrics(b, station);
-    return {
-      bookingId: b.id,
-      status: b.status,
-      statusLabel: statusLabel(b),
-      isLive: !!b.isLive || b.status === 'active',
-      isPaused: !!b.isPaused,
-      stationName: station?.name || 'EV Station',
-      vehicleName: vehicle ? [vehicle.brand, vehicle.model].filter(Boolean).join(' ') : null,
-      ...metrics,
-    };
+    const payload = formatLiveSessionResponse(b, station, vehicle, metrics, req);
+    return GlobalResponse.success('Live charging session details retrieved successfully', payload);
   }
 
   async pauseCharging(bookingId, requestingUserId = null) {

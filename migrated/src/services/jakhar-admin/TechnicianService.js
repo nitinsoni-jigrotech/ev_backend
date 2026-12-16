@@ -2014,13 +2014,16 @@ export class TechnicianService {
       throw createHttpError('FaultId, technicianId, and items checklist are required.', 400);
     }
 
+    const now = new Date();
     const checklist = await TechnicianInspectionChecklist.create({
       faultId,
       technicianId,
       items,
       technicianRemarks: technicianRemarks || '',
       photos: photos || [],
-      completedAt: new Date(),
+      completedAt: now,
+      createdAt: now,
+      updatedAt: now,
     });
 
     const fault = await TechnicianFault.findByPk(faultId).catch(() => null);

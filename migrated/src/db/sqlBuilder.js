@@ -38,6 +38,112 @@ export function buildWhere(where = {}, startIndex = 1) {
   const params = [];
   let idx = startIndex;
 
+  function compileColVal(qCol, val) {
+    if (val === null) return `${qCol} IS NULL`;
+    if (Array.isArray(val)) {
+      if (val.length === 0) return '1 = 0';
+      const placeholders = val.map((item) => {
+        params.push(item);
+        return `$${idx++}`;
+      });
+      return `${qCol} IN (${placeholders.join(', ')})`;
+    }
+    if (typeof val === 'object' && !(val instanceof Date) && !Buffer.isBuffer(val)) {
+      const opKeys = Object.getOwnPropertySymbols(val);
+      if (opKeys.length > 0) {
+        const subClauses = [];
+        for (const sym of opKeys) {
+          const v = val[sym];
+          if (sym === Op.or && Array.isArray(v)) {
+            const parts = v.map((item) => compileColVal(qCol, item)).filter(Boolean);
+            if (parts.length > 0) subClauses.push(`(${parts.join(' OR ')})`);
+          } else if (sym === Op.and && Array.isArray(v)) {
+            const parts = v.map((item) => compileColVal(qCol, item)).filter(Boolean);
+            if (parts.length > 0) subClauses.push(`(${parts.join(' AND ')})`);
+          } else if (sym === Op.eq) {
+            if (v === null) subClauses.push(`${qCol} IS NULL`);
+            else {
+              params.push(v);
+              subClauses.push(`${qCol} = $${idx++}`);
+            }
+          } else if (sym === Op.ne) {
+            if (v === null) subClauses.push(`${qCol} IS NOT NULL`);
+            else {
+              params.push(v);
+              subClauses.push(`${qCol} <> $${idx++}`);
+            }
+          } else if (sym === Op.gt) {
+            params.push(v);
+            subClauses.push(`${qCol} > $${idx++}`);
+          } else if (sym === Op.gte) {
+            params.push(v);
+            subClauses.push(`${qCol} >= $${idx++}`);
+          } else if (sym === Op.lt) {
+            params.push(v);
+            subClauses.push(`${qCol} < $${idx++}`);
+          } else if (sym === Op.lte) {
+            params.push(v);
+            subClauses.push(`${qCol} <= $${idx++}`);
+          } else if (sym === Op.like) {
+            params.push(v);
+            subClauses.push(`${qCol} LIKE $${idx++}`);
+          } else if (sym === Op.notLike) {
+            params.push(v);
+            subClauses.push(`${qCol} NOT LIKE $${idx++}`);
+          } else if (sym === Op.iLike) {
+            params.push(v);
+            subClauses.push(`${qCol} ILIKE $${idx++}`);
+          } else if (sym === Op.notILike) {
+            params.push(v);
+            subClauses.push(`${qCol} NOT ILIKE $${idx++}`);
+          } else if (sym === Op.between && Array.isArray(v) && v.length >= 2) {
+            params.push(v[0], v[1]);
+            subClauses.push(`${qCol} BETWEEN $${idx++} AND $${idx++}`);
+          } else if (sym === Op.notBetween && Array.isArray(v) && v.length >= 2) {
+            params.push(v[0], v[1]);
+            subClauses.push(`${qCol} NOT BETWEEN $${idx++} AND $${idx++}`);
+          } else if (sym === Op.is) {
+            if (v === null) subClauses.push(`${qCol} IS NULL`);
+            else if (typeof v === 'boolean') subClauses.push(`${qCol} IS ${v ? 'TRUE' : 'FALSE'}`);
+            else {
+              params.push(v);
+              subClauses.push(`${qCol} = $${idx++}`);
+            }
+          } else if (sym === Op.isNull) {
+            subClauses.push(`${qCol} IS NULL`);
+          } else if (sym === Op.notNull) {
+            subClauses.push(`${qCol} IS NOT NULL`);
+          } else if (sym === Op.in) {
+            const arr = Array.isArray(v) ? v : [];
+            if (arr.length === 0) {
+              subClauses.push('1 = 0');
+            } else {
+              const placeholders = arr.map((item) => {
+                params.push(item);
+                return `$${idx++}`;
+              });
+              subClauses.push(`${qCol} IN (${placeholders.join(', ')})`);
+            }
+          } else if (sym === Op.notIn) {
+            const arr = Array.isArray(v) ? v : [];
+            if (arr.length === 0) {
+              subClauses.push('1 = 1');
+            } else {
+              const placeholders = arr.map((item) => {
+                params.push(item);
+                return `$${idx++}`;
+              });
+              subClauses.push(`${qCol} NOT IN (${placeholders.join(', ')})`);
+            }
+          }
+        }
+        return subClauses.join(' AND ');
+      }
+    }
+    params.push(val);
+    return `${qCol} = $${idx++}`;
+  }
+
   function compileCondition(obj, joiner = 'AND') {
     if (!obj || typeof obj !== 'object') return '';
     const clauses = [];
@@ -52,111 +158,9 @@ export function buildWhere(where = {}, startIndex = 1) {
     }
 
     for (const [col, val] of Object.entries(obj)) {
-      const qCol = quoteQualified(col);
       if (val === undefined) continue;
-      if (val === null) {
-        clauses.push(`${qCol} IS NULL`);
-        continue;
-      }
-      if (typeof val === 'object' && !Array.isArray(val) && !(val instanceof Date) && !Buffer.isBuffer(val)) {
-        const opKeys = Object.getOwnPropertySymbols(val);
-        if (opKeys.length > 0) {
-          for (const sym of opKeys) {
-            const v = val[sym];
-            if (sym === Op.eq) {
-              if (v === null) clauses.push(`${qCol} IS NULL`);
-              else {
-                params.push(v);
-                clauses.push(`${qCol} = $${idx++}`);
-              }
-            } else if (sym === Op.ne) {
-              if (v === null) clauses.push(`${qCol} IS NOT NULL`);
-              else {
-                params.push(v);
-                clauses.push(`${qCol} <> $${idx++}`);
-              }
-            } else if (sym === Op.gt) {
-              params.push(v);
-              clauses.push(`${qCol} > $${idx++}`);
-            } else if (sym === Op.gte) {
-              params.push(v);
-              clauses.push(`${qCol} >= $${idx++}`);
-            } else if (sym === Op.lt) {
-              params.push(v);
-              clauses.push(`${qCol} < $${idx++}`);
-            } else if (sym === Op.lte) {
-              params.push(v);
-              clauses.push(`${qCol} <= $${idx++}`);
-            } else if (sym === Op.like) {
-              params.push(v);
-              clauses.push(`${qCol} LIKE $${idx++}`);
-            } else if (sym === Op.notLike) {
-              params.push(v);
-              clauses.push(`${qCol} NOT LIKE $${idx++}`);
-            } else if (sym === Op.iLike) {
-              params.push(v);
-              clauses.push(`${qCol} ILIKE $${idx++}`);
-            } else if (sym === Op.notILike) {
-              params.push(v);
-              clauses.push(`${qCol} NOT ILIKE $${idx++}`);
-            } else if (sym === Op.between && Array.isArray(v) && v.length >= 2) {
-              params.push(v[0], v[1]);
-              clauses.push(`${qCol} BETWEEN $${idx++} AND $${idx++}`);
-            } else if (sym === Op.notBetween && Array.isArray(v) && v.length >= 2) {
-              params.push(v[0], v[1]);
-              clauses.push(`${qCol} NOT BETWEEN $${idx++} AND $${idx++}`);
-            } else if (sym === Op.is) {
-              if (v === null) clauses.push(`${qCol} IS NULL`);
-              else if (typeof v === 'boolean') clauses.push(`${qCol} IS ${v ? 'TRUE' : 'FALSE'}`);
-              else {
-                params.push(v);
-                clauses.push(`${qCol} = $${idx++}`);
-              }
-            } else if (sym === Op.isNull) {
-              clauses.push(`${qCol} IS NULL`);
-            } else if (sym === Op.notNull) {
-              clauses.push(`${qCol} IS NOT NULL`);
-            } else if (sym === Op.in) {
-              const arr = Array.isArray(v) ? v : [];
-              if (arr.length === 0) {
-                clauses.push('1 = 0');
-              } else {
-                const placeholders = arr.map((item) => {
-                  params.push(item);
-                  return `$${idx++}`;
-                });
-                clauses.push(`${qCol} IN (${placeholders.join(', ')})`);
-              }
-            } else if (sym === Op.notIn) {
-              const arr = Array.isArray(v) ? v : [];
-              if (arr.length === 0) {
-                clauses.push('1 = 1');
-              } else {
-                const placeholders = arr.map((item) => {
-                  params.push(item);
-                  return `$${idx++}`;
-                });
-                clauses.push(`${qCol} NOT IN (${placeholders.join(', ')})`);
-              }
-            }
-          }
-          continue;
-        }
-      }
-      if (Array.isArray(val)) {
-        if (val.length === 0) {
-          clauses.push('1 = 0');
-        } else {
-          const placeholders = val.map((item) => {
-            params.push(item);
-            return `$${idx++}`;
-          });
-          clauses.push(`${qCol} IN (${placeholders.join(', ')})`);
-        }
-      } else {
-        params.push(val);
-        clauses.push(`${qCol} = $${idx++}`);
-      }
+      const compiled = compileColVal(quoteQualified(col), val);
+      if (compiled) clauses.push(compiled);
     }
 
     return clauses.join(` ${joiner} `);

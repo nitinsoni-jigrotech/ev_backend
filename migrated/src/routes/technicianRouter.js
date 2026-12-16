@@ -6,6 +6,12 @@ export function createTechnicianRouter(container) {
   const router = express.Router();
   const { technicianService } = container;
 
+  // Match Fastify technician/routes.ts ({ message }) error envelope
+  router.use('/api/technician', (_req, res, next) => {
+    res.locals.errorEnvelopeMode = 'messageOnly';
+    next();
+  });
+
   // Profile, Password, Activity Logs & Devices
   router.get('/api/technician/settings/profile', asyncHandler(async (req, res) => res.json(await technicianService.getProfile(req))));
   router.put('/api/technician/settings/profile', asyncHandler(async (req, res) => res.json(await technicianService.updateProfile(req))));

@@ -247,13 +247,12 @@ export class PortalCrmSupportService {
 
       const isOwner = String(plain.id || '').startsWith('SO-') || String(plain.userId || '').startsWith('OWN-') || (user?.role && String(user.role).toUpperCase().includes('OWNER'));
       const isTech = String(plain.id || '').startsWith('TECH-') || String(plain.userId || '').startsWith('TEC-') || (user?.role && String(user.role).toUpperCase().includes('TECH'));
-      const isAdmin = String(plain.id || '').startsWith('TKT-') && (plain.context === 'Admin' || (user?.role && String(user.role).toUpperCase().includes('ADMIN')));
 
-      const resolvedName = user?.name || plain.customerName || plain.contactPerson || plain.userName || (isTech ? 'Technician' : isOwner ? 'Station Host' : (isAdmin ? 'Admin' : 'EV User'));
+      const resolvedName = user?.name || plain.customerName || plain.contactPerson || plain.userName || (isTech ? 'Technician' : isOwner ? 'Station Host' : 'EV User');
       plain.userName = resolvedName;
       plain.userEmail = user?.email || plain.contactEmail || plain.userEmail || '';
       plain.userPhone = user?.mobile || user?.altPhone || plain.contactPhone || plain.userPhone || '';
-      plain.userRole = isTech ? 'Technician' : (isOwner ? 'STATION_OWNER' : (isAdmin ? 'ADMIN' : (user?.role || plain.userRole || plain.context || 'EV User')));
+      plain.userRole = (user?.role === 'TECHNICIAN' || isTech) ? 'Technician' : (isOwner ? 'STATION_OWNER' : (user?.role || plain.userRole || plain.context || 'EV User'));
       plain.context = plain.userRole;
 
       const rawAvatar = user?.avatar || user?.photo || plain.avatar || plain.userAvatar || plain.photo || null;
@@ -272,38 +271,31 @@ export class PortalCrmSupportService {
       plain.userAvatar = finalAvatar;
       plain.photo = finalAvatar;
 
-      plain.stationName = station?.name || plain.stationName || (plain.stationId ? `Station #${plain.stationId}` : '--');
+      plain.stationName = station?.name || plain.stationName || (plain.stationId ? `Station #${plain.stationId}` : '');
       plain.stationCity = station?.city || plain.stationCity || '';
-      plain.stationAddress = station?.address || '';
-      plain.chargerName = charger?.name || plain.chargerName || (plain.chargerId ? `Charger #${plain.chargerId}` : '--');
+      plain.stationAddress = station?.address || station?.location || '';
+
+      plain.chargerName = charger?.name || plain.chargerName || (plain.chargerId ? `Charger #${plain.chargerId}` : '');
       plain.chargerType = charger?.chargerType || '';
       plain.subject = plain.subject || (plain.category ? `${plain.category}${plain.description ? `: ${plain.description.substring(0, 45)}` : ''}` : plain.description) || 'Support Request';
-      plain.attachment = plain.attachment || plain.attachmentUrl || '';
-      plain.description = plain.description || plain.subject || '';
 
-      const rawStatus = String(plain.status || '').toLowerCase().trim();
-      if (rawStatus.includes('super') || rawStatus.includes('escalat')) {
-        plain.status = 'Requested to Super Admin';
-      } else if (rawStatus.includes('progress') || rawStatus === 'under_review') {
-        plain.status = 'In Progress';
-      } else if (rawStatus.includes('resolve') || rawStatus.includes('close')) {
-        plain.status = 'Resolved';
-      } else if (rawStatus.includes('awaiting')) {
-        plain.status = 'Awaiting Reply';
-      } else {
-        plain.status = 'Open';
+      let techNote = '';
+      let techBeforePhotos = [];
+      let techAfterPhotos = [];
+      if (Array.isArray(plain.messages)) {
+        for (let i = plain.messages.length - 1; i >= 0; i--) {
+          const msg = plain.messages[i];
+          if (msg && (msg.type === 'TECHNICIAN_NOTE' || (msg.sender && String(msg.sender).toLowerCase().includes('technician')))) {
+            techNote = msg.note || msg.text || '';
+            if (Array.isArray(msg.beforePhotos) && msg.beforePhotos.length > 0) techBeforePhotos = msg.beforePhotos;
+            if (Array.isArray(msg.afterPhotos) && msg.afterPhotos.length > 0) techAfterPhotos = msg.afterPhotos;
+            break;
+          }
+        }
       }
-
-      const rawPriority = String(plain.priority || '').toLowerCase().trim();
-      if (rawPriority === 'urgent' || rawPriority === 'critical') {
-        plain.priority = 'Critical';
-      } else if (rawPriority === 'high') {
-        plain.priority = 'High';
-      } else if (rawPriority === 'low') {
-        plain.priority = 'Low';
-      } else {
-        plain.priority = 'Medium';
-      }
+      plain.technicianNote = techNote || plain.technicianNote || '';
+      plain.techBeforePhotos = techBeforePhotos;
+      plain.techAfterPhotos = techAfterPhotos;
       return plain;
     });
   }
@@ -2690,23 +2682,34 @@ export class PortalCrmSupportService {
     let activityType = 'Profile Updates';
     let activityLabel = 'Profile Updated';
     let details = 'Account information updated';
+    let icon = 'Pencil';
+    let iconColor = 'bg-blue-50 text-blue-600';
     if (data.is2FAEnabled !== undefined && data.is2FAEnabled !== old2FAEnabled) {
       activityType = '2FA Settings';
       activityLabel = `2FA ${data.is2FAEnabled ? 'Enabled' : 'Disabled'}`;
       details = `Two-factor authentication ${data.is2FAEnabled ? 'enabled' : 'disabled'}`;
+      icon = 'ShieldCheck';
+      iconColor = 'bg-emerald-50 text-[#1da039]';
     } else if (data.email && data.email !== oldEmail) {
       activityType = 'Email Change';
       activityLabel = 'Email Changed';
       details = 'Email address updated';
+      icon = 'Mail';
+      iconColor = 'bg-blue-50 text-blue-600';
     }
 
     await this.portalAuth.recordActivityLog({
+      type: activityType,
+      activity: activityLabel,
+      details,
       action: activityType,
-      description: `${activityLabel}: ${details}`,
+      description: details,
       module: 'PROFILE',
       userId,
       userEmail: user.email,
       ipAddress: req?.ip,
+      icon,
+      iconColor,
     }).catch(() => {});
 
     return { message: 'Profile updated successfully', profile: data };
@@ -5949,6 +5952,93 @@ export class PortalCrmSupportService {
       status: 'Pending',
       data: formatted,
       ...formatted,
+    };
+  }
+
+  async getSuperadminSupportTicketsList() {
+    const { SupportTicket, User } = this.models;
+    const [tickets, users] = await Promise.all([
+      SupportTicket.findAll({ order: [['createdAt', 'DESC']] }).catch(() => []),
+      User.findAll({ attributes: ['id', 'name', 'role', 'avatar', 'photo', 'email', 'mobile'] }).catch(() => []),
+    ]);
+    const userMap = new Map();
+    users.forEach((u) => userMap.set(String(u.id), toPlain(u)));
+
+    return tickets.map((t) => {
+      const plain = toPlain(t);
+      const user = plain.userId ? userMap.get(String(plain.userId)) : null;
+      const resolvedName = user?.name || plain.userName || 'Unknown User';
+      plain.userName = resolvedName;
+      plain.context = user?.role || plain.context;
+      plain.assignedToName = userMap.get(String(plain.assignedTo))?.name || 'Unassigned';
+      const rawAvatar = user?.avatar || user?.photo || plain.avatar || null;
+      let finalAvatar = '';
+      if (rawAvatar && typeof rawAvatar === 'string' && rawAvatar.trim() !== '') {
+        const trimmed = rawAvatar.trim();
+        if (trimmed.startsWith('http://') || trimmed.startsWith('https://') || trimmed.startsWith('/uploads/') || trimmed.startsWith('data:')) {
+          finalAvatar = trimmed;
+        } else {
+          finalAvatar = `/uploads/profile/${trimmed}`;
+        }
+      } else {
+        finalAvatar = `https://ui-avatars.com/api/?name=${encodeURIComponent(resolvedName)}&background=e6f5eb&color=1da039&bold=true`;
+      }
+      plain.avatar = finalAvatar;
+      plain.userAvatar = finalAvatar;
+      plain.photo = finalAvatar;
+      return plain;
+    });
+  }
+
+  async getSuperadminProfile(req) {
+    const { User } = this.models;
+    const reqUser = req?.user;
+    const userId = reqUser?.id || reqUser?.sub;
+    const userEmail = reqUser?.email;
+
+    let user = null;
+    if (userId) user = await User.findByPk(userId).catch(() => null);
+    if (!user && userEmail) user = await User.findOne({ where: { email: userEmail } }).catch(() => null);
+    if (!user && userId) user = await User.findOne({ where: { [Op.or]: [{ id: userId }, { email: userId }] } }).catch(() => null);
+    if (!user) user = await User.findOne({ where: { role: { [Op.iLike]: '%SUPER_ADMIN%' } } }).catch(() => null);
+    if (!user) user = await User.findOne({ where: { role: { [Op.iLike]: '%ADMIN%' } } }).catch(() => null);
+
+    const effectiveId = user?.id || userId || 'SA_001';
+    const effectiveName = user?.name || reqUser?.preferred_username || reqUser?.name || 'Super Admin';
+    const effectiveEmail = user?.email || userEmail || 'superadmin@jakhar.com';
+
+    let avatarUrl = '';
+    if (user?.avatar) {
+      const s = String(user.avatar);
+      if (s.startsWith('http://') || s.startsWith('https://') || s.startsWith('data:')) avatarUrl = s;
+      else {
+        const clean = s.replace(/\\/g, '/').replace(/^\//, '');
+        let baseUrl = process.env.BACKEND_URL || `${req?.headers?.['x-forwarded-proto'] || 'http'}://${req?.headers?.host || 'localhost:9080'}/`;
+        if (!baseUrl.endsWith('/')) baseUrl += '/';
+        avatarUrl = baseUrl + clean;
+      }
+    }
+
+    return {
+      profile: {
+        id: effectiveId,
+        name: effectiveName,
+        email: effectiveEmail,
+        phone: user?.mobile || user?.phone || '',
+        city: user?.city || 'Jaipur',
+        address: user?.address || '',
+        createdAt: user?.createdAt || new Date(),
+        updatedAt: user?.updatedAt || new Date(),
+        lastLogin: user?.updatedAt || new Date(),
+        sessionTimeout: user?.sessionTimeout || '30',
+        altPhone: user?.altPhone || '',
+        designation: user?.designation || user?.role || 'Super Admin',
+        is2FAEnabled: user?.is2FAEnabled || false,
+        loginAlerts: user?.loginAlerts || false,
+        role: user?.role || 'SUPER_ADMIN',
+        avatar: avatarUrl,
+        passwordUpdatedAt: user?.passwordUpdatedAt || null,
+      },
     };
   }
 }

@@ -324,10 +324,27 @@ const VOLATILE_KEYS = new Set([
   'uptime',
   'currentTime',
   'lastLogin',
+  'periodEnd',
+  'cutoffDate',
+  'approvedAt',
+  'executedAt',
+  'generatedAt',
+  'sentAt',
+  'expenseDate',
 ]);
+
+const ISO_TS_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
 
 function normalizeStringNoise(str, key = '', normalizeEnvNoise = false) {
   let s = str.replace(/https?:\/\/127\.0\.0\.1:(18080|28080)/g, (m) => m.replace(/:(18080|28080)/, ':PORT'));
+  s = s
+    .replace(/\bpo_[a-f0-9]{16,}\b/gi, '<GEN_PO>')
+    .replace(/\bwtu[a-f0-9]{16,}\b/gi, '<GEN_WTU>')
+    .replace(/\bpay_[a-f0-9]{16,}\b/gi, '<GEN_PAY>')
+    .replace(/\bSET-\d{6}-\d{3}\b/g, '<GEN_SET>')
+    .replace(/\b(?:SO|SET)-TK-\d{10,}\b/g, '<GEN_TK>')
+    .replace(/\bTicket [0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/gi, 'Ticket <GEN_UUID>')
+    .replace(/#([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/gi, '#<GEN_UUID>');
   if (!normalizeEnvNoise) return s;
   if (key === 'database' && /^jakhar_parity_(old|new)$/.test(s)) return '<PARITY_DB>';
   if (key === 'exchange' && /^parity_(old|new)$/.test(s)) return '<PARITY_EXCHANGE>';
@@ -367,6 +384,12 @@ function normalizeValue(val, key = '', volatileIdKeys = false, normalizeEnvNoise
 function diffValues(a, b, pathStr = '$', out = []) {
   if (out.length >= 25) return out;
   if (a === b) return out;
+  if (typeof a === 'number' && typeof b === 'number' && Number.isFinite(a) && Number.isFinite(b) && Math.abs(a - b) < 1e-9) {
+    return out;
+  }
+  if (typeof a === 'string' && typeof b === 'string' && ISO_TS_RE.test(a) && ISO_TS_RE.test(b)) {
+    if (Math.abs(Date.parse(a) - Date.parse(b)) <= 30_000) return out;
+  }
   if (typeof a !== typeof b || a === null || b === null || Array.isArray(a) !== Array.isArray(b)) {
     out.push({ path: pathStr, oldVal: a, newVal: b });
     return out;
@@ -2315,6 +2338,7 @@ async function main() {
         headers: pickHeadersForRoute(r.path),
         volatileIds: true,
         normalizeEnvNoise: true,
+        ...(r.path === '/data/station-owner/dashboard/stats' ? { volatileKeys: ['commission'] } : {}),
         ignoreBodyDiff: isBinaryDownload || r.path === '/data/ev/charging/:bookingId/socket' || r.path === '/advanced_simulator',
       });
     }

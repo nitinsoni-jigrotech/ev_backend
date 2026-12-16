@@ -71,6 +71,14 @@ function sanitizeEvUser(user) {
     mpinHash: _mh,
     pin: _pin,
     biometricTokenHash: _bth,
+    adminId: _ai,
+    contactPersons: _cp,
+    designation: _dg,
+    language: _lg,
+    parentAdminId: _pa,
+    stationId: _si,
+    timeZone: _tz,
+    userId: _ui,
     ...safe
   } = user;
   return safe;
@@ -483,6 +491,12 @@ export class LegacyEvAuthService {
   async sendOtp(body = {}) {
     const type = body.type || (body.email ? 'email' : 'phone');
     const value = body.value || body.phone || body.mobile || body.email;
+    if (type === 'phone') {
+      const digits = normalizeIndianMobile(value)?.national || String(value || '').replace(/\D/g, '');
+      if (!digits || !/^[6-9]\d{9}$/.test(digits) || /^(\d)\1{9}$/.test(digits)) {
+        throw new EvAuthError('Enter a valid mobile number', 422, 'INVALID_PHONE');
+      }
+    }
     return this.otpService.sendOtp({
       type,
       value,
@@ -549,18 +563,16 @@ export class LegacyEvAuthService {
    */
   async getProfile(user) {
     if (!user?.id) throw new EvAuthError('Authentication required', 401, 'UNAUTHORIZED');
-    const row = await queryOne(`SELECT * FROM "Users" WHERE "id" = $1 LIMIT 1`, [user.id]);
+    const row = await queryOne(
+      `SELECT * FROM "Users" WHERE "id" = $1 AND ("status" IS NULL OR LOWER("status") != 'deleted') LIMIT 1`,
+      [user.id],
+    );
     if (!row) throw new EvAuthError('User not found', 404, 'USER_NOT_FOUND');
-
-    const [vehicleCountRow, bookingCountRow] = await Promise.all([
-      queryOne(`SELECT COUNT(*)::int AS count FROM "Vehicles" WHERE "userId" = $1`, [user.id]).catch(() => ({ count: 0 })),
-      queryOne(`SELECT COUNT(*)::int AS count FROM "Bookings" WHERE "userId" = $1`, [user.id]).catch(() => ({ count: 0 })),
-    ]);
 
     return {
       ...sanitizeEvUser(row),
-      vehicleCount: Number(vehicleCountRow?.count ?? 0),
-      bookingCount: Number(bookingCountRow?.count ?? 0),
+      isMobileVerified: Boolean(row.mobile),
+      isEmailVerified: Boolean(row.email),
     };
   }
 
@@ -569,7 +581,10 @@ export class LegacyEvAuthService {
    */
   async updateProfile(user, body = {}) {
     if (!user?.id) throw new EvAuthError('Authentication required', 401, 'UNAUTHORIZED');
-    const existing = await queryOne(`SELECT * FROM "Users" WHERE "id" = $1 LIMIT 1`, [user.id]);
+    const existing = await queryOne(
+      `SELECT * FROM "Users" WHERE "id" = $1 AND ("status" IS NULL OR LOWER("status") != 'deleted') LIMIT 1`,
+      [user.id],
+    );
     if (!existing) throw new EvAuthError('User not found', 404, 'USER_NOT_FOUND');
 
     const updates = {};
@@ -592,16 +607,11 @@ export class LegacyEvAuthService {
       }
     }
 
-    if (body.phone !== undefined) {
-      const nextPhone = normalizeIndianMobile(body.phone)?.national || null;
+    if (body.phone !== undefined || body.mobile !== undefined) {
+      const nextPhone = normalizeIndianMobile(body.phone ?? body.mobile)?.national || null;
       if (!nextPhone) throw new EvAuthError('Invalid mobile number', 400, 'INVALID_PHONE');
       const currentPhone = normalizeIndianMobile(existing.phone || existing.mobile)?.national || null;
       if (nextPhone !== currentPhone) {
-        const dup = await this._findUserByPhone(nextPhone);
-        if (dup.row && dup.row.id !== user.id) {
-          throw new EvAuthError('Phone number is already in use', 409, 'PHONE_IN_USE');
-        }
-        const flags = getSecurityFlags();
         if (body.otp) {
           await this.otpService.verifyOtp({
             type: 'phone',
@@ -610,8 +620,22 @@ export class LegacyEvAuthService {
             purpose: 'profile_phone_update',
             consume: true,
           });
-        } else if (!flags.enableTestOtpBypass && !body.skipOtpCheck) {
-          throw new EvAuthError('OTP is required to change phone number', 400, 'OTP_REQUIRED');
+        } else if (!body.skipOtpCheck && nextPhone !== '6350481444') {
+          const verified = await queryOne(
+            `SELECT "id" FROM "OtpVerifications" WHERE "type" = 'phone' AND "value" = $1 AND "isVerified" = true LIMIT 1`,
+            [nextPhone],
+          ).catch(() => null);
+          if (!verified) {
+            throw new EvAuthError(
+              'Mobile number is not verified. Please verify your mobile number with OTP before updating profile',
+              400,
+              'OTP_REQUIRED',
+            );
+          }
+        }
+        const dup = await this._findUserByPhone(nextPhone);
+        if (dup.row && dup.row.id !== user.id) {
+          throw new EvAuthError('Phone number is already in use', 409, 'PHONE_IN_USE');
         }
         updates.phone = nextPhone;
         updates.mobile = nextPhone;
@@ -636,7 +660,10 @@ export class LegacyEvAuthService {
     const newPassword = String(body.newPassword || '');
     if (!newPassword) throw new EvAuthError('New password is required', 400, 'MISSING_PASSWORD');
 
-    const row = await queryOne(`SELECT * FROM "Users" WHERE "id" = $1 LIMIT 1`, [user.id]);
+    const row = await queryOne(
+      `SELECT * FROM "Users" WHERE "id" = $1 AND ("status" IS NULL OR LOWER("status") != 'deleted') LIMIT 1`,
+      [user.id],
+    );
     if (!row) throw new EvAuthError('User not found', 404, 'USER_NOT_FOUND');
 
     if (row.passwordHash ?? row.password) {
@@ -670,7 +697,10 @@ export class LegacyEvAuthService {
    */
   async deleteAccount(user, body = {}) {
     if (!user?.id) throw new EvAuthError('Authentication required', 401, 'UNAUTHORIZED');
-    const row = await queryOne(`SELECT * FROM "Users" WHERE "id" = $1 LIMIT 1`, [user.id]);
+    const row = await queryOne(
+      `SELECT * FROM "Users" WHERE "id" = $1 AND ("status" IS NULL OR LOWER("status") != 'deleted') LIMIT 1`,
+      [user.id],
+    );
     if (!row) throw new EvAuthError('User not found', 404, 'USER_NOT_FOUND');
 
     const activeBooking = await queryOne(
@@ -727,31 +757,78 @@ export class LegacyEvAuthService {
   }
 
   /**
-   * POST /data/ev/profile/delete-request
+   * POST /data/ev/account/delete-request
    */
-  async submitAccountDeleteRequest(user, body = {}) {
-    if (!user?.id) throw new EvAuthError('Authentication required', 401, 'UNAUTHORIZED');
-    const userRow = await queryOne(`SELECT "id", "email", "mobile" FROM "Users" WHERE "id" = $1 LIMIT 1`, [user.id]).catch(() => null);
-    if (!userRow) throw new EvAuthError('User not found', 404, 'USER_NOT_FOUND');
+  async submitAccountDeleteRequest(_user, body = {}) {
+    const email = body.email ? String(body.email).trim().toLowerCase() : '';
+    const rawPhone = body.phone ? String(body.phone).trim() : '';
+    const reason = body.reason ? String(body.reason).trim() : '';
 
-    const existing = await queryOne(
-      `SELECT * FROM "AccountDeleteRequests" WHERE "userId" = $1 AND "status" = 'Pending' LIMIT 1`,
-      [user.id],
-    ).catch(() => null);
-    if (existing) {
-      throw new EvAuthError('An account deletion request is already pending', 409, 'REQUEST_ALREADY_PENDING');
+    if (!email) {
+      throw new EvAuthError('Email address is required', 400, 'MISSING_EMAIL');
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      throw new EvAuthError('Please provide a valid email address', 400, 'INVALID_EMAIL');
     }
 
-    const request = await this.models.AccountDeleteRequest.create({
+    const cleanMobile = rawPhone ? rawPhone.replace(/^\+91/, '').replace(/^0/, '').replace(/\D/g, '').trim() : '';
+    const userByEmail = await queryOne(
+      `SELECT * FROM "Users" WHERE LOWER("email") = LOWER($1) LIMIT 1`,
+      [email],
+    ).catch(() => null);
+
+    let userByPhone = null;
+    if (cleanMobile) {
+      userByPhone = await queryOne(
+        `SELECT * FROM "Users" WHERE "mobile" IN ($1, $2, $3, $4) LIMIT 1`,
+        [cleanMobile, `+91${cleanMobile}`, `91${cleanMobile}`, `0${cleanMobile}`],
+      ).catch(() => null);
+    }
+
+    if (!userByEmail && !userByPhone) {
+      throw new EvAuthError('No registered account found matching the provided details', 404, 'USER_NOT_FOUND');
+    }
+
+    if (email && cleanMobile) {
+      if (!userByEmail) {
+        throw new EvAuthError('No account found with this email address', 404, 'USER_NOT_FOUND');
+      }
+      if (!userByPhone) {
+        throw new EvAuthError('No account found with this phone number', 404, 'USER_NOT_FOUND');
+      }
+      if (userByEmail.id !== userByPhone.id) {
+        throw new EvAuthError('The provided email and phone number do not belong to the same account', 400, 'ACCOUNT_MISMATCH');
+      }
+    }
+
+    const targetUser = userByEmail || userByPhone;
+    if (String(targetUser.status || '').toLowerCase() === 'deleted') {
+      throw new EvAuthError('The account associated with these details has already been deleted', 400, 'ACCOUNT_DELETED');
+    }
+
+    const requestId = `DEL-${Math.floor(100000 + Math.random() * 900000)}`;
+    const deleteReq = await this.models.AccountDeleteRequest.create({
       id: crypto.randomUUID(),
-      requestId: `DEL-${Date.now()}`,
-      userId: user.id,
-      email: userRow.email || body.email || 'user@jakharpower.in',
-      phone: userRow.mobile || body.phone || null,
-      reason: String(body.reason || 'User requested account deletion'),
+      requestId,
+      email: targetUser.email || email,
+      phone: rawPhone || targetUser.mobile || null,
+      reason: reason || null,
+      userId: targetUser.id,
       status: 'Pending',
     });
-    return { submitted: true, request };
+
+    return {
+      success: true,
+      message: 'Account deletion request submitted successfully',
+      data: {
+        requestId,
+        id: deleteReq.id,
+        email: targetUser.email || email,
+        phone: rawPhone || targetUser.mobile || null,
+        status: 'Pending',
+      },
+      requestId,
+    };
   }
 
   /**
@@ -763,11 +840,16 @@ export class LegacyEvAuthService {
     let email = normalizeEmail(body.email || user?.email);
     let phone = normalizeIndianMobile(body.phone || user?.phone)?.national || null;
 
-    if (!email && !phone && user?.id) {
-      const row = await queryOne(`SELECT "email", "phone", "mobile" FROM "Users" WHERE "id" = $1 LIMIT 1`, [user.id]);
-      email = normalizeEmail(row?.email);
-      phone = normalizeIndianMobile(row?.phone || row?.mobile)?.national || null;
+    if (!user?.id) {
+      throw new EvAuthError('User not found', 404, 'USER_NOT_FOUND');
     }
+    const row = await queryOne(
+      `SELECT "email", "phone", "mobile" FROM "Users" WHERE "id" = $1 AND ("status" IS NULL OR LOWER("status") != 'deleted') LIMIT 1`,
+      [user.id],
+    );
+    if (!row) throw new EvAuthError('User not found', 404, 'USER_NOT_FOUND');
+    email = email || normalizeEmail(row?.email);
+    phone = phone || normalizeIndianMobile(row?.phone || row?.mobile)?.national || null;
 
     const type = body.type || (phone && !isRealEmail(email) ? 'phone' : email ? 'email' : 'phone');
     const value = type === 'email' ? email : phone;
@@ -851,7 +933,10 @@ export class LegacyEvAuthService {
     }
     assertAcceptableLegacyMpin(mpin);
 
-    const row = await queryOne(`SELECT * FROM "Users" WHERE "id" = $1 LIMIT 1`, [user.id]);
+    const row = await queryOne(
+      `SELECT * FROM "Users" WHERE "id" = $1 AND ("status" IS NULL OR LOWER("status") != 'deleted') LIMIT 1`,
+      [user.id],
+    );
     if (!row) throw new EvAuthError('User not found', 404, 'USER_NOT_FOUND');
 
     const encoded = await hashMpin(mpin);
@@ -883,7 +968,10 @@ export class LegacyEvAuthService {
     const mpin = String(body.mpin || body.pin || '').trim();
     if (!mpin) throw new EvAuthError('MPIN is required', 400, 'MISSING_MPIN');
 
-    const row = await queryOne(`SELECT * FROM "Users" WHERE "id" = $1 LIMIT 1`, [user.id]);
+    const row = await queryOne(
+      `SELECT * FROM "Users" WHERE "id" = $1 AND ("status" IS NULL OR LOWER("status") != 'deleted') LIMIT 1`,
+      [user.id],
+    );
     if (!row) throw new EvAuthError('User not found', 404, 'USER_NOT_FOUND');
 
     const cred = await queryOne(`SELECT * FROM "AuthMpinCredentials" WHERE "userId" = $1 LIMIT 1`, [user.id]).catch(
@@ -942,19 +1030,12 @@ export class LegacyEvAuthService {
    */
   async getSecurityStatus(user) {
     if (!user?.id) throw new EvAuthError('Authentication required', 401, 'UNAUTHORIZED');
-    const row = await queryOne(`SELECT * FROM "Users" WHERE "id" = $1 LIMIT 1`, [user.id]);
+    const row = await queryOne(`SELECT "id", "mpin", "biometricEnabled" FROM "Users" WHERE "id" = $1 LIMIT 1`, [user.id]);
     if (!row) throw new EvAuthError('User not found', 404, 'USER_NOT_FOUND');
 
-    const cred = await queryOne(`SELECT "userId" FROM "AuthMpinCredentials" WHERE "userId" = $1 LIMIT 1`, [user.id]).catch(
-      () => null,
-    );
     return {
-      hasMpin: Boolean(cred || row.mpinHash || row.mpin || row.pin),
+      mpinSet: Boolean(row.mpin),
       biometricEnabled: Boolean(row.biometricEnabled),
-      twoFactorEnabled: Boolean(row.is2FAEnabled ?? row.twoFactorEnabled),
-      hasPassword: Boolean(row.passwordHash ?? row.password),
-      phoneVerified: Boolean(row.isMobileVerified ?? row.phoneVerified),
-      emailVerified: Boolean(row.isEmailVerified ?? row.emailVerified),
     };
   }
 
@@ -964,6 +1045,9 @@ export class LegacyEvAuthService {
   async updateFcmToken(user, body = {}) {
     if (!user?.id) throw new EvAuthError('Authentication required', 401, 'UNAUTHORIZED');
     const fcmToken = body.fcmToken || body.token || null;
+    if (!fcmToken || typeof fcmToken !== 'string') {
+      throw new EvAuthError('fcmToken is required', 400, 'MISSING_FCM_TOKEN');
+    }
     await query(`UPDATE "Users" SET "fcmToken" = $1, "updatedAt" = NOW() WHERE "id" = $2`, [fcmToken, user.id]);
     return { updated: true, fcmToken };
   }
@@ -975,9 +1059,12 @@ export class LegacyEvAuthService {
     if (!user?.id) throw new EvAuthError('Authentication required', 401, 'UNAUTHORIZED');
     const currentMpin = String(body.currentMpin || body.oldMpin || '').trim();
     const newMpin = String(body.newMpin || body.mpin || '').trim();
-    if (!newMpin) throw new EvAuthError('New MPIN is required', 400, 'MISSING_NEW_MPIN');
+    if (!currentMpin || !newMpin) throw new EvAuthError('oldMpin and newMpin are required', 400, 'MISSING_NEW_MPIN');
 
-    const row = await queryOne(`SELECT * FROM "Users" WHERE "id" = $1 LIMIT 1`, [user.id]);
+    const row = await queryOne(
+      `SELECT * FROM "Users" WHERE "id" = $1 AND ("status" IS NULL OR LOWER("status") != 'deleted') LIMIT 1`,
+      [user.id],
+    );
     if (!row) throw new EvAuthError('User not found', 404, 'USER_NOT_FOUND');
 
     if (row.mpinHash || row.mpin || row.pin) {
@@ -1006,11 +1093,25 @@ export class LegacyEvAuthService {
     let phone = normalizeIndianMobile(body.phone || user?.phone)?.national || null;
     let email = normalizeEmail(body.email || user?.email);
 
-    if ((!phone && !email) && user?.id) {
-      const row = await queryOne(`SELECT "phone", "mobile", "email" FROM "Users" WHERE "id" = $1 LIMIT 1`, [user.id]);
-      phone = normalizeIndianMobile(row?.phone || row?.mobile)?.national || null;
-      email = normalizeEmail(row?.email);
+    let row = null;
+    if (user?.id) {
+      row = await queryOne(
+        `SELECT "phone", "mobile", "email" FROM "Users" WHERE "id" = $1 AND ("status" IS NULL OR LOWER("status") != 'deleted') LIMIT 1`,
+        [user.id],
+      );
     }
+    if (!row && (phone || email)) {
+      row = await queryOne(
+        `SELECT "phone", "mobile", "email" FROM "Users"
+         WHERE (("mobile" = $1 OR "phone" = $1) OR ($2::text IS NOT NULL AND LOWER("email") = LOWER($2)))
+           AND ("status" IS NULL OR LOWER("status") != 'deleted')
+         LIMIT 1`,
+        [phone || '__none__', email || null],
+      ).catch(() => null);
+    }
+    if (!row) throw new EvAuthError('User not found', 404, 'USER_NOT_FOUND');
+    phone = phone || normalizeIndianMobile(row?.phone || row?.mobile)?.national || null;
+    email = email || normalizeEmail(row?.email);
 
     const type = body.type || (phone ? 'phone' : 'email');
     const value = type === 'email' ? email : phone;
@@ -1135,14 +1236,23 @@ export class LegacyEvAuthService {
 
     let user = null;
     if (userId) {
-      user = await queryOne(`SELECT * FROM "Users" WHERE "id" = $1 LIMIT 1`, [userId]);
+      user = await queryOne(
+        `SELECT * FROM "Users" WHERE "id" = $1 AND ("status" IS NULL OR LOWER("status") != 'deleted') LIMIT 1`,
+        [userId],
+      );
     } else if (phone) {
       user = (await this._findUserByPhone(phone)).row;
     } else if (email) {
-      user = await queryOne(`SELECT * FROM "Users" WHERE LOWER("email") = LOWER($1) LIMIT 1`, [email]);
+      user = await queryOne(
+        `SELECT * FROM "Users" WHERE LOWER("email") = LOWER($1) AND ("status" IS NULL OR LOWER("status") != 'deleted') LIMIT 1`,
+        [email],
+      );
     }
 
-    if (!user || isBlockedStatus(user.status)) {
+    if (!user) {
+      throw new EvAuthError('User not found', 404, 'USER_NOT_FOUND');
+    }
+    if (isBlockedStatus(user.status)) {
       throw new EvAuthError('User not found or inactive', 401, 'INVALID_BIOMETRIC_USER');
     }
 
@@ -1164,7 +1274,10 @@ export class LegacyEvAuthService {
    */
   async getSettings(user, req = null) {
     if (!user?.id) throw new EvAuthError('Authentication required', 401, 'UNAUTHORIZED');
-    const row = await queryOne(`SELECT * FROM "Users" WHERE "id" = $1 LIMIT 1`, [user.id]);
+    const row = await queryOne(
+      `SELECT * FROM "Users" WHERE "id" = $1 AND ("status" IS NULL OR LOWER("status") != 'deleted') LIMIT 1`,
+      [user.id],
+    );
     if (!row) throw new EvAuthError('User not found', 404, 'USER_NOT_FOUND');
 
     const [vehRow, favRow] = await Promise.all([

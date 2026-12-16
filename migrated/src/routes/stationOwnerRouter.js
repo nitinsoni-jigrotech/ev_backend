@@ -1,9 +1,20 @@
 import express from 'express';
+import { validateSchema } from '../middleware/validate.js';
 import { asyncHandler } from './routeUtils.js';
 
 export function createStationOwnerRouter(container) {
   const router = express.Router();
   const { stationOwnerService } = container;
+
+  // Match Fastify stationOwner/routes.ts ({ message }) and AdminDataApi bindRoute error shapes
+  router.use(['/api/station-owner', '/api/settlements'], (_req, res, next) => {
+    res.locals.errorEnvelopeMode = 'messageOnly';
+    next();
+  });
+  router.use('/data/station-owner', (_req, res, next) => {
+    res.locals.errorEnvelopeMode = 'admin';
+    next();
+  });
 
   // Auth & Settings & Activity Logs
   router.get('/api/station-owner/auth/profile', asyncHandler(async (req, res) => res.json(await stationOwnerService.getAuthProfile(req))));
@@ -53,7 +64,23 @@ export function createStationOwnerRouter(container) {
   router.post('/api/station-owner/chargers', asyncHandler(async (req, res) => res.json(await stationOwnerService.createChargerDirect(req.body || {}))));
 
   // Bookings
-  router.post('/api/station-owner/bookings/reschedule', asyncHandler(async (req, res) => res.json(await stationOwnerService.rescheduleBookingByBody(req.body || {}))));
+  router.post(
+    '/api/station-owner/bookings/reschedule',
+    validateSchema({
+      body: {
+        type: 'object',
+        required: ['bookingId', 'selectedDate', 'selectedSlot'],
+        properties: {
+          bookingId: { type: 'string' },
+          selectedDate: { type: 'string' },
+          selectedSlot: { type: 'string' },
+          reason: { type: 'string' },
+          remarks: { type: 'string' },
+        },
+      },
+    }),
+    asyncHandler(async (req, res) => res.json(await stationOwnerService.rescheduleBookingByBody(req.body || {}))),
+  );
   router.get('/api/station-owner/bookings/:id', asyncHandler(async (req, res) => res.json(await stationOwnerService.getBookingById(req.params.id))));
   router.post('/api/station-owner/bookings/:id/cancel', asyncHandler(async (req, res) => res.json(await stationOwnerService.cancelBooking(req.params.id, req.body || {}))));
   router.post('/api/station-owner/bookings/:id/reschedule', asyncHandler(async (req, res) => res.json(await stationOwnerService.rescheduleBooking(req.params.id, req.body || {}))));

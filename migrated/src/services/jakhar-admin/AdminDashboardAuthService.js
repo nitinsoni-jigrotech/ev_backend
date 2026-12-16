@@ -536,140 +536,88 @@ export class AdminDashboardAuthService {
   async getSuperadminDashboardStats(req) {
     const { Station, Charger, ConnectorType, SupportTicket, User, Settlement, Booking, Refund } = this.models;
     const Connector = this.repos.Connector;
-    const Tenant = this.repos.Tenant;
 
     const dateFilter = this._parseDateFilter(req?.query);
     const bookingWhere = {
       createdAt: { [Op.between]: [dateFilter.startDate, dateFilter.endDate] },
     };
 
-    const totalStationsCount = await Station.count();
+    const stationsCount = await Station.count();
     const activeStations = await Station.count({ where: { status: { [Op.in]: ['approved', 'active', 'Approved', 'Active', 'ONLINE', 'online'] } } });
-    const faultyStations = await Station.count({ where: { status: { [Op.in]: ['faulty', 'Faulty', 'FAULTED', 'faulted'] } } });
-
-    const allStationsForRate = await Station.findAll({
-      where: { status: { [Op.in]: ['approved', 'active', 'Approved', 'Active', 'ONLINE', 'online'] } },
-      attributes: ['id', 'name', 'pricePerUnit', 'priceDC', 'status'],
-    }).catch(() => []);
-    const validStationRates = allStationsForRate.map((s) => Number(s.pricePerUnit) || Number(s.priceDC) || 0).filter((r) => r > 0);
-    const configuredUnitRate = validStationRates.length > 0
-      ? Math.round((validStationRates.reduce((a, b) => a + b, 0) / validStationRates.length) * 100) / 100
-      : 19.00;
-
-    const faultKeywords = ['Faulted', 'Fault', 'faulty', 'faulted', 'Faulty', 'FAULTED', 'Unavailable', 'unavailable', 'UNAVAILABLE', 'Error', 'error', 'ERROR', 'Inoperative', 'inoperative'];
-    const faultedConnectors = await Connector.findAll({ where: { status: { [Op.in]: faultKeywords } } }).catch(() => []);
-    const faultedConnectorTypes = await ConnectorType.findAll({ where: { status: { [Op.in]: faultKeywords } } }).catch(() => []);
-    const totalFaultedConnectors = Math.max(faultedConnectors.length, faultedConnectorTypes.length);
+    const faultyStations = await Station.count({ where: { status: { [Op.in]: ['faulty', 'Faulty', 'Faulted', 'faulted'] } } });
 
     const totalChargers = await Charger.count();
     const activeChargers = await Charger.count({ where: { status: { [Op.in]: ['Available', 'available', 'Charging', 'charging', 'In Use', 'in use', 'Online', 'online', 'Active', 'active'] } } });
     const faultyChargers = await Charger.count({ where: { status: { [Op.in]: ['Faulted', 'faulted', 'Faulty', 'faulty'] } } });
 
-    const openTickets = await SupportTicket.count({ where: { status: { [Op.in]: ['Open', 'Pending', 'open', 'pending'] } } });
-    const totalEvUsers = await User.count({ where: { role: { [Op.in]: ['EV_USER', 'EV User', 'EvUser', 'ev_user'] } } });
-    const b2bUsers = await User.count({ where: { role: { [Op.in]: ['B2B_USER', 'B2B User', 'B2B'] } } });
-    const b2cUsers = await User.count({ where: { role: { [Op.in]: ['EV_USER', 'EV User', 'B2C_USER', 'B2C User', 'B2C'] } } });
-    const stationOwners = await User.count({ where: { role: { [Op.in]: ['STATION_OWNER', 'StationOwner', 'station_owner', 'Station Owner', 'STATIONOWNER'] } } });
-    const technicians = await User.count({ where: { role: { [Op.in]: ['TECHNICIAN', 'Technician', 'technician'] } } });
-    const pendingSettlements = await Settlement.count({ where: { status: { [Op.in]: ['Pending', 'pending', 'Pending Verification'] } } });
+    const faultKeywords = ['Faulted', 'Fault', 'faulty', 'faulted', 'Faulty', 'FAULTED', 'Unavailable', 'unavailable', 'UNAVAILABLE', 'Error', 'error', 'ERROR', 'Inoperative', 'inoperative'];
+    const faultedConnectors = await Connector.findAll({ where: { status: { [Op.in]: faultKeywords } } }).catch(() => []);
+    const faultedConnectorTypes = await ConnectorType.findAll({ where: { status: { [Op.in]: faultKeywords } } }).catch(() => []);
+    const totalFaultedConnectors = Math.max(faultedConnectors.length, faultedConnectorTypes.length, faultyChargers);
 
-    let totalRevenue = 0;
-    let energyDispensed = 0;
+    const openTickets = await SupportTicket.count({ where: { status: { [Op.in]: ['Open', 'Pending', 'open', 'pending'] } } });
+    const settlementSumRow = await queryOne(
+      `SELECT COALESCE(SUM("amount"), 0) AS total FROM "Settlements" WHERE "status" IN ('Pending', 'pending', 'Pending Verification')`,
+    ).catch(() => null);
+    const pendingSettlements = Number(settlementSumRow?.total || 0);
+
+    const totalEvUsers = await User.count({ where: { role: { [Op.in]: ['EV_USER', 'EV User', 'EvUser', 'ev_user'] } } }).catch(() => 0);
+    const b2bUsers = await User.count({ where: { role: { [Op.in]: ['B2B_USER', 'B2B User', 'B2B'] } } }).catch(() => 0);
+    const b2cUsers = await User.count({ where: { role: { [Op.in]: ['EV_USER', 'EV User', 'B2C_USER', 'B2C User', 'B2C'] } } }).catch(() => 0);
+    const stationOwners = await User.count({ where: { role: { [Op.in]: ['STATION_OWNER', 'StationOwner', 'station_owner', 'Station Owner', 'STATIONOWNER'] } } }).catch(() => 0);
+    const totalTechnicians = await User.count({ where: { role: { [Op.in]: ['TECHNICIAN', 'Technician', 'technician'] } } }).catch(() => 0);
+    const totalRefunds = await Refund.count().catch(() => 0);
+
+    let totalChargingRevenue = 0;
+    let totalEnergyDispensed = 0;
     try {
       const row = await queryOne(`
         SELECT
           COALESCE(SUM(
             CASE
-              WHEN "actualAmount" IS NOT NULL AND "actualAmount" > 0 THEN "actualAmount"
               WHEN "currentCost" IS NOT NULL AND "currentCost" > 0 THEN "currentCost"
+              WHEN "actualAmount" IS NOT NULL AND "actualAmount" > 0 THEN "actualAmount"
               WHEN "refundedAmount" IS NOT NULL AND "refundedAmount" > 0 THEN GREATEST("amount" - "refundedAmount", 0)
               ELSE "amount"
             END
-          ), 0) as total_charging_revenue,
-          COALESCE(SUM(COALESCE("energy", 0)), 0) as total_energy
+          ), 0) AS total_charging_revenue,
+          COALESCE(SUM(COALESCE("energy", 0)), 0) AS total_energy
         FROM "Bookings"
         WHERE LOWER("status") IN ('completed', 'charging', 'active', 'ongoing', 'confirmed')
           AND "createdAt" >= $1 AND "createdAt" <= $2
       `, [dateFilter.startDate, dateFilter.endDate]);
       if (row) {
-        totalRevenue = Number(row.total_charging_revenue || 0);
-        energyDispensed = Number(row.total_energy || 0);
+        totalChargingRevenue = Number(row.total_charging_revenue || 0);
+        totalEnergyDispensed = Number(row.total_energy || 0);
       }
     } catch {
-      const periodBookings = await Booking.findAll({
+      const chargingBookings = await Booking.findAll({
         where: {
           ...bookingWhere,
           status: { [Op.in]: ['Completed', 'completed', 'active', 'charging', 'Charging', 'Ongoing', 'ongoing', 'confirmed', 'Confirmed'] },
         },
       }).catch(() => []);
-      totalRevenue = periodBookings.reduce((sum, b) => {
-        const val = Number((b.actualAmount != null && Number(b.actualAmount) > 0) ? b.actualAmount : (b.currentCost ?? (b.refundedAmount != null ? Math.max(Number(b.amount) - Number(b.refundedAmount), 0) : b.amount))) || 0;
+      totalChargingRevenue = chargingBookings.reduce((sum, b) => {
+        const val = Number(b.currentCost ?? b.actualAmount ?? (b.refundedAmount != null ? Math.max(Number(b.amount) - Number(b.refundedAmount), 0) : b.amount)) || 0;
         return sum + val;
       }, 0);
-      energyDispensed = periodBookings.reduce((sum, b) => sum + parseEnergy(b), 0);
-    }
-
-    let totalSuperAdminCommission = 0;
-    let totalAdminCommission = 0;
-    let totalOwnerCommission = 0;
-    let totalGatewayFee = 0;
-    let totalGovtCost = 0;
-
-    try {
-      const tenant = await Tenant.findOne().catch(() => null);
-      const superAdminRate = tenant?.superAdminCommissionRate != null ? Number(tenant.superAdminCommissionRate) : 10;
-      const adminCommissionPct = (tenant?.adminCommissionRate ?? tenant?.commissionRate) != null
-        ? Number(tenant.adminCommissionRate ?? tenant.commissionRate)
-        : 5;
-      const ownerSharePct = tenant?.ownerShareRate != null ? Number(tenant.ownerShareRate) : 79.94;
-      const gatewayRate = tenant?.paymentGatewayRate != null ? Number(tenant.paymentGatewayRate) : 2;
-      const commGstRate = tenant?.commissionGstRate != null ? Number(tenant.commissionGstRate) : 18;
-
-      const commBookings = await Booking.findAll({
-        where: {
-          ...bookingWhere,
-          status: { [Op.in]: ['Completed', 'completed'] },
-          financialStatus: { [Op.or]: [{ [Op.ne]: 'NEEDS_REVIEW' }, null] },
-        },
-      }).catch(() => []);
-
-      commBookings.forEach((b) => {
-        const fin = calculateSessionFinancials(b, {
-          superAdminRate,
-          adminShareRate: adminCommissionPct,
-          ownerShareRate: ownerSharePct,
-          gatewayRate,
-          commissionGstRate: commGstRate,
-        });
-        totalSuperAdminCommission += fin.superAdminCommission;
-        totalAdminCommission += fin.adminCommission;
-        totalOwnerCommission += fin.ownerCommission;
-        totalGatewayFee += fin.gatewayFee;
-        totalGovtCost += fin.units * fin.govtRate;
-      });
-      totalSuperAdminCommission = parseFloat(totalSuperAdminCommission.toFixed(2));
-      totalAdminCommission = parseFloat(totalAdminCommission.toFixed(2));
-      totalOwnerCommission = parseFloat(totalOwnerCommission.toFixed(2));
-      totalGatewayFee = parseFloat(totalGatewayFee.toFixed(2));
-      totalGovtCost = parseFloat(totalGovtCost.toFixed(2));
-    } catch {
-      // ignore
+      totalEnergyDispensed = chargingBookings.reduce((sum, b) => sum + parseEnergy(b), 0);
     }
 
     const totalSessions = await Booking.count({ where: bookingWhere });
-    const activeSessions = await Booking.count({ where: { status: { [Op.in]: ['active', 'charging', 'Charging', 'confirmed', 'Ongoing', 'ongoing', 'in_progress'] } } });
-    const refunds = await Refund.count().catch(() => 0);
+    const activeSessions = await Booking.count({
+      where: { status: { [Op.in]: ['active', 'charging', 'Charging', 'confirmed', 'Ongoing', 'ongoing', 'in_progress'] } },
+    }).catch(() => 0);
 
     return {
-      revenue: parseFloat(totalRevenue.toFixed(2)),
-      totalRevenue: parseFloat(totalRevenue.toFixed(2)),
-      chargingRevenue: parseFloat(totalRevenue.toFixed(2)),
-      configuredUnitRate,
-      totalStations: totalStationsCount,
-      stations: totalStationsCount,
+      revenue: parseFloat(totalChargingRevenue.toFixed(2)),
+      totalRevenue: parseFloat(totalChargingRevenue.toFixed(2)),
+      chargingRevenue: parseFloat(totalChargingRevenue.toFixed(2)),
+      totalStations: stationsCount,
+      stations: stationsCount,
       activeStations,
       faultyStations,
-      faultRate: totalStationsCount > 0 ? `${Math.round((faultyStations / totalStationsCount) * 100)}%` : '0%',
+      faultRate: stationsCount > 0 ? `${Math.round((faultyStations / stationsCount) * 100)}%` : '0%',
       totalChargers,
       chargers: totalChargers,
       activeChargers,
@@ -680,15 +628,8 @@ export class AdminDashboardAuthService {
       totalSessions,
       totalBookings: totalSessions,
       activeSessions,
-      energyDelivered: parseFloat(energyDispensed.toFixed(2)),
-      energyDispensed: parseFloat(energyDispensed.toFixed(2)),
-      superAdminCommission: totalSuperAdminCommission,
-      platformEarnings: totalSuperAdminCommission,
-      totalCommission: totalAdminCommission,
-      adminCommission: totalAdminCommission,
-      ownerCommission: totalOwnerCommission,
-      gatewayFee: totalGatewayFee,
-      govtEnergyCost: totalGovtCost,
+      energyDelivered: parseFloat(totalEnergyDispensed.toFixed(2)),
+      energyDispensed: parseFloat(totalEnergyDispensed.toFixed(2)),
       pendingSettlements,
       totalEvUsers,
       totalUsers: totalEvUsers,
@@ -696,12 +637,12 @@ export class AdminDashboardAuthService {
       b2bUsers,
       b2cUsers,
       stationOwners,
-      technicians,
-      totalTechnicians: technicians,
-      outstandingTickets: openTickets,
+      technicians: totalTechnicians,
+      totalTechnicians,
       openTickets,
-      refunds,
-      totalRefunds: refunds,
+      outstandingTickets: openTickets,
+      refunds: totalRefunds,
+      totalRefunds,
     };
   }
 
@@ -1579,5 +1520,292 @@ export class AdminDashboardAuthService {
     }
 
     return { results };
+  }
+
+  async getSuperadminDashboardCharts(req) {
+    const { Station, Charger, User, Booking } = this.models;
+    const Connector = this.repos.Connector;
+
+    const dateFilter = this._parseDateFilter(req?.query);
+    const start = dateFilter.startDate;
+    const end = dateFilter.endDate;
+    const interval = dateFilter.interval;
+
+    const [bookings, stations, users, chargers, connectors] = await Promise.all([
+      Booking.findAll({
+        where: {
+          createdAt: { [Op.between]: [start, end] },
+          status: { [Op.in]: ['Completed', 'completed', 'active', 'charging', 'Charging', 'Ongoing', 'ongoing', 'confirmed', 'Confirmed'] },
+        },
+      }).catch(() => []),
+      Station.findAll().catch(() => []),
+      User.findAll().catch(() => []),
+      Charger.findAll({ where: { status: { [Op.notIn]: ['Deleted', 'deleted', 'DELETED'] } } }).catch(() => []),
+      Connector.findAll().catch(() => []),
+    ]);
+
+    const cityCount = {};
+    const stationCityMap = new Map();
+    stations.forEach((s) => {
+      const city = s.city || 'India';
+      cityCount[city] = (cityCount[city] || 0) + 1;
+      stationCityMap.set(String(s.id), city);
+    });
+
+    const trendMap = {};
+    if (interval === 'hour') {
+      const hourSlots = ['00:00', '04:00', '08:00', '12:00', '16:00', '20:00', '23:59'];
+      hourSlots.forEach((slot) => { trendMap[slot] = { month: slot, value: 0, val: 0, energy: 0 }; });
+      bookings.forEach((b) => {
+        const slotIdx = Math.min(Math.floor(new Date(b.createdAt).getHours() / 4), hourSlots.length - 1);
+        const slot = hourSlots[slotIdx];
+        if (trendMap[slot]) {
+          trendMap[slot].val += 1;
+          const rev = Number(b.currentCost ?? b.actualAmount ?? (b.refundedAmount != null ? Math.max(Number(b.amount) - Number(b.refundedAmount), 0) : b.amount)) || 0;
+          trendMap[slot].value += rev;
+          trendMap[slot].energy += parseEnergy(b);
+        }
+      });
+    } else if (interval === 'day') {
+      const cur = new Date(start);
+      while (cur <= end) {
+        const dayLabel = cur.toLocaleDateString('en-GB', { day: '2-digit', month: 'short' });
+        trendMap[dayLabel] = { month: dayLabel, value: 0, val: 0, energy: 0 };
+        cur.setDate(cur.getDate() + 1);
+      }
+      bookings.forEach((b) => {
+        const dayLabel = new Date(b.createdAt).toLocaleDateString('en-GB', { day: '2-digit', month: 'short' });
+        if (trendMap[dayLabel]) {
+          trendMap[dayLabel].val += 1;
+          const rev = Number(b.currentCost ?? b.actualAmount ?? (b.refundedAmount != null ? Math.max(Number(b.amount) - Number(b.refundedAmount), 0) : b.amount)) || 0;
+          trendMap[dayLabel].value += rev;
+          trendMap[dayLabel].energy += parseEnergy(b);
+        }
+      });
+    } else {
+      const cur = new Date(start);
+      while (cur <= end) {
+        const monthLabel = cur.toLocaleDateString('en-GB', { month: 'short', year: '2-digit' });
+        trendMap[monthLabel] = { month: monthLabel, value: 0, val: 0, energy: 0 };
+        cur.setMonth(cur.getMonth() + 1);
+      }
+      bookings.forEach((b) => {
+        const monthLabel = new Date(b.createdAt).toLocaleDateString('en-GB', { month: 'short', year: '2-digit' });
+        if (trendMap[monthLabel]) {
+          trendMap[monthLabel].val += 1;
+          const rev = Number(b.currentCost ?? b.actualAmount ?? (b.refundedAmount != null ? Math.max(Number(b.amount) - Number(b.refundedAmount), 0) : b.amount)) || 0;
+          trendMap[monthLabel].value += rev;
+          trendMap[monthLabel].energy += parseEnergy(b);
+        }
+      });
+    }
+
+    const revenueTrend = Object.values(trendMap).map((t) => ({ month: t.month, value: parseFloat(t.value.toFixed(2)) }));
+    const sessionTrend = Object.values(trendMap).map((t) => ({ month: t.month, val: t.val }));
+    const chargingTrends = Object.values(trendMap).map((t) => ({
+      date: t.month,
+      day: t.month,
+      revenue: parseFloat(t.value.toFixed(2)),
+      sessions: t.val,
+      val: t.val,
+      energy: parseFloat(t.energy.toFixed(2)),
+    }));
+
+    const stationRevMap = {};
+    const palette = ['#16a34a', '#2563eb', '#f59e0b', '#8b5cf6', '#06b6d4'];
+    bookings.forEach((b) => {
+      const sName = b.stationName || `Station #${b.stationId || '1'}`;
+      if (!stationRevMap[sName]) {
+        stationRevMap[sName] = {
+          name: sName,
+          stationName: sName,
+          value: 0,
+          revenue: 0,
+          sessions: 0,
+          energy: 0,
+          color: palette[Object.keys(stationRevMap).length % palette.length],
+        };
+      }
+      const rev = Number(b.currentCost ?? b.actualAmount ?? (b.refundedAmount != null ? Math.max(Number(b.amount) - Number(b.refundedAmount), 0) : b.amount)) || 0;
+      stationRevMap[sName].value += rev;
+      stationRevMap[sName].revenue += rev;
+      stationRevMap[sName].sessions += 1;
+      stationRevMap[sName].energy += parseEnergy(b);
+    });
+    const topStations = Object.values(stationRevMap)
+      .map((st) => ({ ...st, value: Math.round(st.value), revenue: parseFloat(st.revenue.toFixed(2)), energy: parseFloat(st.energy.toFixed(2)) }))
+      .sort((a, b) => b.revenue - a.revenue)
+      .slice(0, 5);
+
+    const cityMap = {};
+    topStations.forEach((st) => {
+      const city = stationCityMap.get(st.name) || 'India';
+      if (!cityMap[city]) cityMap[city] = { name: city, value: 0, sessions: 0, energy: 0 };
+      cityMap[city].value += st.revenue;
+      cityMap[city].sessions += st.sessions;
+      cityMap[city].energy += st.energy;
+    });
+    const topCities = Object.values(cityMap).length > 0
+      ? Object.values(cityMap).sort((a, b) => b.value - a.value)
+      : Object.keys(cityCount).map((c) => ({ name: c, value: cityCount[c], sessions: 0, energy: 0 })).slice(0, 5);
+
+    const faultKeywords = ['faulted', 'fault', 'faulty', 'error', 'broken', 'inoperative', 'unavailable'];
+    const getChargerGunCount = (ch) => {
+      if (!ch) return 0;
+      let conns = ch.connectors;
+      if (typeof conns === 'string') { try { conns = JSON.parse(conns); } catch { conns = null; } }
+      if (Array.isArray(conns) && conns.length > 0) {
+        const valid = conns.filter((conn) => conn && (conn.type || conn.connectorType || conn.connectorId || conn.plugType || conn.name || typeof conn === 'string'));
+        if (valid.length > 0) return valid.length;
+      }
+      if (ch.numberOfConnectors !== undefined && ch.numberOfConnectors !== null && ch.numberOfConnectors !== '') {
+        const num = parseInt(String(ch.numberOfConnectors), 10);
+        if (!Number.isNaN(num) && num > 0) return num;
+      }
+      const connStr = typeof ch.connector === 'string' ? ch.connector : (typeof ch.connectorType === 'string' ? ch.connectorType : '');
+      if (connStr && connStr !== '—' && connStr !== '--') {
+        if (connStr.startsWith('[')) {
+          try {
+            const parsed = JSON.parse(connStr);
+            if (Array.isArray(parsed) && parsed.length > 0) return parsed.length;
+          } catch {}
+        }
+        const parts = connStr.split(',').map((s) => s.trim()).filter((s) => s && s !== '—' && s !== '--');
+        if (parts.length > 0) return parts.length;
+      }
+      if (ch.totalSlots !== undefined && ch.totalSlots !== null && ch.totalSlots !== '') {
+        const slots = parseInt(String(ch.totalSlots), 10);
+        if (!Number.isNaN(slots) && slots > 0) return slots;
+      }
+      return 1;
+    };
+
+    let availConn = 0; let chargingConn = 0; let faultedConn = 0; let maintConn = 0; let prepConn = 0; let offlineConn = 0;
+    if (chargers.length > 0) {
+      chargers.forEach((ch) => {
+        const st = String(ch.status || ch.state || '').trim().toLowerCase();
+        if (st === 'deleted') return;
+        let conns = ch.connectors;
+        if (typeof conns === 'string') { try { conns = JSON.parse(conns); } catch { conns = null; } }
+        if (Array.isArray(conns) && conns.length > 0) {
+          conns.forEach((c) => {
+            const cStatus = String(c?.status || c?.state || '').trim().toLowerCase();
+            const effectiveStatus = (cStatus && cStatus !== 'active' && cStatus !== 'online') ? cStatus : st;
+            if (['charging', 'in use', 'inuse', 'occupied', 'busy'].some((k) => effectiveStatus.includes(k))) chargingConn++;
+            else if (faultKeywords.some((k) => effectiveStatus.includes(k))) faultedConn++;
+            else if (['maintenance', 'servicing', 'repair', 'under maintenance'].some((k) => effectiveStatus.includes(k))) maintConn++;
+            else if (['offline', 'inactive', 'disabled'].some((k) => effectiveStatus.includes(k))) offlineConn++;
+            else if (['preparing', 'connected', 'reserved'].some((k) => effectiveStatus.includes(k))) prepConn++;
+            else availConn++;
+          });
+        } else {
+          const guns = getChargerGunCount(ch);
+          if (faultKeywords.some((k) => st.includes(k))) faultedConn += guns;
+          else if (['charging', 'in use', 'inuse', 'occupied', 'busy'].some((k) => st.includes(k))) { chargingConn += 1; availConn += Math.max(0, guns - 1); }
+          else if (['maintenance', 'servicing', 'repair', 'under maintenance'].some((k) => st.includes(k))) maintConn += guns;
+          else if (['offline', 'inactive', 'disabled'].some((k) => st.includes(k))) offlineConn += guns;
+          else if (['preparing', 'connected', 'reserved'].some((k) => st.includes(k))) prepConn += guns;
+          else availConn += guns;
+        }
+      });
+    } else if (connectors.length > 0) {
+      connectors.forEach((c) => {
+        const st = String(c.status || '').toLowerCase();
+        if (faultKeywords.some((k) => st.includes(k))) faultedConn++;
+        else if (['charging', 'in use', 'inuse', 'occupied'].some((k) => st.includes(k))) chargingConn++;
+        else if (['maintenance', 'servicing', 'repair'].some((k) => st.includes(k))) maintConn++;
+        else if (['offline', 'inactive', 'disabled'].some((k) => st.includes(k))) offlineConn++;
+        else if (['preparing', 'connected', 'reserved'].some((k) => st.includes(k))) prepConn++;
+        else availConn++;
+      });
+    }
+    const connectorHealth = [
+      { name: 'Available', value: availConn, color: '#16a34a' },
+      { name: 'In Use / Charging', value: chargingConn, color: '#2563eb' },
+      { name: 'Maintenance', value: maintConn, color: '#f59e0b' },
+      { name: 'Preparing', value: prepConn, color: '#8b5cf6' },
+      { name: 'Faulted', value: faultedConn, color: '#ef4444' },
+      { name: 'Offline', value: offlineConn, color: '#64748b' },
+    ].filter((item) => item.value > 0);
+
+    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const currentYear = new Date().getFullYear();
+    const currentMonth = new Date().getMonth();
+    const userGrowthTrend = months.map((month, index) => {
+      if (index > currentMonth) return { month, val: 0 };
+      const val = users.filter((u) => {
+        const d = new Date(u.createdAt);
+        return d.getFullYear() === currentYear && d.getMonth() === index;
+      }).length;
+      return { month, val };
+    });
+
+    const slotCounts = { '00-04': 0, '04-08': 0, '08-12': 0, '12-16': 0, '16-20': 0, '20-24': 0 };
+    bookings.forEach((b) => {
+      const dt = b.startTime || b.createdAt;
+      if (!dt) return;
+      const hour = new Date(dt).getHours();
+      if (hour >= 0 && hour < 4) slotCounts['00-04']++;
+      else if (hour >= 4 && hour < 8) slotCounts['04-08']++;
+      else if (hour >= 8 && hour < 12) slotCounts['08-12']++;
+      else if (hour >= 12 && hour < 16) slotCounts['12-16']++;
+      else if (hour >= 16 && hour < 20) slotCounts['16-20']++;
+      else if (hour >= 20 && hour < 24) slotCounts['20-24']++;
+    });
+    const maxCount = Math.max(...Object.values(slotCounts));
+    const utilizationTrend = Object.entries(slotCounts).map(([time, count]) => ({
+      time,
+      val: maxCount > 0 ? Math.round((count / maxCount) * 100) : 0,
+    }));
+
+    return {
+      revenueTrend,
+      sessionTrend,
+      topStations,
+      topCities,
+      connectorHealth,
+      userGrowthTrend,
+      utilizationTrend,
+      chargingTrends,
+      merchantSessions: chargingTrends,
+      merchantUses: chargingTrends,
+    };
+  }
+
+  async getSuperadminRecentActivity() {
+    const { Booking, SupportTicket, Station } = this.models;
+    const [recentBookings, recentTickets, recentStations] = await Promise.all([
+      Booking.findAll({ order: [['createdAt', 'DESC']], limit: 5 }).catch(() => []),
+      SupportTicket.findAll({ order: [['createdAt', 'DESC']], limit: 5 }).catch(() => []),
+      Station.findAll({ order: [['createdAt', 'DESC']], limit: 5 }).catch(() => []),
+    ]);
+    const activity = [
+      ...recentBookings.map((b) => ({
+        id: b.id,
+        type: 'booking',
+        title: `New Booking ${b.id}`,
+        description: `Booking amount: ${(b.actualAmount != null ? Number(b.actualAmount) : Number(b.amount)) || 0}`,
+        date: b.createdAt,
+        data: b,
+      })),
+      ...recentTickets.map((t) => ({
+        id: t.id,
+        type: 'ticket',
+        title: `Ticket ${t.id} - ${t.status}`,
+        description: t.issueDescription || t.subject || 'New support ticket',
+        date: t.createdAt,
+        data: t,
+      })),
+      ...recentStations.map((s) => ({
+        id: s.id,
+        type: 'station',
+        title: `Station ${s.name || s.id} created`,
+        description: `Location: ${s.city || 'Unknown'}`,
+        date: s.createdAt,
+        data: s,
+      })),
+    ];
+    activity.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+    return activity.slice(0, 10);
   }
 }

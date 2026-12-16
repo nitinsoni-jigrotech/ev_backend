@@ -112,6 +112,7 @@ export class BaseRepository extends EventEmitter {
   }
 
   async findByPk(id, options = {}) {
+    if (id === undefined || id === null || id === '') return null;
     const schema = await this._getTableSchema(options.transaction || null);
     if (this._isInvalidIntPk(id, schema)) return null;
     const where = this._mergeDefaultScope({ [this.primaryKey]: id }, options.unscoped);
@@ -167,10 +168,14 @@ export class BaseRepository extends EventEmitter {
   async count(options = {}) {
     const where = this._mergeDefaultScope(options.where || {}, options.unscoped);
     const built = buildSelect(this.tableName, { where });
+    const countExpr =
+      options.distinct && options.col
+        ? `COUNT(DISTINCT ${quoteIdent(options.col)})::int AS cnt`
+        : 'COUNT(*)::int AS cnt';
     const hasWhere = built.sql.includes(' WHERE ');
     const whereSql = hasWhere
-      ? built.sql.replace(/^SELECT \* FROM/, 'SELECT COUNT(*)::int AS cnt FROM')
-      : `SELECT COUNT(*)::int AS cnt FROM ${quoteIdent(this.tableName)}`;
+      ? built.sql.replace(/^SELECT \* FROM/, `SELECT ${countExpr} FROM`)
+      : `SELECT ${countExpr} FROM ${quoteIdent(this.tableName)}`;
     const params = hasWhere ? built.params : [];
     const row = await queryOne(whereSql, params, options.transaction || null);
     return Number(row?.cnt ?? 0);

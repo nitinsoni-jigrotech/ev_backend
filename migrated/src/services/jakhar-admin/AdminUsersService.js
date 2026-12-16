@@ -949,6 +949,7 @@ export class AdminUsersService {
       phone: user.mobile || user.phone || rawUserData.mobile || null,
       mobile: user.mobile || user.phone || rawUserData.mobile || null,
       aadhaarCard: rawUserData.aadhaarCard || rawUserData.aadhaar || user.aadhaarCard || stationInfo?.aadhaarCard || null,
+      aadhaar: rawUserData.aadhaarCard || rawUserData.aadhaar || user.aadhaarCard || stationInfo?.aadhaarCard || null,
       addressProof: rawUserData.addressProof || rawUserData.address_proof || user.addressProof || stationInfo?.addressProof || null,
       photo: rawUserData.photo || rawUserData.avatar || user.photo || stationInfo?.photo || null,
       identityProof: rawUserData.identityProof || rawUserData.identity_proof || user.identityProof || stationInfo?.identityProof || null,
@@ -956,6 +957,7 @@ export class AdminUsersService {
       incorporationCertificate: rawUserData.incorporationCertificate || rawUserData.incorporation || user.incorporationCertificate || stationInfo?.incorporationCertificate || null,
       tradeLicense: rawUserData.tradeLicense || rawUserData.trade || user.tradeLicense || stationInfo?.tradeLicense || null,
       cancelledCheque: rawUserData.cancelledCheque || rawUserData.cheque || user.cancelledCheque || stationInfo?.cancelledCheque || null,
+      cheque: rawUserData.cancelledCheque || rawUserData.cheque || user.cancelledCheque || stationInfo?.cancelledCheque || null,
       assignedStationId: stationInfo?.id || user.stationId || user.assignedStationId || null,
       stationName: stationInfo?.name || user.stationName || null,
       stationCity: stationInfo?.city || null,
@@ -979,7 +981,18 @@ export class AdminUsersService {
     }
 
     const owners = await User.findAll({ where, order: [['createdAt', 'DESC']] });
+    const ownerIdsList = owners.map((u) => String(u.id)).filter(Boolean);
+    const extraOwnerCols = new Map();
+    if (ownerIdsList.length > 0) {
+      const { queryAll } = await import('../../db/index.js');
+      const rawExtras = await queryAll(
+        `SELECT "id", "adminId", "contactPersons", "designation", "language", "parentAdminId", "stationId", "timeZone", "userId" FROM "Users" WHERE "id" = ANY($1::text[])`,
+        [ownerIdsList],
+      ).catch(() => []);
+      rawExtras.forEach((r) => extraOwnerCols.set(String(r.id), r));
+    }
     return owners.map((uData) => {
+      const extraCols = extraOwnerCols.get(String(uData.id)) || {};
       const rawPanCard = uData.panCard;
       const rawPan = uData.pan;
       const panCard = (rawPanCard && String(rawPanCard).includes('/')) ? rawPanCard : (rawPan && String(rawPan).includes('/') ? rawPan : null);
@@ -987,6 +1000,14 @@ export class AdminUsersService {
       const aadhaarCard = uData.aadhaarCard || uData.aadhaar || null;
       return {
         ...uData,
+        adminId: extraCols.adminId ?? null,
+        contactPersons: extraCols.contactPersons ?? null,
+        designation: extraCols.designation ?? null,
+        language: extraCols.language ?? null,
+        parentAdminId: extraCols.parentAdminId ?? null,
+        stationId: extraCols.stationId ?? null,
+        timeZone: extraCols.timeZone ?? null,
+        userId: extraCols.userId ?? null,
         panCard,
         pan: panNumber || panCard,
         panNumber,
@@ -1801,12 +1822,12 @@ export class AdminUsersService {
     }
 
     const [stationApprovals, refundApprovals, settlementApprovals, offerApprovals, walletApprovals, stationUpdates] = await Promise.all([
-      Station.findAll({ where: stationWhere }),
+      Station.findAll({ where: stationWhere, unscoped: true }),
       Refund.findAll({ where: refundWhere }),
       Settlement.findAll({ where: settlementWhere }),
       Offer.findAll({ where: offerWhere }),
       WalletTopUp.findAll({ where: walletWhere, order: [['createdAt', 'DESC']], limit: 50 }),
-      Station.findAll({ where: updateWhere }),
+      Station.findAll({ where: updateWhere, unscoped: true }),
     ]);
 
     const all = await this._mapRequests(stationApprovals, refundApprovals, settlementApprovals, offerApprovals, walletApprovals, stationUpdates);
@@ -2269,5 +2290,231 @@ export class AdminUsersService {
 
   async getAuditLogs() {
     return this.models.ApprovalRequest.findAll({ limit: 50, order: [['createdAt', 'DESC']] });
+  }
+
+  async getDataEvUsers() {
+    const { User, Booking, Station, Vehicle, WalletTransaction, SupportTicket } = this.models;
+    const evRoles = ['EV_USER', 'EV User', 'EvUser', 'ev_user', 'USER', 'User', 'CUSTOMER', 'Customer', 'B2C', 'B2C_USER', 'DRIVER', 'Driver'];
+    const nonEvRoles = ['SUPER_ADMIN', 'SUPERADMIN', 'ADMIN', 'ADMINISTRATOR', 'SUB_ADMIN', 'STATION_OWNER', 'OWNER', 'TECHNICIAN', 'ACCOUNTANT'];
+    const allUsers = await User.findAll({
+      where: {
+        [Op.or]: [
+          { role: { [Op.in]: evRoles } },
+          { role: { [Op.notIn]: nonEvRoles } },
+          { role: null },
+        ],
+      },
+    }).catch(() => User.findAll({ where: { role: 'EV_USER' } }).catch(() => []));
+
+    const users = allUsers.filter((u) => {
+      const id = String(u.id || '').toLowerCase();
+      const email = String(u.email || '').toLowerCase();
+      if (id.startsWith('dummy_')) return false;
+      if (['rohit.verma@gmail.com', 'amit.kumar2@gmail.com', 'priya.sharma@gmail.com'].includes(email)) return false;
+      return true;
+    });
+
+    const [bookings, stations, vehicles, walletTransactions, supportTickets] = await Promise.all([
+      Booking.findAll({ order: [['createdAt', 'DESC']] }).catch(() => []),
+      Station.findAll().catch(() => []),
+      Vehicle.findAll().catch(() => []),
+      WalletTransaction.findAll({ order: [['createdAt', 'DESC']] }).catch(() => []),
+      SupportTicket.findAll().catch(() => []),
+    ]);
+
+    const stationMap = new Map(stations.map((s) => [s.id, s]));
+
+    return users.map((user) => {
+      const userBookings = bookings.filter((b) => b.userId === user.id);
+      const userVehicles = vehicles.filter((v) => v.userId === user.id);
+      const userWalletTx = walletTransactions.filter((w) => w.userId === user.id);
+      const userTickets = supportTickets.filter((t) => t.userId === user.id);
+
+      const cancelledSessions = userBookings.filter((b) => b.status === 'cancelled').length;
+      const totalSessions = userBookings.length - cancelledSessions;
+      const completedSessions = userBookings.filter((b) => b.status === 'completed' || b.status === 'confirmed').length;
+      const ongoingSessions = userBookings.filter((b) => b.status === 'active').length;
+
+      const totalEnergyConsumed = userBookings.reduce((sum, b) => sum + Number(b.energy || 0), 0);
+      const totalSpend = userBookings.reduce((sum, b) => sum + Number((Number(b.actualAmount) > 0 ? b.actualAmount : b.amount) || 0), 0);
+      const totalAdded = userWalletTx.filter((tx) => tx.type === 'credit' && tx.category !== 'refund' && tx.status !== 'Failed').reduce((sum, tx) => sum + Number(tx.amount || 0), 0);
+      const refundReceived = userWalletTx.filter((tx) => tx.category === 'refund' && tx.status !== 'Failed').reduce((sum, tx) => sum + Number(tx.amount || 0), 0);
+      const totalVehicles = userVehicles.length;
+      const primaryVehicle = userVehicles.length > 0
+        ? `${userVehicles[0].brand || 'EV'} ${userVehicles[0].model || 'Vehicle'} (${userVehicles[0].vehicleNumber || 'N/A'})`
+        : 'N/A';
+
+      const totalDuration = userBookings.reduce((sum, b) => sum + Number(b.durationMinutes || 0), 0);
+      const avgDurationMinutes = totalSessions > 0 ? Math.round(totalDuration / totalSessions) : 0;
+      const hours = Math.floor(avgDurationMinutes / 60);
+      const mins = avgDurationMinutes % 60;
+      const avgSessionDuration = avgDurationMinutes > 0 ? `${hours}h ${mins}m` : '0m';
+
+      const lastSessionBooking = userBookings[0];
+      const lastSessionStr = lastSessionBooking
+        ? new Date(lastSessionBooking.createdAt).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', year: 'numeric' })
+        : 'N/A';
+
+      const formattedBookings = userBookings.map((b) => {
+        const station = stationMap.get(b.stationId);
+        const realDurationMinutes = Number(b.durationMinutes) || 0;
+        const durationHours = Math.floor(realDurationMinutes / 60);
+        const durationMins = realDurationMinutes % 60;
+        const st = String(b.status || '');
+        return {
+          d: new Date(b.createdAt).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: true }),
+          s: station ? station.name : 'Unknown Station',
+          sc: station ? station.city : 'Unknown City',
+          e: Number(b.energy || 0).toFixed(1),
+          dur: durationHours > 0 ? `${durationHours}h ${durationMins}m` : `${durationMins}m`,
+          amt: `₹${Number((Number(b.actualAmount) > 0 ? b.actualAmount : b.amount) || 0).toFixed(2)}`,
+          stat: st ? st.charAt(0).toUpperCase() + st.slice(1) : '',
+        };
+      });
+
+      const formattedVehicles = userVehicles.map((v) => ({
+        name: v.brand || 'EV',
+        trim: v.model || 'Vehicle',
+        model: v.model || 'Vehicle',
+        num: v.vehicleNumber || 'N/A',
+        type: v.vehicleType || 'Car',
+        conn: v.chargingType || 'CCS2',
+        bat: v.batteryCapacity ? `${v.batteryCapacity}` : '40 kWh',
+        active: v.status === 'Active',
+      }));
+
+      const formattedWalletTx = userWalletTx.map((tx) => {
+        const sign = tx.type === 'credit' ? '+' : '-';
+        let typeLabel = 'Used';
+        if (tx.type === 'credit') typeLabel = 'Added';
+        else if (tx.category && tx.category !== 'topup') typeLabel = tx.category.charAt(0).toUpperCase() + tx.category.slice(1);
+        return {
+          d: new Date(tx.createdAt).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: true }),
+          t: typeLabel,
+          desc: tx.description || tx.title || 'Wallet Transaction',
+          amt: `${sign} ₹${Number(tx.amount || 0).toFixed(2)}`,
+          bal: `₹${Number(tx.balance || user.walletBalance || 0).toFixed(2)}`,
+        };
+      });
+
+      const rawAvatar = user.avatar || user.photo || user.image || user.profilePicture || user.profileImage || null;
+      const avatarUrl = rawAvatar
+        ? (String(rawAvatar).startsWith('http') || String(rawAvatar).startsWith('/') ? rawAvatar : `/uploads/profile/${rawAvatar}`)
+        : `https://ui-avatars.com/api/?name=${encodeURIComponent(user.name || 'EV User')}&background=0D8ABC&color=fff`;
+
+      return {
+        ...user,
+        avatar: avatarUrl,
+        photo: avatarUrl,
+        image: avatarUrl,
+        profilePicture: avatarUrl,
+        walletBalance: user.walletBalance || 0,
+        vehicles: userVehicles.length || user.vehicles || 1,
+        city: user.city || 'N/A',
+        state: user.state || 'N/A',
+        joinedOn: new Date(user.createdAt).toLocaleDateString('en-GB', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', year: 'numeric' }),
+        preferredConnector: userVehicles[0]?.chargingType || 'CCS2',
+        totalAdded: totalAdded.toFixed(2),
+        refundReceived: refundReceived.toFixed(2),
+        totalVehicles,
+        primaryVehicle,
+        totalSessions,
+        completedSessions,
+        ongoingSessions,
+        cancelledSessions,
+        totalEnergyConsumed: totalEnergyConsumed.toFixed(1),
+        totalSpend: totalSpend.toFixed(2),
+        avgSessionDuration,
+        lastSession: lastSessionStr,
+        openTickets: userTickets.filter((t) => t.status === 'open').length,
+        vehiclesList: formattedVehicles,
+        walletTransactions: formattedWalletTx,
+        bookingsList: formattedBookings,
+        bookingsCount: totalSessions,
+        lastLogin: user.updatedAt || new Date().toISOString(),
+      };
+    });
+  }
+
+  async getSuperadminTechniciansData() {
+    const { User, SupportTicket } = this.models;
+    const [technicians, tickets] = await Promise.all([
+      User.findAll({ where: { role: { [Op.in]: ['TECHNICIAN', 'Technician', 'technician'] } } }).catch(() => []),
+      SupportTicket.findAll().catch(() => []),
+    ]);
+    return technicians.map((tech) => {
+      const techKeys = [String(tech.id), tech.email, tech.name].filter(Boolean);
+      const techTickets = tickets.filter((t) => techKeys.includes(String(t.assignedTo)));
+      const activeTickets = techTickets.filter((j) => j.status !== 'Resolved' && j.status !== 'closed');
+      const completed = techTickets.filter((j) => j.status === 'Resolved' || j.status === 'closed' || j.status === 'Completed' || j.status === 'Technician Completed').length;
+
+      const highCount = activeTickets.filter((j) => ['CRITICAL', 'HIGH'].includes((j.priority || '').toUpperCase())).length;
+      const medCount = activeTickets.filter((j) => (j.priority || '').toUpperCase() === 'MEDIUM').length;
+      const lowCount = activeTickets.filter((j) => {
+        const p = (j.priority || '').toUpperCase();
+        return p === 'LOW' || (!p && p !== 'HIGH' && p !== 'CRITICAL' && p !== 'MEDIUM');
+      }).length;
+
+      const isHighFull = highCount >= 2;
+      const isMedFull = medCount >= 4;
+      const isLowFull = lowCount >= 6;
+      const isCapacityFull = isHighFull && isMedFull && isLowFull;
+
+      return {
+        ...tech,
+        department: tech.department || 'Field Operations',
+        systemPermissions: tech.systemPermissions || 'Field Access (14/40)',
+        permissionsMatrix: tech.permissionsMatrix || [],
+        openJobs: activeTickets.length,
+        completedJobs: completed,
+        stationsCount: tech.stationsCount || 3,
+        rating: tech.rating || 4.5,
+        avgResolution: '2.4h',
+        assignedChargers: 56,
+        skills: 'DC Fast, AC, Electrical',
+        joined: new Date(tech.createdAt).toLocaleDateString('en-GB', { month: 'short', year: 'numeric' }),
+        workload: { high: highCount, medium: medCount, low: lowCount, total: activeTickets.length },
+        capacity: { highMax: 2, mediumMax: 4, lowMax: 6 },
+        isHighFull,
+        isMedFull,
+        isLowFull,
+        isCapacityFull,
+      };
+    });
+  }
+
+  async getSuperadminOwnerById(id) {
+    const user = await this.models.User.findByPk(id);
+    if (!user || user.role !== 'STATION_OWNER') {
+      const err = new Error('Station Owner not found');
+      err.statusCode = 404;
+      throw err;
+    }
+    const rawUserData = await queryOne(`SELECT * FROM "Users" WHERE id = $1 LIMIT 1`, [String(id)]).catch(() => null) || {};
+    const rawPanCard = rawUserData.panCard || user.panCard;
+    const rawPan = rawUserData.pan || user.pan;
+    const panCard = (rawPanCard && String(rawPanCard).includes('/')) ? rawPanCard : (rawPan && String(rawPan).includes('/') ? rawPan : null);
+    const panNumber = (rawPan && !String(rawPan).includes('/') && !String(rawPan).includes('.'))
+      ? rawPan
+      : ((rawPanCard && !String(rawPanCard).includes('/') && !String(rawPanCard).includes('.')) ? rawPanCard : null);
+
+    return {
+      ...user,
+      ...rawUserData,
+      panCard,
+      pan: panNumber || panCard,
+      panNumber,
+      phone: user.mobile || user.phone || rawUserData.mobile || null,
+      mobile: user.mobile || user.phone || rawUserData.mobile || null,
+      aadhaarCard: rawUserData.aadhaarCard || user.aadhaarCard || null,
+      addressProof: rawUserData.addressProof || user.addressProof || null,
+      photo: rawUserData.photo || user.photo || null,
+      avatar: rawUserData.photo || user.photo || user.avatar || null,
+      identityProof: rawUserData.identityProof || user.identityProof || null,
+      gstCertificate: rawUserData.gstCertificate || user.gstCertificate || null,
+      incorporationCertificate: rawUserData.incorporationCertificate || user.incorporationCertificate || null,
+      tradeLicense: rawUserData.tradeLicense || user.tradeLicense || null,
+      cancelledCheque: rawUserData.cancelledCheque || user.cancelledCheque || null,
+    };
   }
 }

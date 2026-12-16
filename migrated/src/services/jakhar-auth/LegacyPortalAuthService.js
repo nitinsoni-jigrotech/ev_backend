@@ -367,7 +367,7 @@ export class LegacyPortalAuthService {
       throw new PortalAuthError('Admins must login using email & password.', 403, 'ADMIN_OTP_BLOCKED');
     }
 
-    const allowBypass = this.otpService._isTestBypass(phone, otp);
+    const allowBypass = this.otpService._isTestBypass(phone, otp, { allowLegacyTestCodes: Boolean(reqMeta.allowLegacyTestCodes) });
     if (!allowBypass) {
       const legacyUserOtpMatch =
         user?.otp &&

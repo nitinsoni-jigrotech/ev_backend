@@ -5204,12 +5204,17 @@ export class StationOwnerService {
     const rows = await EvNotification.findAll({
       where: { userId: targetUserId, createdAt: { [Op.gte]: thirtyDaysAgo } },
       limit: 25,
-      orderBy: [['createdAt', 'DESC']],
+      order: [['createdAt', 'DESC']],
     });
     return rows.map((n) => ({
-      ...n,
-      ownerId: n.ownerId ?? n.userId,
-      description: n.description ?? n.message,
+      id: n.id,
+      ownerId: n.userId,
+      title: n.title,
+      description: n.message,
+      type: n.type || 'info',
+      isRead: Boolean(n.isRead),
+      createdAt: n.createdAt,
+      updatedAt: n.updatedAt,
     }));
   }
 

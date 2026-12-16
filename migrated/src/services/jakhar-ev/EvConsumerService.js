@@ -239,6 +239,10 @@ export class EvConsumerService {
   }
 
   async updateTicketStatus(id, status, requestingUserId = null, req = null) {
+    const validStatuses = ['open', 'in_progress', 'resolved', 'closed'];
+    if (!status || !validStatuses.includes(String(status).toLowerCase())) {
+      throw new EvConsumerError(`Invalid status. Must be one of: ${validStatuses.join(', ')}`, 400, 'INVALID_STATUS');
+    }
     const ticket = await this.models.SupportTicket.findByPk(id);
     if (!ticket) throw new EvConsumerError('Ticket not found', 404, 'TICKET_NOT_FOUND');
     if (
@@ -250,7 +254,29 @@ export class EvConsumerService {
     ) {
       throw new EvConsumerError('Forbidden', 403, 'FORBIDDEN');
     }
-    return this.models.SupportTicket.updateByPk(id, { status, updatedAt: new Date() });
+    const newStatus = String(status).toLowerCase();
+    const updated = await this.models.SupportTicket.updateByPk(id, { status: newStatus, updatedAt: new Date() });
+
+    if (newStatus === 'resolved' || newStatus === 'in_progress' || newStatus === 'closed') {
+      const isTech = String(ticket.id || '').startsWith('TECH-') || String(ticket.subCategory || '').toLowerCase().includes('technician');
+      const targetIds = [ticket.userId, ticket.contactEmail, ticket.assignedTo].filter(Boolean);
+      for (const tId of targetIds) {
+        await this.models.EvNotification.create({
+          id: `NOTIF-${Date.now()}-${Math.floor(Math.random() * 10000)}`,
+          userId: String(tId),
+          type: 'SUPPORT_TICKET',
+          title: newStatus === 'resolved' ? (isTech ? 'Technician Support Ticket Resolved' : 'Support Ticket Resolved') : `Support Ticket ${newStatus}`,
+          message: isTech
+            ? `Your support ticket #${ticket.id} (${ticket.subject || 'Support Request'}) has been updated to ${newStatus}.`
+            : `Support ticket #${ticket.id} (${ticket.subject || 'Support Request'}) has been updated to ${newStatus}.`,
+          actionLabel: 'View Ticket',
+          actionRef: isTech ? '/support' : '/help-support',
+          isRead: false,
+          createdAt: new Date(),
+        }).catch(() => {});
+      }
+    }
+    return updated;
   }
 
   async resolveTicket(id, requestingUserId = null, req = null) {

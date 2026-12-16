@@ -37,6 +37,11 @@ export class AdminStationsChargersService {
       sessionTimeout: '30',
       passwordMinLength: '10',
     };
+    this.superadminSystemConfigState = {
+      pricing: { margin: 10, baseFee: 5 },
+      notifications: { emailEnabled: true, smsEnabled: false },
+      platform: { maintenanceMode: false, version: '1.0.0' },
+    };
   }
 
   async _getScope(req) {
@@ -1196,6 +1201,20 @@ export class AdminStationsChargersService {
       { name: 'Network', status: 'Stable', value: '99.9%' },
     ];
     chargerData.errors = [{ code: 'E-001', message: 'Network timeout', timestamp: new Date(Date.now() - 86400000).toISOString(), status: 'Resolved' }];
+    chargerData.usage = [
+      { date: '2026-07-01', sessions: 12, energy: 240 },
+      { date: '2026-07-02', sessions: 15, energy: 310 },
+      { date: '2026-07-03', sessions: 10, energy: 205 },
+      { date: '2026-07-04', sessions: 18, energy: 380 },
+      { date: '2026-07-05', sessions: 14, energy: 290 },
+      { date: '2026-07-06', sessions: 20, energy: 410 },
+      { date: '2026-07-07', sessions: 8, energy: 150 },
+    ];
+    chargerData.history = [
+      { id: 'S-1001', user: 'Rahul S.', duration: '45 min', energy: '32 kWh', cost: '₹480', status: 'Completed', date: new Date(Date.now() - 3600000).toISOString() },
+      { id: 'S-1002', user: 'Amit K.', duration: '20 min', energy: '15 kWh', cost: '₹225', status: 'Completed', date: new Date(Date.now() - 7200000).toISOString() },
+      { id: 'S-1003', user: 'Priya M.', duration: '60 min', energy: '45 kWh', cost: '₹675', status: 'Completed', date: new Date(Date.now() - 14400000).toISOString() },
+    ];
     if (!chargerData.inputVoltage && chargerData.voltage) chargerData.inputVoltage = chargerData.voltage;
     if (chargerData.inputVoltage && !chargerData.voltage) chargerData.voltage = chargerData.inputVoltage;
     return chargerData;
@@ -1668,6 +1687,32 @@ export class AdminStationsChargersService {
     return { dispatched: true, accepted: true, chargerResponse: 'Dispatched', protocol, connectionName: matchedName };
   }
 
+  async updateSuperadminChargerStatus(chargerId, body = {}) {
+    const { Charger, ConnectorType } = this.models;
+    const { status, connectorType } = body || {};
+    if (connectorType) {
+      const connectors = await ConnectorType.findAll({ where: { chargerId } }).catch(() => []);
+      const targetType = String(connectorType).toLowerCase() === 'single' ? 'Type 2' : connectorType;
+      const norm = String(targetType).replace(/["']/g, '').trim().toLowerCase();
+      let updated = false;
+      for (const conn of connectors) {
+        if (String(conn.connectorType || '').replace(/["']/g, '').trim().toLowerCase() === norm) {
+          await ConnectorType.updateByPk(conn.id, { status }).catch(() => {});
+          updated = true;
+        }
+      }
+      if (!updated && connectors.length > 0) {
+        await ConnectorType.updateAll({ status }, { chargerId, connectorType: targetType }).catch(() => {});
+      }
+    } else if (status) {
+      const charger = (await Charger.findByPk(chargerId)) || (await Charger.findOne({ where: { ocppId: chargerId } }));
+      if (charger) {
+        await Charger.updateByPk(charger.id, { status }).catch(() => {});
+      }
+    }
+    return { message: 'Status updated successfully' };
+  }
+
   async updateChargerStatus(requestedId, body = {}) {
     const { Charger, ConnectorType } = this.models;
     const { ChargingStation, Connector } = this.repos;
@@ -1982,7 +2027,13 @@ export class AdminStationsChargersService {
   }
 
   async getAuthorizations() {
-    return this.repos.Authorization.findAll();
+    const rows = await this.repos.Authorization.findAll();
+    return rows.map((row) => {
+      const out = { ...row };
+      if (out.cacheExpiryDateTime == null) delete out.cacheExpiryDateTime;
+      if (out.customData == null) delete out.customData;
+      return out;
+    });
   }
 
   async deleteAuthorization(id) {
@@ -2078,6 +2129,7 @@ export class AdminStationsChargersService {
       plain.hostCommission = Math.round(Math.max(0, cost) * 0.10 * 100) / 100;
       plain.platformNet = Math.round((Math.max(0, cost) - plain.hostCommission) * 100) / 100;
       plain.status = plain.isActive ? 'Active' : (plain.stoppedReason ? 'Stopped' : 'Completed');
+      if (plain.endTime == null) delete plain.endTime;
 
       if (plain.id != null) txByDbId.set(String(plain.id), plain);
       if (plain.transactionId) txByTxId.set(String(plain.transactionId), plain);
@@ -2800,5 +2852,125 @@ export class AdminStationsChargersService {
       }
     }
     return { success: true, message: 'Station settings updated successfully' };
+  }
+
+  getSuperadminSystemConfig() {
+    return this.superadminSystemConfigState;
+  }
+
+  updateSuperadminSystemConfig(body) {
+    this.superadminSystemConfigState = body;
+    return { success: true, data: body };
+  }
+
+  async getSuperadminStations() {
+    const { Station, Charger } = this.models;
+    const [stations, chargers] = await Promise.all([
+      Station.findAll().catch(() => []),
+      Charger.findAll().catch(() => []),
+    ]);
+    return stations.map((s) => ({
+      ...s,
+      chargers: chargers.filter((c) => c.stationId === s.id),
+    }));
+  }
+
+  async getSuperadminUnassignedStations() {
+    const { Station, Charger } = this.models;
+    const [stations, chargers] = await Promise.all([
+      Station.findAll({ where: { ownerId: null } }).catch(() => []),
+      Charger.findAll().catch(() => []),
+    ]);
+    return stations.map((s) => ({
+      ...s,
+      chargers: chargers.filter((c) => c.stationId === s.id),
+    }));
+  }
+
+  async getSuperadminStationById(id) {
+    const station = await this.models.Station.findByPk(id);
+    if (!station) {
+      const err = new Error('Station not found');
+      err.statusCode = 404;
+      throw err;
+    }
+    return station;
+  }
+
+  _getFullUrl(req, pathStr) {
+    if (!pathStr) return null;
+    if (String(pathStr).startsWith('http://') || String(pathStr).startsWith('https://') || String(pathStr).startsWith('data:')) {
+      return pathStr;
+    }
+    let cleanPath = String(pathStr).replace(/\\/g, '/');
+    if (cleanPath.startsWith('/')) cleanPath = cleanPath.substring(1);
+    let baseUrl = process.env.BACKEND_URL;
+    if (!baseUrl) {
+      const protocol = req?.headers?.['x-forwarded-proto'] || 'http';
+      const host = req?.headers?.host || 'localhost:9080';
+      baseUrl = `${protocol}://${host}/`;
+    }
+    if (!baseUrl.endsWith('/')) baseUrl += '/';
+    return baseUrl + cleanPath;
+  }
+
+  async getSuperadminChargers(req) {
+    const chargers = await this.models.Charger.findAll().catch(() => []);
+    return chargers.map((c) => {
+      const chargerJson = { ...c };
+      if (chargerJson.image) chargerJson.image = this._getFullUrl(req, chargerJson.image);
+      if (Array.isArray(chargerJson.connectors) && chargerJson.connectors.length > 0) {
+        const types = chargerJson.connectors
+          .map((conn) => conn.connectorStandard || conn.plugType || conn.connectorType || conn.type)
+          .filter((t) => t && String(t).trim() !== '');
+        if (types.length > 0) chargerJson.connectorType = [...new Set(types)].join(', ');
+        let totalPower = 0;
+        chargerJson.connectors.forEach((conn) => {
+          const p = Number(conn.maxPower || conn.power);
+          if (!Number.isNaN(p)) totalPower += p;
+        });
+        if (totalPower > 0) chargerJson.power = totalPower;
+      }
+      return chargerJson;
+    });
+  }
+
+  async getSuperadminBookingsList() {
+    const { Booking, Station, User, Vehicle, WalletTransaction } = this.models;
+    const [bookings, usersAll, stations] = await Promise.all([
+      Booking.findAll({ order: [['createdAt', 'DESC']] }).catch(() => []),
+      User.findAll({ attributes: ['id', 'name'] }).catch(() => []),
+      Station.findAll({ attributes: ['id', 'name'] }).catch(() => []),
+    ]);
+    const userMap = new Map(usersAll.map((u) => [u.id, u.name]));
+    const stationMap = new Map(stations.map((s) => [s.id, s.name || s.id]));
+    const userIds = Array.from(new Set(bookings.map((b) => b.userId).filter(Boolean)));
+    const vehicleIds = Array.from(new Set(bookings.map((b) => b.vehicleId).filter(Boolean)));
+    const bookingIds = bookings.map((b) => b.id).filter(Boolean);
+
+    const [users, vehicles, transactions] = await Promise.all([
+      userIds.length ? User.findAll({ where: { id: { [Op.in]: userIds } } }).catch(() => []) : [],
+      vehicleIds.length ? Vehicle.findAll({ where: { id: { [Op.in]: vehicleIds } } }).catch(() => []) : [],
+      bookingIds.length ? WalletTransaction.findAll({ where: { reference: { [Op.in]: bookingIds } } }).catch(() => []) : [],
+    ]);
+    const userObjMap = new Map(users.map((u) => [u.id, u]));
+    const vehicleObjMap = new Map(vehicles.map((v) => [v.id, v]));
+    const txMap = new Map(transactions.map((tx) => [tx.reference, tx]));
+
+    return bookings.map((b) => {
+      const plain = { ...b };
+      plain.user = userObjMap.get(plain.userId) || null;
+      plain.userName = userMap.get(plain.userId) || 'Unknown User';
+      plain.vehicle = vehicleObjMap.get(plain.vehicleId) || null;
+      plain.payment = txMap.get(plain.id) || null;
+      plain.stationName = stationMap.get(plain.stationId) || 'Unknown Station';
+      plain.loc = plain.stationName;
+      plain.startTimeFormatted = plain.startTime ? new Date(plain.startTime).toLocaleString('en-GB') : null;
+      plain.endTimeFormatted = plain.endTime ? new Date(plain.endTime).toLocaleString('en-GB') : null;
+      plain.stopTime = plain.endTime;
+      plain.stopTimeFormatted = plain.endTimeFormatted;
+      plain.reservedUntilFormatted = plain.reservedUntil ? new Date(plain.reservedUntil).toLocaleString('en-GB') : null;
+      return plain;
+    });
   }
 }

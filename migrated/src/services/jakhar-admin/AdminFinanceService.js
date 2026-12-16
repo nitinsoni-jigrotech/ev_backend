@@ -2608,4 +2608,80 @@ export class AdminFinanceService {
       settlements: plainSettlements,
     };
   }
+
+  async getSuperadminWalletLedger() {
+    const { WalletTransaction, User } = this.models;
+    const [transactions, users] = await Promise.all([
+      WalletTransaction.findAll({ order: [['createdAt', 'DESC']] }).catch(() => []),
+      User.findAll({ attributes: ['id', 'name'] }).catch(() => []),
+    ]);
+    const userMap = new Map(users.map((u) => [u.id, u.name]));
+    return transactions.map((t) => {
+      const plain = toPlain(t);
+      plain.userName = userMap.get(plain.userId) || 'Unknown User';
+      return plain;
+    });
+  }
+
+  async getSuperadminRevenue() {
+    const { Booking, Station } = this.models;
+    const now = new Date();
+    const currentYear = now.getFullYear();
+    const [bookings, stations] = await Promise.all([
+      Booking.findAll({ order: [['createdAt', 'DESC']] }).catch(() => []),
+      Station.findAll().catch(() => []),
+    ]);
+    const stationMap = new Map(stations.map((s) => [s.id, s]));
+
+    let daily = 0; let weekly = 0; let monthly = 0; let yearly = 0;
+    const cityRevenue = {};
+    const stationRevenue = {};
+    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const trendRevenue = {};
+    months.forEach((m) => { trendRevenue[m] = 0; });
+
+    const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const startOfWeek = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+    const startOfMonth = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
+    const startOfYear = new Date(now.getTime() - 365 * 24 * 60 * 60 * 1000);
+
+    bookings.forEach((b) => {
+      const amount = (b.actualAmount != null ? Number(b.actualAmount) : Number(b.amount)) || 0;
+      const created = new Date(b.createdAt);
+      if (created >= startOfToday) daily += amount;
+      if (created >= startOfWeek) weekly += amount;
+      if (created >= startOfMonth) monthly += amount;
+      if (created >= startOfYear) yearly += amount;
+
+      const station = stationMap.get(b.stationId);
+      const stationName = station ? (station.name || b.stationId) : `Station #${b.stationId}`;
+      const cityName = station ? (station.city || 'Unknown') : 'Unknown';
+      stationRevenue[stationName] = (stationRevenue[stationName] || 0) + amount;
+      cityRevenue[cityName] = (cityRevenue[cityName] || 0) + amount;
+
+      if (created.getFullYear() === currentYear) {
+        const monthLabel = created.toLocaleString('default', { month: 'short' });
+        if (trendRevenue[monthLabel] !== undefined) trendRevenue[monthLabel] += amount;
+      }
+    });
+
+    const trend = months.map((m) => ({ label: m, revenue: trendRevenue[m] }));
+    const city = Object.keys(cityRevenue).map((name) => ({ city: name, revenue: cityRevenue[name] })).sort((a, b) => b.revenue - a.revenue).slice(0, 5);
+    const station = Object.keys(stationRevenue).map((name) => ({ station: name, revenue: stationRevenue[name] })).sort((a, b) => b.revenue - a.revenue).slice(0, 5);
+    return { kpis: { daily, weekly, monthly, yearly }, trend, city, station };
+  }
+
+  async getSuperadminRefundsList() {
+    const { Refund, User } = this.models;
+    const [refunds, users] = await Promise.all([
+      Refund.findAll({ order: [['createdAt', 'DESC']] }).catch(() => []),
+      User.findAll({ attributes: ['id', 'name'] }).catch(() => []),
+    ]);
+    const userMap = new Map(users.map((u) => [u.id, u.name]));
+    return refunds.map((r) => {
+      const plain = toPlain(r);
+      plain.userName = userMap.get(plain.userId) || 'Unknown User';
+      return plain;
+    });
+  }
 }

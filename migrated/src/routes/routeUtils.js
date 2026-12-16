@@ -150,6 +150,60 @@ export function normalizeUploadedRequestFiles(req) {
   return [];
 }
 
+export function createPortalUploadHandler() {
+  return asyncHandler(async (req, res) => {
+    if (!req.is('multipart/form-data')) {
+      return res.status(400).json({ success: false, message: 'Request must be multipart' });
+    }
+    const files = normalizeUploadedRequestFiles(req);
+    const file = files[0];
+    if (!file) {
+      return res.status(400).json({ success: false, message: 'No file uploaded' });
+    }
+    const rawFolder = String(req.query?.folder || req.query?.type || req.body?.folder || 'charger').toLowerCase();
+    const folder = rawFolder.includes('station')
+      ? 'stations'
+      : rawFolder.includes('charger')
+        ? 'charger'
+        : rawFolder.includes('bank') || rawFolder.includes('cheque') || rawFolder.includes('passbook')
+          ? 'bank'
+          : 'kyc';
+
+    const returnUrl = `/uploads/${folder}/${file.filename}`.replace(/\\/g, '/');
+    const host = req.headers?.['x-forwarded-host'] || req.headers?.host || '';
+    const proto = req.headers?.['x-forwarded-proto'] || req.protocol || 'http';
+    const fullUrl = host ? `${proto}://${host}${returnUrl}` : returnUrl;
+
+    try {
+      if (!global._recentCrmUploads) global._recentCrmUploads = [];
+      global._recentCrmUploads.push({
+        url: returnUrl,
+        fullUrl,
+        folder,
+        fieldname: file.fieldname,
+        filename: file.originalname || file.filename,
+        uploadedAt: Date.now(),
+      });
+      if (global._recentCrmUploads.length > 500) global._recentCrmUploads.shift();
+    } catch {
+      // ignore memory tracking failure
+    }
+
+    const payload = {
+      url: returnUrl,
+      path: returnUrl,
+      fullUrl,
+      fileUrl: returnUrl,
+      filePath: returnUrl,
+      documentUrl: returnUrl,
+      link: returnUrl,
+      location: returnUrl,
+      uri: returnUrl,
+    };
+    return res.json({ success: true, status: true, ...payload, data: payload });
+  });
+}
+
 export function buildRouteContainer(deps = {}) {
   const logger = deps.logger || console;
   if (!deps.skipFirebaseInit) {

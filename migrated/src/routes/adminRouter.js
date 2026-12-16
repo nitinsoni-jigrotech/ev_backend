@@ -2,7 +2,7 @@ import express from 'express';
 import { createUploadMiddleware } from '../middleware/upload.js';
 import { validateSchema } from '../middleware/validate.js';
 import { GlobalResponse } from '../utils/validation.js';
-import { asyncHandler, normalizeUploadedRequestFiles } from './routeUtils.js';
+import { asyncHandler, createPortalUploadHandler } from './routeUtils.js';
 
 export function createAdminRouter(container) {
   const router = express.Router();
@@ -26,57 +26,7 @@ export function createAdminRouter(container) {
   // =========================================================================
   // 1. Multipart File Upload Routes (DataApi.ts:164-174)
   // =========================================================================
-  const uploadHandler = asyncHandler(async (req, res) => {
-    if (!req.is('multipart/form-data')) {
-      return res.status(400).json({ success: false, message: 'Request must be multipart' });
-    }
-    const files = normalizeUploadedRequestFiles(req);
-    const file = files[0];
-    if (!file) {
-      return res.status(400).json({ success: false, message: 'No file uploaded' });
-    }
-    const rawFolder = String(req.query?.folder || req.query?.type || req.body?.folder || 'charger').toLowerCase();
-    const folder = rawFolder.includes('station')
-      ? 'stations'
-      : rawFolder.includes('charger')
-        ? 'charger'
-        : rawFolder.includes('bank') || rawFolder.includes('cheque') || rawFolder.includes('passbook')
-          ? 'bank'
-          : 'kyc';
-
-    const returnUrl = `/uploads/${folder}/${file.filename}`.replace(/\\/g, '/');
-    const host = req.headers?.['x-forwarded-host'] || req.headers?.host || '';
-    const proto = req.headers?.['x-forwarded-proto'] || req.protocol || 'http';
-    const fullUrl = host ? `${proto}://${host}${returnUrl}` : returnUrl;
-
-    try {
-      if (!global._recentCrmUploads) global._recentCrmUploads = [];
-      global._recentCrmUploads.push({
-        url: returnUrl,
-        fullUrl,
-        folder,
-        fieldname: file.fieldname,
-        filename: file.originalname || file.filename,
-        uploadedAt: Date.now(),
-      });
-      if (global._recentCrmUploads.length > 500) global._recentCrmUploads.shift();
-    } catch {
-      // ignore memory tracking failure
-    }
-
-    const payload = {
-      url: returnUrl,
-      path: returnUrl,
-      fullUrl,
-      fileUrl: returnUrl,
-      filePath: returnUrl,
-      documentUrl: returnUrl,
-      link: returnUrl,
-      location: returnUrl,
-      uri: returnUrl,
-    };
-    return res.json({ success: true, status: true, ...payload, data: payload });
-  });
+  const uploadHandler = createPortalUploadHandler();
 
   for (const uploadPath of [
     '/data/upload',
@@ -84,15 +34,30 @@ export function createAdminRouter(container) {
     '/data/admin/upload',
     '/api/station-owner/upload',
     '/api/technician/upload',
-    '/data/crm/upload',
-    '/api/crm/upload',
     '/upload',
     '/api/upload',
-    '/data/crm/onboarding/upload',
-    '/api/crm/onboarding/upload',
   ]) {
     router.post(uploadPath, maybeMultipart, uploadHandler);
   }
+
+  // Match AdminDataApi bindRoute error envelope on admin sub-routers
+  router.use(
+    [
+      '/data/admin/users/station-owners',
+      '/data/admin/users/owners',
+      '/data/users/owners',
+      '/data/admin/users/technicians',
+      '/data/users/technicians',
+      '/data/admin/support-tickets',
+      '/data/support-tickets',
+      '/data/tickets',
+      '/data/chargers',
+    ],
+    (_req, res, next) => {
+      res.locals.errorEnvelopeMode = 'admin';
+      next();
+    },
+  );
 
   // =========================================================================
   // 2. Dashboard, Charts, Recent Activity, Search
@@ -210,8 +175,8 @@ export function createAdminRouter(container) {
   router.post('/data/admin/users/ev/register', asyncHandler(async (req, res) => res.json(await adminUsersService.registerEvDriver(req.body))));
   router.post('/data/admin/users/ev/:id/deactivate', asyncHandler(async (req, res) => res.json(await adminUsersService.blockUser(req.params.id, req.body))));
   router.delete('/data/admin/users/ev/:id', asyncHandler(async (req, res) => res.json(await adminUsersService.deleteUser(req.params.id))));
-  router.get('/data/admin/users/ev', asyncHandler(async (req, res) => res.json(await adminUsersService.getUsers(req))));
-  router.get('/data/users/ev', asyncHandler(async (req, res) => res.json(await adminUsersService.getUsers(req))));
+  router.get('/data/admin/users/ev', asyncHandler(async (_req, res) => res.json(await adminUsersService.getDataEvUsers())));
+  router.get('/data/users/ev', asyncHandler(async (_req, res) => res.json(await adminUsersService.getDataEvUsers())));
 
   // Station Owners
   for (const p of ['/data/admin/users/station-owners', '/data/admin/users/owners', '/data/users/owners']) {
@@ -271,8 +236,34 @@ export function createAdminRouter(container) {
   router.get('/data/admin/approvals', asyncHandler(async (req, res) => res.json(await adminUsersService.getAdminRequests(req))));
   router.get('/data/approvals', asyncHandler(async (req, res) => res.json(await adminUsersService.getAdminRequests(req))));
   router.get('/data/admin/approvals/:id', asyncHandler(async (req, res) => res.json(await adminUsersService.getApprovalById(req.params.id))));
-  router.post('/data/admin/approvals/:id/action', asyncHandler(async (req, res) => res.json(await adminUsersService.actionAdminApproval(req.params.id, req.body))));
-  router.post('/data/approvals/:id/action', asyncHandler(async (req, res) => res.json(await adminUsersService.actionAdminApproval(req.params.id, req.body))));
+  router.post(
+    '/data/admin/approvals/:id/action',
+    validateSchema({
+      body: {
+        type: 'object',
+        required: ['action'],
+        properties: {
+          action: { type: 'string', enum: ['approve', 'reject', 'forward'] },
+          notes: { type: 'string' },
+        },
+      },
+    }),
+    asyncHandler(async (req, res) => res.json(await adminUsersService.actionAdminApproval(req.params.id, req.body))),
+  );
+  router.post(
+    '/data/approvals/:id/action',
+    validateSchema({
+      body: {
+        type: 'object',
+        required: ['action'],
+        properties: {
+          action: { type: 'string', enum: ['approve', 'reject', 'forward'] },
+          notes: { type: 'string' },
+        },
+      },
+    }),
+    asyncHandler(async (req, res) => res.json(await adminUsersService.actionAdminApproval(req.params.id, req.body))),
+  );
 
   // Account delete requests & Audit logs & Roles
   router.get('/data/admin/account-delete-requests', asyncHandler(async (req, res) => {
@@ -315,7 +306,7 @@ export function createAdminRouter(container) {
   router.get('/data/finance/refunds', asyncHandler(async (req, res) => res.json(await adminFinanceService.getFinanceRefunds(req))));
   router.get('/data/admin/refunds/:id', asyncHandler(async (req, res) => res.json(await adminFinanceService.getRefundById(req))));
   router.post('/data/admin/refunds/:id/action', asyncHandler(async (req, res) => res.json(await adminFinanceService.actionRefund(req))));
-  router.get('/data/admin/refunds', asyncHandler(async (req, res) => res.json(await adminFinanceService.getFinanceRefunds(req))));
+  router.get('/data/admin/refunds', asyncHandler(async (req, res) => res.json(await adminFinanceService.getRefunds(req))));
   router.get('/data/refunds', asyncHandler(async (req, res) => res.json(await adminFinanceService.getRefunds(req))));
 
   router.get('/data/admin/finance/settlements', asyncHandler(async (req, res) => res.json(await adminFinanceService.getFinanceSettlements(req))));
@@ -418,7 +409,11 @@ export function createAdminRouter(container) {
   for (const p of ['/data/admin/marketing/notifications', '/data/marketing/notifications']) {
     router.get(`${p}/reach`, asyncHandler(async (req, res) => res.json(await portalCrmSupportService.getNotificationsReach(req))));
     router.get(p, asyncHandler(async (req, res) => res.json(await portalCrmSupportService.getMarketingNotifications(req))));
-    router.post(p, notificationValidation, asyncHandler(async (req, res) => res.json(await portalCrmSupportService.sendNotification(req))));
+    if (p.includes('/admin/')) {
+      router.post(p, notificationValidation, asyncHandler(async (req, res) => res.json(await portalCrmSupportService.sendNotification(req))));
+    } else {
+      router.post(p, asyncHandler(async (req, res) => res.json(await portalCrmSupportService.sendNotification(req))));
+    }
   }
   router.get('/data/admin/notifications', asyncHandler(async (req, res) => res.json(await portalCrmSupportService.getMarketingNotifications(req))));
   for (const p of ['/data/admin/operational-notifications', '/data/operational-notifications']) {

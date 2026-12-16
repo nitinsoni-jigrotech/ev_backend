@@ -1,10 +1,16 @@
 import express from 'express';
 import { createUploadMiddleware } from '../middleware/upload.js';
-import { asyncHandler } from './routeUtils.js';
+import { asyncHandler, createPortalUploadHandler } from './routeUtils.js';
 
 export function createCrmRouter(container) {
   const router = express.Router();
   const { adminStationsChargersService, adminUsersService, portalCrmSupportService } = container;
+
+  // Match AdminDataApi bindRoute error envelope ({ success: false, message, error, statusCode }) only on CRM prefixes
+  router.use(['/data/crm', '/api/crm', '/data/crm-requests', '/api/crm-requests'], (_req, res, next) => {
+    res.locals.errorEnvelopeMode = 'admin';
+    next();
+  });
 
   const upload = createUploadMiddleware();
   const maybeMultipart = (req, res, next) => {
@@ -13,6 +19,17 @@ export function createCrmRouter(container) {
     }
     return next();
   };
+  const uploadHandler = createPortalUploadHandler();
+
+  // Register CRM upload endpoints before /:id param routes so "upload" is never treated as an ID
+  for (const uploadPath of [
+    '/data/crm/onboarding/upload',
+    '/api/crm/onboarding/upload',
+    '/data/crm/upload',
+    '/api/crm/upload',
+  ]) {
+    router.post(uploadPath, maybeMultipart, uploadHandler);
+  }
 
   // =========================================================================
   // 1. Static CRM Lookup & Listing Routes (registered BEFORE :id params)
@@ -88,10 +105,19 @@ export function createCrmRouter(container) {
   // =========================================================================
   // 2. Onboarding Submit & Section Update Routes
   // =========================================================================
+  // Fastify @AsDataEndpoint('admin/crm/onboarding/submit') uses Fastify's default error envelope
+  router.post(
+    '/data/admin/crm/onboarding/submit',
+    maybeMultipart,
+    asyncHandler(async (req, res) => {
+      res.locals.errorEnvelopeMode = 'default';
+      return res.json(await portalCrmSupportService.submitCrmOnboardingRequest(req));
+    }),
+  );
+
   for (const p of [
     '/data/crm/onboarding/submit',
     '/api/crm/onboarding/submit',
-    '/data/admin/crm/onboarding/submit',
     '/data/crm/onboarding',
     '/api/crm/onboarding',
     '/data/crm/requests',

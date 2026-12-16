@@ -1796,7 +1796,7 @@ export class EvStationService {
 
     const [stations, chargers] = await Promise.all([
       this.models.Station.findAll({ where }).catch(() => []),
-      this.models.Charger.findAll().catch(() => []),
+      this.models.Charger.findAll({ attributes: ['id', 'stationId', 'status', 'power', 'connectorType'] }).catch(() => []),
     ]);
     const cards = stations.map((s) => toStationCard(s, chargers));
     if (q.sort === 'price') cards.sort((a, b) => a.pricePerUnit - b.pricePerUnit);

@@ -82,7 +82,7 @@ export class OtpService {
     this.logger = deps.logger || console;
   }
 
-  _isTestBypass(identifier, otp) {
+  _isTestBypass(identifier, otp, opts = {}) {
     const flags = getSecurityFlags();
     if (!flags.enableTestOtpBypass) return false;
     const testMap = parseTestNumbersEnv(process.env.AUTH_V1_TEST_NUMBERS);
@@ -92,7 +92,9 @@ export class OtpService {
     const expectedCode = testMap.get(norm);
     if (!expectedCode) return false;
     if (otp !== undefined && otp !== null && String(otp).trim() !== '') {
-      return String(otp).trim() === expectedCode;
+      const code = String(otp).trim();
+      if (code === expectedCode) return true;
+      return Boolean(opts.allowLegacyTestCodes && ['123456', '333333', '000000'].includes(code));
     }
     return true;
   }
@@ -164,7 +166,7 @@ export class OtpService {
       || await this.otpRepo.findActiveByValueAndType(tenantId, identifier, cleanType);
 
     const now = Date.now();
-    if (existing && existing.lastSentAt) {
+    if (!this._isTestBypass(identifier) && existing && existing.lastSentAt) {
       const elapsed = now - new Date(existing.lastSentAt).getTime();
       if (elapsed < OTP_COOLDOWN_MS) {
         const waitSec = Math.ceil((OTP_COOLDOWN_MS - elapsed) / 1000);
@@ -263,7 +265,7 @@ export class OtpService {
       throw new OtpError('OTP has expired. Please request a new OTP.', 400, 'OTP_EXPIRED');
     }
 
-    if (this._isTestBypass(identifier, cleanOtp)) {
+    if (this._isTestBypass(identifier, cleanOtp, { allowLegacyTestCodes: options?.allowLegacyTestCodes })) {
       return { verified: true, value: identifier, type: cleanType, bypassed: true };
     }
 

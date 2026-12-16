@@ -115,7 +115,8 @@ const USER_COLUMNS = [
   'currentSessionId', 'createdBy', 'assignedAdminId', 'panCard', 'aadhaarCard', 'addressProof',
   'photo', 'identityProof', 'gstCertificate', 'incorporationCertificate', 'tradeLicense',
   'cancelledCheque', 'contacts', 'agreementAccepted', 'businessType', 'cinNumber', 'industryType',
-  'pincode', 'accountName', 'micrCode', 'upiId', 'branchName', 'remarks', 'createdAt', 'updatedAt',
+  'pincode', 'accountName', 'micrCode', 'upiId', 'branchName', 'remarks',
+  'createdAt', 'updatedAt',
 ];
 
 const STATION_COLUMNS = [

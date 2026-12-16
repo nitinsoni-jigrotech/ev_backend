@@ -485,4 +485,10 @@ try {
     cleanupTempRabbitVhost(dbCfg.amqpUrl, `fuzz_old_${ts}`),
     cleanupTempRabbitVhost(dbCfg.amqpUrl, `fuzz_new_${ts}`),
   ]);
+  for (const cfgPath of [
+    path.join(migratedRoot, 'data', 'system-config-data.json'),
+    path.join(migratedRoot, '..', 'data', 'system-config-data.json'),
+  ]) {
+    try { fs.unlinkSync(cfgPath); } catch {}
+  }
 }

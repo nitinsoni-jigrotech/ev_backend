@@ -1,14 +1,14 @@
 {
-  "generatedAt": "2026-12-09T10:49:11.568Z",
+  "generatedAt": "2026-12-16T10:47:43.117Z",
   "summary": {
-    "totalFuzzed": 451,
-    "fullMatch": 176,
-    "statusAndDbMatch": 400,
-    "statusMatch": 408,
-    "bodyMatch": 180,
-    "dbDeltaMatch": 436,
+    "totalFuzzed": 448,
+    "fullMatch": 318,
+    "statusAndDbMatch": 427,
+    "statusMatch": 436,
+    "bodyMatch": 326,
+    "dbDeltaMatch": 435,
     "old500s": 38,
-    "new500s": 38
+    "new500s": 34
   },
   "results": [
     {
@@ -31,13 +31,11 @@
       "oldStatus": 404,
       "newStatus": 404,
       "statusMatch": true,
-      "bodyMatch": false,
+      "bodyMatch": true,
       "dbDeltaMatch": true,
       "oldDbDelta": {},
       "newDbDelta": {},
-      "isServerCrash": false,
-      "oldBodySample": "{\"error\":\"Charger or onboarding request with ID \\\"undefined\\\" was not found.\",\"message\":\"Charger or onboarding request with ID \\\"undefined\\\"",
-      "newBodySample": "{\"error\":\"Not Found\",\"message\":\"Charger or onboarding request with ID \\\"undefined\\\" was not found.\",\"statusCode\":404}"
+      "isServerCrash": false
     },
     {
       "route": "PATCH /api/crm/chargers/:id",
@@ -46,13 +44,11 @@
       "oldStatus": 404,
       "newStatus": 404,
       "statusMatch": true,
-      "bodyMatch": false,
+      "bodyMatch": true,
       "dbDeltaMatch": true,
       "oldDbDelta": {},
       "newDbDelta": {},
-      "isServerCrash": false,
-      "oldBodySample": "{\"error\":\"Charger or onboarding request with ID \\\"FUZZ_ID_1\\\" was not found.\",\"message\":\"Charger or onboarding request with ID \\\"FUZZ_ID_1\\\"",
-      "newBodySample": "{\"error\":\"Not Found\",\"message\":\"Charger or onboarding request with ID \\\"FUZZ_ID_1\\\" was not found.\",\"statusCode\":404}"
+      "isServerCrash": false
     },
     {
       "route": "PUT /api/crm/chargers/:id",
@@ -61,13 +57,11 @@
       "oldStatus": 404,
       "newStatus": 404,
       "statusMatch": true,
-      "bodyMatch": false,
+      "bodyMatch": true,
       "dbDeltaMatch": true,
       "oldDbDelta": {},
       "newDbDelta": {},
-      "isServerCrash": false,
-      "oldBodySample": "{\"error\":\"Charger or onboarding request with ID \\\"FUZZ_ID_1\\\" was not found.\",\"message\":\"Charger or onboarding request with ID \\\"FUZZ_ID_1\\\"",
-      "newBodySample": "{\"error\":\"Not Found\",\"message\":\"Charger or onboarding request with ID \\\"FUZZ_ID_1\\\" was not found.\",\"statusCode\":404}"
+      "isServerCrash": false
     },
     {
       "route": "PATCH /api/crm/chargers/:id/update",
@@ -76,13 +70,11 @@
       "oldStatus": 404,
       "newStatus": 404,
       "statusMatch": true,
-      "bodyMatch": false,
+      "bodyMatch": true,
       "dbDeltaMatch": true,
       "oldDbDelta": {},
       "newDbDelta": {},
-      "isServerCrash": false,
-      "oldBodySample": "{\"error\":\"Charger or onboarding request with ID \\\"FUZZ_ID_1\\\" was not found.\",\"message\":\"Charger or onboarding request with ID \\\"FUZZ_ID_1\\\"",
-      "newBodySample": "{\"error\":\"Not Found\",\"message\":\"Charger or onboarding request with ID \\\"FUZZ_ID_1\\\" was not found.\",\"statusCode\":404}"
+      "isServerCrash": false
     },
     {
       "route": "POST /api/crm/chargers/:id/update",
@@ -91,13 +83,11 @@
       "oldStatus": 404,
       "newStatus": 404,
       "statusMatch": true,
-      "bodyMatch": false,
+      "bodyMatch": true,
       "dbDeltaMatch": true,
       "oldDbDelta": {},
       "newDbDelta": {},
-      "isServerCrash": false,
-      "oldBodySample": "{\"error\":\"Charger or onboarding request with ID \\\"FUZZ_ID_1\\\" was not found.\",\"message\":\"Charger or onboarding request with ID \\\"FUZZ_ID_1\\\"",
-      "newBodySample": "{\"error\":\"Not Found\",\"message\":\"Charger or onboarding request with ID \\\"FUZZ_ID_1\\\" was not found.\",\"statusCode\":404}"
+      "isServerCrash": false
     },
     {
       "route": "POST /api/crm/chargers/request",
@@ -144,13 +134,11 @@
       "oldStatus": 404,
       "newStatus": 404,
       "statusMatch": true,
-      "bodyMatch": false,
+      "bodyMatch": true,
       "dbDeltaMatch": true,
       "oldDbDelta": {},
       "newDbDelta": {},
-      "isServerCrash": false,
-      "oldBodySample": "{\"error\":\"Charger or onboarding request with ID \\\"undefined\\\" was not found.\",\"message\":\"Charger or onboarding request with ID \\\"undefined\\\"",
-      "newBodySample": "{\"error\":\"Not Found\",\"message\":\"Charger or onboarding request with ID \\\"undefined\\\" was not found.\",\"statusCode\":404}"
+      "isServerCrash": false
     },
     {
       "route": "POST /api/crm/onboarding",
@@ -172,13 +160,11 @@
       "oldStatus": 404,
       "newStatus": 404,
       "statusMatch": true,
-      "bodyMatch": false,
+      "bodyMatch": true,
       "dbDeltaMatch": true,
       "oldDbDelta": {},
       "newDbDelta": {},
-      "isServerCrash": false,
-      "oldBodySample": "{\"error\":\"CRM onboarding request with ID \\\"FUZZ_ID_1\\\" was not found.\",\"message\":\"CRM onboarding request with ID \\\"FUZZ_ID_1\\\" was not found",
-      "newBodySample": "{\"error\":\"Not Found\",\"message\":\"CRM onboarding request with ID \\\"FUZZ_ID_1\\\" was not found.\",\"statusCode\":404}"
+      "isServerCrash": false
     },
     {
       "route": "POST /api/crm/onboarding/:id",
@@ -187,13 +173,11 @@
       "oldStatus": 404,
       "newStatus": 404,
       "statusMatch": true,
-      "bodyMatch": false,
+      "bodyMatch": true,
       "dbDeltaMatch": true,
       "oldDbDelta": {},
       "newDbDelta": {},
-      "isServerCrash": false,
-      "oldBodySample": "{\"error\":\"CRM onboarding request with ID \\\"FUZZ_ID_1\\\" was not found.\",\"message\":\"CRM onboarding request with ID \\\"FUZZ_ID_1\\\" was not found",
-      "newBodySample": "{\"error\":\"Not Found\",\"message\":\"CRM onboarding request with ID \\\"FUZZ_ID_1\\\" was not found.\",\"statusCode\":404}"
+      "isServerCrash": false
     },
     {
       "route": "PUT /api/crm/onboarding/:id",
@@ -202,13 +186,11 @@
       "oldStatus": 404,
       "newStatus": 404,
       "statusMatch": true,
-      "bodyMatch": false,
+      "bodyMatch": true,
       "dbDeltaMatch": true,
       "oldDbDelta": {},
       "newDbDelta": {},
-      "isServerCrash": false,
-      "oldBodySample": "{\"error\":\"CRM onboarding request with ID \\\"FUZZ_ID_1\\\" was not found.\",\"message\":\"CRM onboarding request with ID \\\"FUZZ_ID_1\\\" was not found",
-      "newBodySample": "{\"error\":\"Not Found\",\"message\":\"CRM onboarding request with ID \\\"FUZZ_ID_1\\\" was not found.\",\"statusCode\":404}"
+      "isServerCrash": false
     },
     {
       "route": "PATCH /api/crm/onboarding/:id/charger",
@@ -217,13 +199,11 @@
       "oldStatus": 404,
       "newStatus": 404,
       "statusMatch": true,
-      "bodyMatch": false,
+      "bodyMatch": true,
       "dbDeltaMatch": true,
       "oldDbDelta": {},
       "newDbDelta": {},
-      "isServerCrash": false,
-      "oldBodySample": "{\"error\":\"Charger or onboarding request with ID \\\"FUZZ_ID_1\\\" was not found.\",\"message\":\"Charger or onboarding request with ID \\\"FUZZ_ID_1\\\"",
-      "newBodySample": "{\"error\":\"Not Found\",\"message\":\"Charger or onboarding request with ID \\\"FUZZ_ID_1\\\" was not found.\",\"statusCode\":404}"
+      "isServerCrash": false
     },
     {
       "route": "POST /api/crm/onboarding/:id/charger",
@@ -232,13 +212,11 @@
       "oldStatus": 404,
       "newStatus": 404,
       "statusMatch": true,
-      "bodyMatch": false,
+      "bodyMatch": true,
       "dbDeltaMatch": true,
       "oldDbDelta": {},
       "newDbDelta": {},
-      "isServerCrash": false,
-      "oldBodySample": "{\"error\":\"Charger or onboarding request with ID \\\"FUZZ_ID_1\\\" was not found.\",\"message\":\"Charger or onboarding request with ID \\\"FUZZ_ID_1\\\"",
-      "newBodySample": "{\"error\":\"Not Found\",\"message\":\"Charger or onboarding request with ID \\\"FUZZ_ID_1\\\" was not found.\",\"statusCode\":404}"
+      "isServerCrash": false
     },
     {
       "route": "PUT /api/crm/onboarding/:id/charger",
@@ -247,13 +225,11 @@
       "oldStatus": 404,
       "newStatus": 404,
       "statusMatch": true,
-      "bodyMatch": false,
+      "bodyMatch": true,
       "dbDeltaMatch": true,
       "oldDbDelta": {},
       "newDbDelta": {},
-      "isServerCrash": false,
-      "oldBodySample": "{\"error\":\"Charger or onboarding request with ID \\\"FUZZ_ID_1\\\" was not found.\",\"message\":\"Charger or onboarding request with ID \\\"FUZZ_ID_1\\\"",
-      "newBodySample": "{\"error\":\"Not Found\",\"message\":\"Charger or onboarding request with ID \\\"FUZZ_ID_1\\\" was not found.\",\"statusCode\":404}"
+      "isServerCrash": false
     },
     {
       "route": "PATCH /api/crm/onboarding/:id/owner",
@@ -262,13 +238,11 @@
       "oldStatus": 404,
       "newStatus": 404,
       "statusMatch": true,
-      "bodyMatch": false,
+      "bodyMatch": true,
       "dbDeltaMatch": true,
       "oldDbDelta": {},
       "newDbDelta": {},
-      "isServerCrash": false,
-      "oldBodySample": "{\"error\":\"Station owner or onboarding request with ID \\\"FUZZ_ID_1\\\" was not found.\",\"message\":\"Station owner or onboarding request with ID \\",
-      "newBodySample": "{\"error\":\"Not Found\",\"message\":\"Station owner or onboarding request with ID \\\"FUZZ_ID_1\\\" was not found.\",\"statusCode\":404}"
+      "isServerCrash": false
     },
     {
       "route": "POST /api/crm/onboarding/:id/owner",
@@ -277,13 +251,11 @@
       "oldStatus": 404,
       "newStatus": 404,
       "statusMatch": true,
-      "bodyMatch": false,
+      "bodyMatch": true,
       "dbDeltaMatch": true,
       "oldDbDelta": {},
       "newDbDelta": {},
-      "isServerCrash": false,
-      "oldBodySample": "{\"error\":\"Station owner or onboarding request with ID \\\"FUZZ_ID_1\\\" was not found.\",\"message\":\"Station owner or onboarding request with ID \\",
-      "newBodySample": "{\"error\":\"Not Found\",\"message\":\"Station owner or onboarding request with ID \\\"FUZZ_ID_1\\\" was not found.\",\"statusCode\":404}"
+      "isServerCrash": false
     },
     {
       "route": "PUT /api/crm/onboarding/:id/owner",
@@ -292,13 +264,11 @@
       "oldStatus": 404,
       "newStatus": 404,
       "statusMatch": true,
-      "bodyMatch": false,
+      "bodyMatch": true,
       "dbDeltaMatch": true,
       "oldDbDelta": {},
       "newDbDelta": {},
-      "isServerCrash": false,
-      "oldBodySample": "{\"error\":\"Station owner or onboarding request with ID \\\"FUZZ_ID_1\\\" was not found.\",\"message\":\"Station owner or onboarding request with ID \\",
-      "newBodySample": "{\"error\":\"Not Found\",\"message\":\"Station owner or onboarding request with ID \\\"FUZZ_ID_1\\\" was not found.\",\"statusCode\":404}"
+      "isServerCrash": false
     },
     {
       "route": "POST /api/crm/onboarding/:id/reject",
@@ -307,13 +277,11 @@
       "oldStatus": 403,
       "newStatus": 403,
       "statusMatch": true,
-      "bodyMatch": false,
+      "bodyMatch": true,
       "dbDeltaMatch": true,
       "oldDbDelta": {},
       "newDbDelta": {},
-      "isServerCrash": false,
-      "oldBodySample": "{\"error\":\"Access restricted: Only Super Admin can approve or reject CRM requests.\",\"message\":\"Access restricted: Only Super Admin can approv",
-      "newBodySample": "{\"error\":\"Forbidden\",\"message\":\"Access restricted: Only Super Admin can approve or reject CRM requests.\",\"statusCode\":403}"
+      "isServerCrash": false
     },
     {
       "route": "PATCH /api/crm/onboarding/:id/station",
@@ -322,13 +290,11 @@
       "oldStatus": 404,
       "newStatus": 404,
       "statusMatch": true,
-      "bodyMatch": false,
+      "bodyMatch": true,
       "dbDeltaMatch": true,
       "oldDbDelta": {},
       "newDbDelta": {},
-      "isServerCrash": false,
-      "oldBodySample": "{\"error\":\"Station or onboarding request with ID \\\"FUZZ_ID_1\\\" was not found.\",\"message\":\"Station or onboarding request with ID \\\"FUZZ_ID_1\\\"",
-      "newBodySample": "{\"error\":\"Not Found\",\"message\":\"Station or onboarding request with ID \\\"FUZZ_ID_1\\\" was not found.\",\"statusCode\":404}"
+      "isServerCrash": false
     },
     {
       "route": "POST /api/crm/onboarding/:id/station",
@@ -337,13 +303,11 @@
       "oldStatus": 404,
       "newStatus": 404,
       "statusMatch": true,
-      "bodyMatch": false,
+      "bodyMatch": true,
       "dbDeltaMatch": true,
       "oldDbDelta": {},
       "newDbDelta": {},
-      "isServerCrash": false,
-      "oldBodySample": "{\"error\":\"Station or onboarding request with ID \\\"FUZZ_ID_1\\\" was not found.\",\"message\":\"Station or onboarding request with ID \\\"FUZZ_ID_1\\\"",
-      "newBodySample": "{\"error\":\"Not Found\",\"message\":\"Station or onboarding request with ID \\\"FUZZ_ID_1\\\" was not found.\",\"statusCode\":404}"
+      "isServerCrash": false
     },
     {
       "route": "PUT /api/crm/onboarding/:id/station",
@@ -352,13 +316,11 @@
       "oldStatus": 404,
       "newStatus": 404,
       "statusMatch": true,
-      "bodyMatch": false,
+      "bodyMatch": true,
       "dbDeltaMatch": true,
       "oldDbDelta": {},
       "newDbDelta": {},
-      "isServerCrash": false,
-      "oldBodySample": "{\"error\":\"Station or onboarding request with ID \\\"FUZZ_ID_1\\\" was not found.\",\"message\":\"Station or onboarding request with ID \\\"FUZZ_ID_1\\\"",
-      "newBodySample": "{\"error\":\"Not Found\",\"message\":\"Station or onboarding request with ID \\\"FUZZ_ID_1\\\" was not found.\",\"statusCode\":404}"
+      "isServerCrash": false
     },
     {
       "route": "PATCH /api/crm/onboarding/:id/update",
@@ -367,13 +329,11 @@
       "oldStatus": 404,
       "newStatus": 404,
       "statusMatch": true,
-      "bodyMatch": false,
+      "bodyMatch": true,
       "dbDeltaMatch": true,
       "oldDbDelta": {},
       "newDbDelta": {},
-      "isServerCrash": false,
-      "oldBodySample": "{\"error\":\"CRM onboarding request with ID \\\"FUZZ_ID_1\\\" was not found.\",\"message\":\"CRM onboarding request with ID \\\"FUZZ_ID_1\\\" was not found",
-      "newBodySample": "{\"error\":\"Not Found\",\"message\":\"CRM onboarding request with ID \\\"FUZZ_ID_1\\\" was not found.\",\"statusCode\":404}"
+      "isServerCrash": false
     },
     {
       "route": "POST /api/crm/onboarding/:id/update",
@@ -382,13 +342,11 @@
       "oldStatus": 404,
       "newStatus": 404,
       "statusMatch": true,
-      "bodyMatch": false,
+      "bodyMatch": true,
       "dbDeltaMatch": true,
       "oldDbDelta": {},
       "newDbDelta": {},
-      "isServerCrash": false,
-      "oldBodySample": "{\"error\":\"CRM onboarding request with ID \\\"FUZZ_ID_1\\\" was not found.\",\"message\":\"CRM onboarding request with ID \\\"FUZZ_ID_1\\\" was not found",
-      "newBodySample": "{\"error\":\"Not Found\",\"message\":\"CRM onboarding request with ID \\\"FUZZ_ID_1\\\" was not found.\",\"statusCode\":404}"
+      "isServerCrash": false
     },
     {
       "route": "PUT /api/crm/onboarding/:id/update",
@@ -397,13 +355,11 @@
       "oldStatus": 404,
       "newStatus": 404,
       "statusMatch": true,
-      "bodyMatch": false,
+      "bodyMatch": true,
       "dbDeltaMatch": true,
       "oldDbDelta": {},
       "newDbDelta": {},
-      "isServerCrash": false,
-      "oldBodySample": "{\"error\":\"CRM onboarding request with ID \\\"FUZZ_ID_1\\\" was not found.\",\"message\":\"CRM onboarding request with ID \\\"FUZZ_ID_1\\\" was not found",
-      "newBodySample": "{\"error\":\"Not Found\",\"message\":\"CRM onboarding request with ID \\\"FUZZ_ID_1\\\" was not found.\",\"statusCode\":404}"
+      "isServerCrash": false
     },
     {
       "route": "POST /api/crm/onboarding/charger/:id",
@@ -412,13 +368,11 @@
       "oldStatus": 404,
       "newStatus": 404,
       "statusMatch": true,
-      "bodyMatch": false,
+      "bodyMatch": true,
       "dbDeltaMatch": true,
       "oldDbDelta": {},
       "newDbDelta": {},
-      "isServerCrash": false,
-      "oldBodySample": "{\"error\":\"Charger or onboarding request with ID \\\"FUZZ_ID_1\\\" was not found.\",\"message\":\"Charger or onboarding request with ID \\\"FUZZ_ID_1\\\"",
-      "newBodySample": "{\"error\":\"Not Found\",\"message\":\"Charger or onboarding request with ID \\\"FUZZ_ID_1\\\" was not found.\",\"statusCode\":404}"
+      "isServerCrash": false
     },
     {
       "route": "POST /api/crm/onboarding/charger/:id/update",
@@ -427,13 +381,11 @@
       "oldStatus": 404,
       "newStatus": 404,
       "statusMatch": true,
-      "bodyMatch": false,
+      "bodyMatch": true,
       "dbDeltaMatch": true,
       "oldDbDelta": {},
       "newDbDelta": {},
-      "isServerCrash": false,
-      "oldBodySample": "{\"error\":\"Charger or onboarding request with ID \\\"FUZZ_ID_1\\\" was not found.\",\"message\":\"Charger or onboarding request with ID \\\"FUZZ_ID_1\\\"",
-      "newBodySample": "{\"error\":\"Not Found\",\"message\":\"Charger or onboarding request with ID \\\"FUZZ_ID_1\\\" was not found.\",\"statusCode\":404}"
+      "isServerCrash": false
     },
     {
       "route": "POST /api/crm/onboarding/owner/:id",
@@ -442,13 +394,11 @@
       "oldStatus": 404,
       "newStatus": 404,
       "statusMatch": true,
-      "bodyMatch": false,
+      "bodyMatch": true,
       "dbDeltaMatch": true,
       "oldDbDelta": {},
       "newDbDelta": {},
-      "isServerCrash": false,
-      "oldBodySample": "{\"error\":\"Station owner or onboarding request with ID \\\"FUZZ_ID_1\\\" was not found.\",\"message\":\"Station owner or onboarding request with ID \\",
-      "newBodySample": "{\"error\":\"Not Found\",\"message\":\"Station owner or onboarding request with ID \\\"FUZZ_ID_1\\\" was not found.\",\"statusCode\":404}"
+      "isServerCrash": false
     },
     {
       "route": "POST /api/crm/onboarding/owner/:id/update",
@@ -457,13 +407,11 @@
       "oldStatus": 404,
       "newStatus": 404,
       "statusMatch": true,
-      "bodyMatch": false,
+      "bodyMatch": true,
       "dbDeltaMatch": true,
       "oldDbDelta": {},
       "newDbDelta": {},
-      "isServerCrash": false,
-      "oldBodySample": "{\"error\":\"Station owner or onboarding request with ID \\\"FUZZ_ID_1\\\" was not found.\",\"message\":\"Station owner or onboarding request with ID \\",
-      "newBodySample": "{\"error\":\"Not Found\",\"message\":\"Station owner or onboarding request with ID \\\"FUZZ_ID_1\\\" was not found.\",\"statusCode\":404}"
+      "isServerCrash": false
     },
     {
       "route": "POST /api/crm/onboarding/station/:id",
@@ -472,13 +420,11 @@
       "oldStatus": 404,
       "newStatus": 404,
       "statusMatch": true,
-      "bodyMatch": false,
+      "bodyMatch": true,
       "dbDeltaMatch": true,
       "oldDbDelta": {},
       "newDbDelta": {},
-      "isServerCrash": false,
-      "oldBodySample": "{\"error\":\"Station or onboarding request with ID \\\"FUZZ_ID_1\\\" was not found.\",\"message\":\"Station or onboarding request with ID \\\"FUZZ_ID_1\\\"",
-      "newBodySample": "{\"error\":\"Not Found\",\"message\":\"Station or onboarding request with ID \\\"FUZZ_ID_1\\\" was not found.\",\"statusCode\":404}"
+      "isServerCrash": false
     },
     {
       "route": "POST /api/crm/onboarding/station/:id/update",
@@ -487,13 +433,11 @@
       "oldStatus": 404,
       "newStatus": 404,
       "statusMatch": true,
-      "bodyMatch": false,
+      "bodyMatch": true,
       "dbDeltaMatch": true,
       "oldDbDelta": {},
       "newDbDelta": {},
-      "isServerCrash": false,
-      "oldBodySample": "{\"error\":\"Station or onboarding request with ID \\\"FUZZ_ID_1\\\" was not found.\",\"message\":\"Station or onboarding request with ID \\\"FUZZ_ID_1\\\"",
-      "newBodySample": "{\"error\":\"Not Found\",\"message\":\"Station or onboarding request with ID \\\"FUZZ_ID_1\\\" was not found.\",\"statusCode\":404}"
+      "isServerCrash": false
     },
     {
       "route": "POST /api/crm/onboarding/submit",
@@ -513,15 +457,13 @@
       "reqPath": "/api/crm/onboarding/upload",
       "method": "POST",
       "oldStatus": 400,
-      "newStatus": 404,
-      "statusMatch": false,
-      "bodyMatch": false,
+      "newStatus": 400,
+      "statusMatch": true,
+      "bodyMatch": true,
       "dbDeltaMatch": true,
       "oldDbDelta": {},
       "newDbDelta": {},
-      "isServerCrash": false,
-      "oldBodySample": "{\"message\":\"Request must be multipart\",\"success\":false}",
-      "newBodySample": "{\"error\":\"Not Found\",\"message\":\"CRM onboarding request with ID \\\"upload\\\" was not found.\",\"statusCode\":404}"
+      "isServerCrash": false
     },
     {
       "route": "PATCH /api/crm/owners/:id",
@@ -530,13 +472,11 @@
       "oldStatus": 404,
       "newStatus": 404,
       "statusMatch": true,
-      "bodyMatch": false,
+      "bodyMatch": true,
       "dbDeltaMatch": true,
       "oldDbDelta": {},
       "newDbDelta": {},
-      "isServerCrash": false,
-      "oldBodySample": "{\"error\":\"Station owner or onboarding request with ID \\\"FUZZ_ID_1\\\" was not found.\",\"message\":\"Station owner or onboarding request with ID \\",
-      "newBodySample": "{\"error\":\"Not Found\",\"message\":\"Station owner or onboarding request with ID \\\"FUZZ_ID_1\\\" was not found.\",\"statusCode\":404}"
+      "isServerCrash": false
     },
     {
       "route": "POST /api/crm/owners/:id",
@@ -545,13 +485,11 @@
       "oldStatus": 404,
       "newStatus": 404,
       "statusMatch": true,
-      "bodyMatch": false,
+      "bodyMatch": true,
       "dbDeltaMatch": true,
       "oldDbDelta": {},
       "newDbDelta": {},
-      "isServerCrash": false,
-      "oldBodySample": "{\"error\":\"Station owner or onboarding request with ID \\\"FUZZ_ID_1\\\" was not found.\",\"message\":\"Station owner or onboarding request with ID \\",
-      "newBodySample": "{\"error\":\"Not Found\",\"message\":\"Station owner or onboarding request with ID \\\"FUZZ_ID_1\\\" was not found.\",\"statusCode\":404}"
+      "isServerCrash": false
     },
     {
       "route": "PUT /api/crm/owners/:id",
@@ -560,13 +498,11 @@
       "oldStatus": 404,
       "newStatus": 404,
       "statusMatch": true,
-      "bodyMatch": false,
+      "bodyMatch": true,
       "dbDeltaMatch": true,
       "oldDbDelta": {},
       "newDbDelta": {},
-      "isServerCrash": false,
-      "oldBodySample": "{\"error\":\"Station owner or onboarding request with ID \\\"FUZZ_ID_1\\\" was not found.\",\"message\":\"Station owner or onboarding request with ID \\",
-      "newBodySample": "{\"error\":\"Not Found\",\"message\":\"Station owner or onboarding request with ID \\\"FUZZ_ID_1\\\" was not found.\",\"statusCode\":404}"
+      "isServerCrash": false
     },
     {
       "route": "PATCH /api/crm/owners/:id/update",
@@ -575,13 +511,11 @@
       "oldStatus": 404,
       "newStatus": 404,
       "statusMatch": true,
-      "bodyMatch": false,
+      "bodyMatch": true,
       "dbDeltaMatch": true,
       "oldDbDelta": {},
       "newDbDelta": {},
-      "isServerCrash": false,
-      "oldBodySample": "{\"error\":\"Station owner or onboarding request with ID \\\"FUZZ_ID_1\\\" was not found.\",\"message\":\"Station owner or onboarding request with ID \\",
-      "newBodySample": "{\"error\":\"Not Found\",\"message\":\"Station owner or onboarding request with ID \\\"FUZZ_ID_1\\\" was not found.\",\"statusCode\":404}"
+      "isServerCrash": false
     },
     {
       "route": "POST /api/crm/owners/:id/update",
@@ -590,13 +524,11 @@
       "oldStatus": 404,
       "newStatus": 404,
       "statusMatch": true,
-      "bodyMatch": false,
+      "bodyMatch": true,
       "dbDeltaMatch": true,
       "oldDbDelta": {},
       "newDbDelta": {},
-      "isServerCrash": false,
-      "oldBodySample": "{\"error\":\"Station owner or onboarding request with ID \\\"FUZZ_ID_1\\\" was not found.\",\"message\":\"Station owner or onboarding request with ID \\",
-      "newBodySample": "{\"error\":\"Not Found\",\"message\":\"Station owner or onboarding request with ID \\\"FUZZ_ID_1\\\" was not found.\",\"statusCode\":404}"
+      "isServerCrash": false
     },
     {
       "route": "POST /api/crm/requests",
@@ -618,13 +550,11 @@
       "oldStatus": 404,
       "newStatus": 404,
       "statusMatch": true,
-      "bodyMatch": false,
+      "bodyMatch": true,
       "dbDeltaMatch": true,
       "oldDbDelta": {},
       "newDbDelta": {},
-      "isServerCrash": false,
-      "oldBodySample": "{\"error\":\"CRM onboarding request with ID \\\"FUZZ_ID_1\\\" was not found.\",\"message\":\"CRM onboarding request with ID \\\"FUZZ_ID_1\\\" was not found",
-      "newBodySample": "{\"error\":\"Not Found\",\"message\":\"CRM onboarding request with ID \\\"FUZZ_ID_1\\\" was not found.\",\"statusCode\":404}"
+      "isServerCrash": false
     },
     {
       "route": "POST /api/crm/requests/:id",
@@ -633,13 +563,11 @@
       "oldStatus": 404,
       "newStatus": 404,
       "statusMatch": true,
-      "bodyMatch": false,
+      "bodyMatch": true,
       "dbDeltaMatch": true,
       "oldDbDelta": {},
       "newDbDelta": {},
-      "isServerCrash": false,
-      "oldBodySample": "{\"error\":\"CRM onboarding request with ID \\\"FUZZ_ID_1\\\" was not found.\",\"message\":\"CRM onboarding request with ID \\\"FUZZ_ID_1\\\" was not found",
-      "newBodySample": "{\"error\":\"Not Found\",\"message\":\"CRM onboarding request with ID \\\"FUZZ_ID_1\\\" was not found.\",\"statusCode\":404}"
+      "isServerCrash": false
     },
     {
       "route": "PUT /api/crm/requests/:id",
@@ -648,13 +576,11 @@
       "oldStatus": 404,
       "newStatus": 404,
       "statusMatch": true,
-      "bodyMatch": false,
+      "bodyMatch": true,
       "dbDeltaMatch": true,
       "oldDbDelta": {},
       "newDbDelta": {},
-      "isServerCrash": false,
-      "oldBodySample": "{\"error\":\"CRM onboarding request with ID \\\"FUZZ_ID_1\\\" was not found.\",\"message\":\"CRM onboarding request with ID \\\"FUZZ_ID_1\\\" was not found",
-      "newBodySample": "{\"error\":\"Not Found\",\"message\":\"CRM onboarding request with ID \\\"FUZZ_ID_1\\\" was not found.\",\"statusCode\":404}"
+      "isServerCrash": false
     },
     {
       "route": "POST /api/crm/requests/:id/update",
@@ -663,13 +589,11 @@
       "oldStatus": 404,
       "newStatus": 404,
       "statusMatch": true,
-      "bodyMatch": false,
+      "bodyMatch": true,
       "dbDeltaMatch": true,
       "oldDbDelta": {},
       "newDbDelta": {},
-      "isServerCrash": false,
-      "oldBodySample": "{\"error\":\"CRM onboarding request with ID \\\"FUZZ_ID_1\\\" was not found.\",\"message\":\"CRM onboarding request with ID \\\"FUZZ_ID_1\\\" was not found",
-      "newBodySample": "{\"error\":\"Not Found\",\"message\":\"CRM onboarding request with ID \\\"FUZZ_ID_1\\\" was not found.\",\"statusCode\":404}"
+      "isServerCrash": false
     },
     {
       "route": "PATCH /api/crm/stations/:id",
@@ -678,13 +602,11 @@
       "oldStatus": 404,
       "newStatus": 404,
       "statusMatch": true,
-      "bodyMatch": false,
+      "bodyMatch": true,
       "dbDeltaMatch": true,
       "oldDbDelta": {},
       "newDbDelta": {},
-      "isServerCrash": false,
-      "oldBodySample": "{\"error\":\"Station or onboarding request with ID \\\"FUZZ_ID_1\\\" was not found.\",\"message\":\"Station or onboarding request with ID \\\"FUZZ_ID_1\\\"",
-      "newBodySample": "{\"error\":\"Not Found\",\"message\":\"Station or onboarding request with ID \\\"FUZZ_ID_1\\\" was not found.\",\"statusCode\":404}"
+      "isServerCrash": false
     },
     {
       "route": "POST /api/crm/stations/:id",
@@ -693,13 +615,11 @@
       "oldStatus": 404,
       "newStatus": 404,
       "statusMatch": true,
-      "bodyMatch": false,
+      "bodyMatch": true,
       "dbDeltaMatch": true,
       "oldDbDelta": {},
       "newDbDelta": {},
-      "isServerCrash": false,
-      "oldBodySample": "{\"error\":\"Station or onboarding request with ID \\\"FUZZ_ID_1\\\" was not found.\",\"message\":\"Station or onboarding request with ID \\\"FUZZ_ID_1\\\"",
-      "newBodySample": "{\"error\":\"Not Found\",\"message\":\"Station or onboarding request with ID \\\"FUZZ_ID_1\\\" was not found.\",\"statusCode\":404}"
+      "isServerCrash": false
     },
     {
       "route": "PUT /api/crm/stations/:id",
@@ -708,13 +628,11 @@
       "oldStatus": 404,
       "newStatus": 404,
       "statusMatch": true,
-      "bodyMatch": false,
+      "bodyMatch": true,
       "dbDeltaMatch": true,
       "oldDbDelta": {},
       "newDbDelta": {},
-      "isServerCrash": false,
-      "oldBodySample": "{\"error\":\"Station or onboarding request with ID \\\"FUZZ_ID_1\\\" was not found.\",\"message\":\"Station or onboarding request with ID \\\"FUZZ_ID_1\\\"",
-      "newBodySample": "{\"error\":\"Not Found\",\"message\":\"Station or onboarding request with ID \\\"FUZZ_ID_1\\\" was not found.\",\"statusCode\":404}"
+      "isServerCrash": false
     },
     {
       "route": "PATCH /api/crm/stations/:id/update",
@@ -723,13 +641,11 @@
       "oldStatus": 404,
       "newStatus": 404,
       "statusMatch": true,
-      "bodyMatch": false,
+      "bodyMatch": true,
       "dbDeltaMatch": true,
       "oldDbDelta": {},
       "newDbDelta": {},
-      "isServerCrash": false,
-      "oldBodySample": "{\"error\":\"Station or onboarding request with ID \\\"FUZZ_ID_1\\\" was not found.\",\"message\":\"Station or onboarding request with ID \\\"FUZZ_ID_1\\\"",
-      "newBodySample": "{\"error\":\"Not Found\",\"message\":\"Station or onboarding request with ID \\\"FUZZ_ID_1\\\" was not found.\",\"statusCode\":404}"
+      "isServerCrash": false
     },
     {
       "route": "POST /api/crm/stations/:id/update",
@@ -738,13 +654,11 @@
       "oldStatus": 404,
       "newStatus": 404,
       "statusMatch": true,
-      "bodyMatch": false,
+      "bodyMatch": true,
       "dbDeltaMatch": true,
       "oldDbDelta": {},
       "newDbDelta": {},
-      "isServerCrash": false,
-      "oldBodySample": "{\"error\":\"Station or onboarding request with ID \\\"FUZZ_ID_1\\\" was not found.\",\"message\":\"Station or onboarding request with ID \\\"FUZZ_ID_1\\\"",
-      "newBodySample": "{\"error\":\"Not Found\",\"message\":\"Station or onboarding request with ID \\\"FUZZ_ID_1\\\" was not found.\",\"statusCode\":404}"
+      "isServerCrash": false
     },
     {
       "route": "POST /api/crm/upload",
@@ -776,7 +690,7 @@
     },
     {
       "route": "DELETE /api/ev/bookmarks/:id",
-      "reqPath": "/api/ev/bookmarks/FUZZ_DEL_230724",
+      "reqPath": "/api/ev/bookmarks/FUZZ_DEL_008678",
       "method": "DELETE",
       "oldStatus": 404,
       "newStatus": 404,
@@ -788,34 +702,17 @@
       "isServerCrash": false
     },
     {
-      "route": "POST /api/settlements/:id/raise-issue",
-      "reqPath": "/api/settlements/FUZZ_ID_1/raise-issue",
-      "method": "POST",
-      "oldStatus": 403,
-      "newStatus": 403,
-      "statusMatch": true,
-      "bodyMatch": false,
-      "dbDeltaMatch": true,
-      "oldDbDelta": {},
-      "newDbDelta": {},
-      "isServerCrash": false,
-      "oldBodySample": "{\"message\":\"Partner settlement access is available for Station Owners, Admins, and Land Owners.\"}",
-      "newBodySample": "{\"error\":\"Forbidden\",\"message\":\"Partner settlement access is available for Station Owners, Admins, and Land Owners.\",\"statusCode\":403}"
-    },
-    {
       "route": "POST /api/station-owner/bookings/:id/cancel",
       "reqPath": "/api/station-owner/bookings/FUZZ_ID_1/cancel",
       "method": "POST",
       "oldStatus": 404,
       "newStatus": 404,
       "statusMatch": true,
-      "bodyMatch": false,
+      "bodyMatch": true,
       "dbDeltaMatch": true,
       "oldDbDelta": {},
       "newDbDelta": {},
-      "isServerCrash": false,
-      "oldBodySample": "{\"message\":\"Booking not found.\"}",
-      "newBodySample": "{\"error\":\"Not Found\",\"message\":\"Booking not found.\",\"statusCode\":404}"
+      "isServerCrash": false
     },
     {
       "route": "POST /api/station-owner/bookings/:id/reschedule",
@@ -824,28 +721,24 @@
       "oldStatus": 404,
       "newStatus": 404,
       "statusMatch": true,
-      "bodyMatch": false,
+      "bodyMatch": true,
       "dbDeltaMatch": true,
       "oldDbDelta": {},
       "newDbDelta": {},
-      "isServerCrash": false,
-      "oldBodySample": "{\"message\":\"Booking not found.\"}",
-      "newBodySample": "{\"error\":\"Not Found\",\"message\":\"Booking not found.\",\"statusCode\":404}"
+      "isServerCrash": false
     },
     {
       "route": "POST /api/station-owner/bookings/reschedule",
       "reqPath": "/api/station-owner/bookings/reschedule",
       "method": "POST",
       "oldStatus": 400,
-      "newStatus": 200,
-      "statusMatch": false,
-      "bodyMatch": false,
+      "newStatus": 400,
+      "statusMatch": true,
+      "bodyMatch": true,
       "dbDeltaMatch": true,
       "oldDbDelta": {},
       "newDbDelta": {},
-      "isServerCrash": false,
-      "oldBodySample": "{\"code\":\"FST_ERR_VALIDATION\",\"error\":\"Bad Request\",\"message\":\"body must have required property 'bookingId', body must have required property",
-      "newBodySample": "{\"booking\":{\"actualAmount\":91.77,\"adminCommissionAmount\":2.5235000000000003,\"adminCommissionRate\":5,\"adminId\":\"AD_001\",\"amount\":100,\"amountR"
+      "isServerCrash": false
     },
     {
       "route": "POST /api/station-owner/chargers",
@@ -860,22 +753,22 @@
       "newDbDelta": {},
       "isServerCrash": true,
       "oldBodySample": "{\"message\":\"notNull Violation: ChargerRequest.chargerType cannot be null,\\nnotNull Violation: ChargerRequest.connectorType cannot be null,\\n",
-      "newBodySample": "{\"error\":\"Internal Server Error\",\"message\":\"invalid input syntax for type integer: \\\"CHG-REQ-1796813333367-127\\\"\",\"statusCode\":500}"
+      "newBodySample": "{\"message\":\"invalid input syntax for type integer: \\\"CHG-REQ-1797418053002-630\\\"\"}"
     },
     {
       "route": "PUT /api/station-owner/chargers/:id",
       "reqPath": "/api/station-owner/chargers/FUZZ_ID_1",
       "method": "PUT",
       "oldStatus": 500,
-      "newStatus": 500,
-      "statusMatch": true,
+      "newStatus": 404,
+      "statusMatch": false,
       "bodyMatch": false,
       "dbDeltaMatch": true,
       "oldDbDelta": {},
       "newDbDelta": {},
       "isServerCrash": true,
       "oldBodySample": "{\"message\":\"invalid input syntax for type integer: \\\"FUZZ_ID_1\\\"\"}",
-      "newBodySample": "{\"error\":\"Internal Server Error\",\"message\":\"invalid input syntax for type integer: \\\"FUZZ_ID_1\\\"\",\"statusCode\":500}"
+      "newBodySample": "{\"message\":\"Charger not found\"}"
     },
     {
       "route": "POST /api/station-owner/chargers/:id/status",
@@ -903,7 +796,7 @@
       "newDbDelta": {},
       "isServerCrash": true,
       "oldBodySample": "{\"message\":\"notNull Violation: ChargerRequest.manufacturer cannot be null,\\nnotNull Violation: ChargerRequest.modelName cannot be null,\\nnot",
-      "newBodySample": "{\"error\":\"Internal Server Error\",\"message\":\"invalid input syntax for type integer: \\\"CHG-REQ-1796813333729-170\\\"\",\"statusCode\":500}"
+      "newBodySample": "{\"message\":\"invalid input syntax for type integer: \\\"CHG-REQ-1797418053095-346\\\"\"}"
     },
     {
       "route": "POST /api/station-owner/live-sessions/:id/start",
@@ -961,7 +854,7 @@
       "newDbDelta": {},
       "isServerCrash": false,
       "oldBodySample": "{\"code\":\"FST_ERR_VALIDATION\",\"error\":\"Bad Request\",\"message\":\"body must have required property 'chargerId', body must have required property",
-      "newBodySample": "{\"error\":\"Bad Request\",\"message\":\"chargerId, maintenanceType, issueCategory, and description are required\",\"statusCode\":400}"
+      "newBodySample": "{\"message\":\"chargerId, maintenanceType, issueCategory, and description are required\"}"
     },
     {
       "route": "PATCH /api/station-owner/marketing/offers/:id",
@@ -970,13 +863,11 @@
       "oldStatus": 404,
       "newStatus": 404,
       "statusMatch": true,
-      "bodyMatch": false,
+      "bodyMatch": true,
       "dbDeltaMatch": true,
       "oldDbDelta": {},
       "newDbDelta": {},
-      "isServerCrash": false,
-      "oldBodySample": "{\"message\":\"Offer not found\"}",
-      "newBodySample": "{\"error\":\"Not Found\",\"message\":\"Offer not found\",\"statusCode\":404}"
+      "isServerCrash": false
     },
     {
       "route": "POST /api/station-owner/notifications/:id/dismiss",
@@ -985,13 +876,11 @@
       "oldStatus": 404,
       "newStatus": 404,
       "statusMatch": true,
-      "bodyMatch": false,
+      "bodyMatch": true,
       "dbDeltaMatch": true,
       "oldDbDelta": {},
       "newDbDelta": {},
-      "isServerCrash": false,
-      "oldBodySample": "{\"message\":\"Notification not found.\"}",
-      "newBodySample": "{\"error\":\"Not Found\",\"message\":\"Notification not found.\",\"statusCode\":404}"
+      "isServerCrash": false
     },
     {
       "route": "POST /api/station-owner/notifications/read-all",
@@ -1049,17 +938,15 @@
       "oldStatus": 400,
       "newStatus": 400,
       "statusMatch": true,
-      "bodyMatch": false,
+      "bodyMatch": true,
       "dbDeltaMatch": true,
       "oldDbDelta": {},
       "newDbDelta": {},
-      "isServerCrash": false,
-      "oldBodySample": "{\"message\":\"New password is required.\"}",
-      "newBodySample": "{\"error\":\"Bad Request\",\"message\":\"New password is required.\",\"statusCode\":400}"
+      "isServerCrash": false
     },
     {
       "route": "DELETE /api/station-owner/settings/devices/:deviceId",
-      "reqPath": "/api/station-owner/settings/devices/FUZZ_DEL_230724",
+      "reqPath": "/api/station-owner/settings/devices/FUZZ_DEL_008678",
       "method": "DELETE",
       "oldStatus": 200,
       "newStatus": 200,
@@ -1090,13 +977,11 @@
       "oldStatus": 400,
       "newStatus": 400,
       "statusMatch": true,
-      "bodyMatch": false,
+      "bodyMatch": true,
       "dbDeltaMatch": true,
       "oldDbDelta": {},
       "newDbDelta": {},
-      "isServerCrash": false,
-      "oldBodySample": "{\"message\":\"Issue description is required.\"}",
-      "newBodySample": "{\"error\":\"Bad Request\",\"message\":\"Issue description is required.\",\"statusCode\":400}"
+      "isServerCrash": false
     },
     {
       "route": "POST /api/station-owner/stations/request",
@@ -1126,13 +1011,11 @@
       "oldStatus": 404,
       "newStatus": 404,
       "statusMatch": true,
-      "bodyMatch": false,
+      "bodyMatch": true,
       "dbDeltaMatch": true,
       "oldDbDelta": {},
       "newDbDelta": {},
-      "isServerCrash": false,
-      "oldBodySample": "{\"message\":\"Fault not found.\"}",
-      "newBodySample": "{\"error\":\"Not Found\",\"message\":\"Fault not found.\",\"statusCode\":404}"
+      "isServerCrash": false
     },
     {
       "route": "POST /api/technician/faults/:id/complete",
@@ -1141,13 +1024,11 @@
       "oldStatus": 404,
       "newStatus": 404,
       "statusMatch": true,
-      "bodyMatch": false,
+      "bodyMatch": true,
       "dbDeltaMatch": true,
       "oldDbDelta": {},
       "newDbDelta": {},
-      "isServerCrash": false,
-      "oldBodySample": "{\"message\":\"Fault not found.\"}",
-      "newBodySample": "{\"error\":\"Not Found\",\"message\":\"Fault not found.\",\"statusCode\":404}"
+      "isServerCrash": false
     },
     {
       "route": "POST /api/technician/faults/:id/escalate",
@@ -1156,13 +1037,11 @@
       "oldStatus": 400,
       "newStatus": 400,
       "statusMatch": true,
-      "bodyMatch": false,
+      "bodyMatch": true,
       "dbDeltaMatch": true,
       "oldDbDelta": {},
       "newDbDelta": {},
-      "isServerCrash": false,
-      "oldBodySample": "{\"message\":\"Reason is required for escalation.\"}",
-      "newBodySample": "{\"error\":\"Bad Request\",\"message\":\"Reason is required for escalation.\",\"statusCode\":400}"
+      "isServerCrash": false
     },
     {
       "route": "POST /api/technician/faults/:id/resolve",
@@ -1171,28 +1050,24 @@
       "oldStatus": 404,
       "newStatus": 404,
       "statusMatch": true,
-      "bodyMatch": false,
+      "bodyMatch": true,
       "dbDeltaMatch": true,
       "oldDbDelta": {},
       "newDbDelta": {},
-      "isServerCrash": false,
-      "oldBodySample": "{\"message\":\"Fault not found.\"}",
-      "newBodySample": "{\"error\":\"Not Found\",\"message\":\"Fault not found.\",\"statusCode\":404}"
+      "isServerCrash": false
     },
     {
       "route": "POST /api/technician/faults/action",
       "reqPath": "/api/technician/faults/action",
       "method": "POST",
       "oldStatus": 404,
-      "newStatus": 200,
-      "statusMatch": false,
-      "bodyMatch": false,
+      "newStatus": 404,
+      "statusMatch": true,
+      "bodyMatch": true,
       "dbDeltaMatch": true,
       "oldDbDelta": {},
       "newDbDelta": {},
-      "isServerCrash": false,
-      "oldBodySample": "{\"message\":\"Fault not found.\"}",
-      "newBodySample": "{\"message\":\"Fault status updated to active.\",\"status\":\"active\"}"
+      "isServerCrash": false
     },
     {
       "route": "POST /api/technician/faults/escalate",
@@ -1201,13 +1076,11 @@
       "oldStatus": 400,
       "newStatus": 400,
       "statusMatch": true,
-      "bodyMatch": false,
+      "bodyMatch": true,
       "dbDeltaMatch": true,
       "oldDbDelta": {},
       "newDbDelta": {},
-      "isServerCrash": false,
-      "oldBodySample": "{\"message\":\"faultId is required in body.\"}",
-      "newBodySample": "{\"error\":\"Bad Request\",\"message\":\"faultId is required in body.\",\"statusCode\":400}"
+      "isServerCrash": false
     },
     {
       "route": "POST /api/technician/inventory/usage",
@@ -1216,13 +1089,11 @@
       "oldStatus": 400,
       "newStatus": 400,
       "statusMatch": true,
-      "bodyMatch": false,
+      "bodyMatch": true,
       "dbDeltaMatch": true,
       "oldDbDelta": {},
       "newDbDelta": {},
-      "isServerCrash": false,
-      "oldBodySample": "{\"message\":\"Missing required parameters.\"}",
-      "newBodySample": "{\"error\":\"Bad Request\",\"message\":\"Missing required parameters.\",\"statusCode\":400}"
+      "isServerCrash": false
     },
     {
       "route": "POST /api/technician/notifications/:id/dismiss",
@@ -1231,13 +1102,11 @@
       "oldStatus": 404,
       "newStatus": 404,
       "statusMatch": true,
-      "bodyMatch": false,
+      "bodyMatch": true,
       "dbDeltaMatch": true,
       "oldDbDelta": {},
       "newDbDelta": {},
-      "isServerCrash": false,
-      "oldBodySample": "{\"message\":\"Notification not found.\"}",
-      "newBodySample": "{\"error\":\"Not Found\",\"message\":\"Notification not found.\",\"statusCode\":404}"
+      "isServerCrash": false
     },
     {
       "route": "POST /api/technician/notifications/read-all",
@@ -1259,13 +1128,11 @@
       "oldStatus": 400,
       "newStatus": 400,
       "statusMatch": true,
-      "bodyMatch": false,
+      "bodyMatch": true,
       "dbDeltaMatch": true,
       "oldDbDelta": {},
       "newDbDelta": {},
-      "isServerCrash": false,
-      "oldBodySample": "{\"message\":\"Missing required technician note for Service Report.\"}",
-      "newBodySample": "{\"error\":\"Bad Request\",\"message\":\"Missing required technician note for Service Report.\",\"statusCode\":400}"
+      "isServerCrash": false
     },
     {
       "route": "POST /api/technician/settings/change-password",
@@ -1274,17 +1141,15 @@
       "oldStatus": 400,
       "newStatus": 400,
       "statusMatch": true,
-      "bodyMatch": false,
+      "bodyMatch": true,
       "dbDeltaMatch": true,
       "oldDbDelta": {},
       "newDbDelta": {},
-      "isServerCrash": false,
-      "oldBodySample": "{\"message\":\"New password must be at least 6 characters.\"}",
-      "newBodySample": "{\"error\":\"Bad Request\",\"message\":\"New password must be at least 6 characters.\",\"statusCode\":400}"
+      "isServerCrash": false
     },
     {
       "route": "DELETE /api/technician/settings/devices/:deviceId",
-      "reqPath": "/api/technician/settings/devices/FUZZ_DEL_230724",
+      "reqPath": "/api/technician/settings/devices/FUZZ_DEL_008678",
       "method": "DELETE",
       "oldStatus": 200,
       "newStatus": 200,
@@ -1315,13 +1180,11 @@
       "oldStatus": 400,
       "newStatus": 400,
       "statusMatch": true,
-      "bodyMatch": false,
+      "bodyMatch": true,
       "dbDeltaMatch": true,
       "oldDbDelta": {},
       "newDbDelta": {},
-      "isServerCrash": false,
-      "oldBodySample": "{\"message\":\"Description is required.\"}",
-      "newBodySample": "{\"error\":\"Bad Request\",\"message\":\"Description is required.\",\"statusCode\":400}"
+      "isServerCrash": false
     },
     {
       "route": "POST /api/upload",
@@ -1369,8 +1232,8 @@
       },
       "newDbDelta": {},
       "isServerCrash": false,
-      "oldBodySample": "{\"data\":{\"mobile\":\"9999999999\",\"type\":\"phone\",\"user\":{\"email\":null,\"id\":\"DRV_1796813334733\",\"mobile\":\"9999999999\",\"name\":\"EV Driver\",\"role\":",
-      "newBodySample": "{\"error\":\"Bad Request\",\"message\":\"Email/token and OTP are required\",\"statusCode\":400}"
+      "oldBodySample": "{\"data\":{\"mobile\":\"9999999999\",\"type\":\"phone\",\"user\":{\"email\":null,\"id\":\"DRV_1797418053721\",\"mobile\":\"9999999999\",\"name\":\"EV Driver\",\"role\":",
+      "newBodySample": "{\"error\":\"Bad Request\",\"message\":\"OTP not found or already used. Please request a new OTP.\",\"statusCode\":400}"
     },
     {
       "route": "POST /data/admin/account-delete-requests/:id/approve",
@@ -1420,15 +1283,13 @@
       "reqPath": "/data/admin/approvals/FUZZ_ID_1/action",
       "method": "POST",
       "oldStatus": 400,
-      "newStatus": 404,
-      "statusMatch": false,
-      "bodyMatch": false,
+      "newStatus": 400,
+      "statusMatch": true,
+      "bodyMatch": true,
       "dbDeltaMatch": true,
       "oldDbDelta": {},
       "newDbDelta": {},
-      "isServerCrash": false,
-      "oldBodySample": "{\"code\":\"FST_ERR_VALIDATION\",\"error\":\"Bad Request\",\"message\":\"body must have required property 'action'\",\"statusCode\":400}",
-      "newBodySample": "{\"error\":\"Not Found\",\"message\":\"Approval request not found\",\"statusCode\":404}"
+      "isServerCrash": false
     },
     {
       "route": "POST /data/admin/auth/login",
@@ -1520,7 +1381,7 @@
     },
     {
       "route": "DELETE /data/admin/authorizations/:id",
-      "reqPath": "/data/admin/authorizations/FUZZ_DEL_230724",
+      "reqPath": "/data/admin/authorizations/FUZZ_DEL_008678",
       "method": "DELETE",
       "oldStatus": 500,
       "newStatus": 404,
@@ -1530,7 +1391,7 @@
       "oldDbDelta": {},
       "newDbDelta": {},
       "isServerCrash": true,
-      "oldBodySample": "{\"error\":\"Internal Server Error\",\"message\":\"invalid input syntax for type integer: \\\"FUZZ_DEL_230724\\\"\",\"statusCode\":500}",
+      "oldBodySample": "{\"error\":\"Internal Server Error\",\"message\":\"invalid input syntax for type integer: \\\"FUZZ_DEL_008678\\\"\",\"statusCode\":500}",
       "newBodySample": "{\"error\":\"Not Found\",\"message\":\"Authorization token not found\",\"statusCode\":404}"
     },
     {
@@ -1538,19 +1399,17 @@
       "reqPath": "/data/admin/blogs",
       "method": "POST",
       "oldStatus": 200,
-      "newStatus": 500,
-      "statusMatch": false,
-      "bodyMatch": false,
+      "newStatus": 200,
+      "statusMatch": true,
+      "bodyMatch": true,
       "dbDeltaMatch": true,
       "oldDbDelta": {},
       "newDbDelta": {},
-      "isServerCrash": true,
-      "oldBodySample": "{\"bannerImage\":null,\"canonical\":null,\"cardImage\":null,\"categories\":null,\"content\":null,\"faqSchema\":null,\"faqs\":null,\"featureImage\":null,\"id\"",
-      "newBodySample": "{\"error\":\"Internal Server Error\",\"message\":\"null value in column \\\"id\\\" of relation \\\"WebsiteBlogs\\\" violates not-null constraint\",\"statusCo"
+      "isServerCrash": false
     },
     {
       "route": "DELETE /data/admin/blogs/:id",
-      "reqPath": "/data/admin/blogs/FUZZ_DEL_230724",
+      "reqPath": "/data/admin/blogs/FUZZ_DEL_008678",
       "method": "DELETE",
       "oldStatus": 500,
       "newStatus": 500,
@@ -1594,13 +1453,11 @@
       "oldStatus": 403,
       "newStatus": 403,
       "statusMatch": true,
-      "bodyMatch": false,
+      "bodyMatch": true,
       "dbDeltaMatch": true,
       "oldDbDelta": {},
       "newDbDelta": {},
-      "isServerCrash": false,
-      "oldBodySample": "{\"error\":\"Access restricted: Only Super Admin can approve or reject charger requests.\",\"message\":\"Access restricted: Only Super Admin can ap",
-      "newBodySample": "{\"error\":\"Forbidden\",\"message\":\"Access restricted: Only Super Admin can approve or reject charger requests.\",\"statusCode\":403}"
+      "isServerCrash": false
     },
     {
       "route": "POST /data/admin/chargers",
@@ -1623,7 +1480,7 @@
     },
     {
       "route": "DELETE /data/admin/chargers/:id",
-      "reqPath": "/data/admin/chargers/FUZZ_DEL_230724",
+      "reqPath": "/data/admin/chargers/FUZZ_DEL_008678",
       "method": "DELETE",
       "oldStatus": 404,
       "newStatus": 404,
@@ -1649,7 +1506,7 @@
     },
     {
       "route": "DELETE /data/admin/chargers/:id/purge-data",
-      "reqPath": "/data/admin/chargers/FUZZ_DEL_230724/purge-data",
+      "reqPath": "/data/admin/chargers/FUZZ_DEL_008678/purge-data",
       "method": "DELETE",
       "oldStatus": 200,
       "newStatus": 200,
@@ -1706,13 +1563,11 @@
       "oldStatus": 200,
       "newStatus": 200,
       "statusMatch": true,
-      "bodyMatch": false,
+      "bodyMatch": true,
       "dbDeltaMatch": true,
       "oldDbDelta": {},
       "newDbDelta": {},
-      "isServerCrash": false,
-      "oldBodySample": "{\"connectorId\":1,\"errorCode\":\"NoError\",\"evseId\":42,\"evseTypeConnectorId\":1,\"format\":\"Cable\",\"id\":77,\"info\":null,\"maximumAmperage\":null,\"maxi",
-      "newBodySample": "{\"connectorId\":1,\"errorCode\":\"NoError\",\"evseId\":42,\"evseTypeConnectorId\":1,\"format\":\"Cable\",\"id\":77,\"info\":null,\"maximumAmperage\":null,\"maxi"
+      "isServerCrash": false
     },
     {
       "route": "POST /data/admin/crm-requests/:id/action",
@@ -1721,13 +1576,11 @@
       "oldStatus": 403,
       "newStatus": 403,
       "statusMatch": true,
-      "bodyMatch": false,
+      "bodyMatch": true,
       "dbDeltaMatch": true,
       "oldDbDelta": {},
       "newDbDelta": {},
-      "isServerCrash": false,
-      "oldBodySample": "{\"error\":\"Access restricted: Only Super Admin can approve or reject CRM requests.\",\"message\":\"Access restricted: Only Super Admin can approv",
-      "newBodySample": "{\"error\":\"Forbidden\",\"message\":\"Access restricted: Only Super Admin can approve or reject CRM requests.\",\"statusCode\":403}"
+      "isServerCrash": false
     },
     {
       "route": "POST /data/admin/crm-requests/:id/reject",
@@ -1736,13 +1589,11 @@
       "oldStatus": 403,
       "newStatus": 403,
       "statusMatch": true,
-      "bodyMatch": false,
+      "bodyMatch": true,
       "dbDeltaMatch": true,
       "oldDbDelta": {},
       "newDbDelta": {},
-      "isServerCrash": false,
-      "oldBodySample": "{\"error\":\"Access restricted: Only Super Admin can approve or reject CRM requests.\",\"message\":\"Access restricted: Only Super Admin can approv",
-      "newBodySample": "{\"error\":\"Forbidden\",\"message\":\"Access restricted: Only Super Admin can approve or reject CRM requests.\",\"statusCode\":403}"
+      "isServerCrash": false
     },
     {
       "route": "POST /data/admin/expenses",
@@ -1759,7 +1610,7 @@
     },
     {
       "route": "DELETE /data/admin/expenses/:id",
-      "reqPath": "/data/admin/expenses/FUZZ_DEL_230724",
+      "reqPath": "/data/admin/expenses/FUZZ_DEL_008678",
       "method": "DELETE",
       "oldStatus": 404,
       "newStatus": 404,
@@ -1880,7 +1731,7 @@
     },
     {
       "route": "DELETE /data/admin/offers/:id",
-      "reqPath": "/data/admin/offers/FUZZ_DEL_230724",
+      "reqPath": "/data/admin/offers/FUZZ_DEL_008678",
       "method": "DELETE",
       "oldStatus": 404,
       "newStatus": 404,
@@ -1935,12 +1786,12 @@
       "oldDbDelta": {},
       "newDbDelta": {},
       "isServerCrash": false,
-      "oldBodySample": "{\"countryCode\":\"IN\",\"id\":1,\"partnerProfileOCPI\":{\"role\":\"EMSP\",\"status\":\"ALLOWED\"},\"partyId\":\"PT-1796813337166\",\"tenantId\":1}",
-      "newBodySample": "{\"countryCode\":\"IN\",\"id\":1,\"partnerProfileOCPI\":{\"role\":\"EMSP\",\"status\":\"ALLOWED\"},\"partyId\":\"PT-1796813337168\",\"tenantId\":1}"
+      "oldBodySample": "{\"countryCode\":\"IN\",\"id\":1,\"partnerProfileOCPI\":{\"role\":\"EMSP\",\"status\":\"ALLOWED\"},\"partyId\":\"PT-1797418055092\",\"tenantId\":1}",
+      "newBodySample": "{\"countryCode\":\"IN\",\"id\":1,\"partnerProfileOCPI\":{\"role\":\"EMSP\",\"status\":\"ALLOWED\"},\"partyId\":\"PT-1797418055091\",\"tenantId\":1}"
     },
     {
       "route": "DELETE /data/admin/partners/:id",
-      "reqPath": "/data/admin/partners/FUZZ_DEL_230724",
+      "reqPath": "/data/admin/partners/FUZZ_DEL_008678",
       "method": "DELETE",
       "oldStatus": 500,
       "newStatus": 500,
@@ -1976,8 +1827,8 @@
       "oldDbDelta": {},
       "newDbDelta": {},
       "isServerCrash": false,
-      "oldBodySample": "{\"data\":{\"name\":\"Fuzz 133\",\"notes\":\"parity-fuzz\",\"status\":\"active\",\"value\":\"test\"},\"message\":\"New role created\"}",
-      "newBodySample": "{\"color\":\"text-green-600 bg-green-50\",\"desc\":\"Custom role created by user\",\"iconName\":\"ShieldCheck\",\"id\":\"FUZZ_133\",\"members\":0,\"name\":\"Fuzz"
+      "oldBodySample": "{\"data\":{\"name\":\"Fuzz 132\",\"notes\":\"parity-fuzz\",\"status\":\"active\",\"value\":\"test\"},\"message\":\"New role created\"}",
+      "newBodySample": "{\"color\":\"text-green-600 bg-green-50\",\"desc\":\"Custom role created by user\",\"iconName\":\"ShieldCheck\",\"id\":\"FUZZ_132\",\"members\":0,\"name\":\"Fuzz"
     },
     {
       "route": "POST /data/admin/settings/change-password",
@@ -1994,7 +1845,7 @@
     },
     {
       "route": "DELETE /data/admin/settings/devices/:deviceId",
-      "reqPath": "/data/admin/settings/devices/FUZZ_DEL_230724",
+      "reqPath": "/data/admin/settings/devices/FUZZ_DEL_008678",
       "method": "DELETE",
       "oldStatus": 200,
       "newStatus": 200,
@@ -2080,7 +1931,7 @@
     },
     {
       "route": "DELETE /data/admin/stations/:id",
-      "reqPath": "/data/admin/stations/FUZZ_DEL_230724",
+      "reqPath": "/data/admin/stations/FUZZ_DEL_008678",
       "method": "DELETE",
       "oldStatus": 404,
       "newStatus": 404,
@@ -2096,15 +1947,15 @@
       "reqPath": "/data/admin/stations/FUZZ_ID_1",
       "method": "PUT",
       "oldStatus": 500,
-      "newStatus": 500,
-      "statusMatch": true,
+      "newStatus": 404,
+      "statusMatch": false,
       "bodyMatch": false,
       "dbDeltaMatch": true,
       "oldDbDelta": {},
       "newDbDelta": {},
       "isServerCrash": true,
       "oldBodySample": "{\"error\":\"Internal Server Error\",\"message\":\"column Station.ocppConnectionName does not exist\",\"statusCode\":500}",
-      "newBodySample": "{\"error\":\"Internal Server Error\",\"message\":\"column \\\"ocppId\\\" does not exist\",\"statusCode\":500}"
+      "newBodySample": "{\"error\":\"Not Found\",\"message\":\"Station not found\",\"statusCode\":404}"
     },
     {
       "route": "POST /data/admin/stations/:id/forward",
@@ -2153,7 +2004,7 @@
     },
     {
       "route": "DELETE /data/admin/support-tickets/:id",
-      "reqPath": "/data/admin/support-tickets/FUZZ_DEL_230724",
+      "reqPath": "/data/admin/support-tickets/FUZZ_DEL_008678",
       "method": "DELETE",
       "oldStatus": 200,
       "newStatus": 200,
@@ -2171,11 +2022,13 @@
       "oldStatus": 400,
       "newStatus": 400,
       "statusMatch": true,
-      "bodyMatch": true,
+      "bodyMatch": false,
       "dbDeltaMatch": true,
       "oldDbDelta": {},
       "newDbDelta": {},
-      "isServerCrash": false
+      "isServerCrash": false,
+      "oldBodySample": "{\"error\":\"Bad Request\",\"message\":\"technicianId or assignedTo is required\",\"statusCode\":400}",
+      "newBodySample": "{\"error\":\"technicianId or assignedTo is required\",\"message\":\"technicianId or assignedTo is required\",\"statusCode\":400,\"success\":false}"
     },
     {
       "route": "PUT /data/admin/support-tickets/:id/assign",
@@ -2184,13 +2037,11 @@
       "oldStatus": 400,
       "newStatus": 400,
       "statusMatch": true,
-      "bodyMatch": false,
+      "bodyMatch": true,
       "dbDeltaMatch": true,
       "oldDbDelta": {},
       "newDbDelta": {},
-      "isServerCrash": false,
-      "oldBodySample": "{\"error\":\"technicianId or assignedTo is required\",\"message\":\"technicianId or assignedTo is required\",\"statusCode\":400,\"success\":false}",
-      "newBodySample": "{\"error\":\"Bad Request\",\"message\":\"technicianId or assignedTo is required\",\"statusCode\":400}"
+      "isServerCrash": false
     },
     {
       "route": "POST /data/admin/support-tickets/:id/escalate",
@@ -2342,7 +2193,7 @@
     },
     {
       "route": "DELETE /data/admin/tariff/:id",
-      "reqPath": "/data/admin/tariff/FUZZ_DEL_230724",
+      "reqPath": "/data/admin/tariff/FUZZ_DEL_008678",
       "method": "DELETE",
       "oldStatus": 500,
       "newStatus": 500,
@@ -2358,45 +2209,45 @@
       "reqPath": "/data/admin/tariffs",
       "method": "POST",
       "oldStatus": 200,
-      "newStatus": 500,
-      "statusMatch": false,
+      "newStatus": 200,
+      "statusMatch": true,
       "bodyMatch": false,
       "dbDeltaMatch": true,
       "oldDbDelta": {},
       "newDbDelta": {},
-      "isServerCrash": true,
+      "isServerCrash": false,
       "oldBodySample": "{\"authorizationAmount\":null,\"chargingTime\":null,\"currency\":\"INR\",\"deletedAt\":null,\"description\":\"Highway Fast Charge Tariff\",\"energy\":null,\"",
-      "newBodySample": "{\"error\":\"Internal Server Error\",\"message\":\"invalid input syntax for type json\",\"statusCode\":500}"
+      "newBodySample": "{\"authorizationAmount\":null,\"chargingTime\":null,\"currency\":\"INR\",\"deletedAt\":null,\"description\":\"Highway Fast Charge Tariff\",\"energy\":null,\""
     },
     {
       "route": "DELETE /data/admin/tariffs/:id",
-      "reqPath": "/data/admin/tariffs/FUZZ_DEL_230724",
+      "reqPath": "/data/admin/tariffs/FUZZ_DEL_008678",
       "method": "DELETE",
       "oldStatus": 500,
-      "newStatus": 404,
-      "statusMatch": false,
+      "newStatus": 500,
+      "statusMatch": true,
       "bodyMatch": false,
       "dbDeltaMatch": true,
       "oldDbDelta": {},
       "newDbDelta": {},
       "isServerCrash": true,
-      "oldBodySample": "{\"error\":\"Internal Server Error\",\"message\":\"invalid input syntax for type integer: \\\"FUZZ_DEL_230724\\\"\",\"statusCode\":500}",
-      "newBodySample": "{\"error\":\"Not Found\",\"message\":\"Tariff not found\",\"statusCode\":404}"
+      "oldBodySample": "{\"error\":\"Internal Server Error\",\"message\":\"invalid input syntax for type integer: \\\"FUZZ_DEL_008678\\\"\",\"statusCode\":500}",
+      "newBodySample": "{\"error\":\"Internal Server Error\",\"message\":\"Tariff not found\",\"statusCode\":500}"
     },
     {
       "route": "PUT /data/admin/tariffs/:id",
       "reqPath": "/data/admin/tariffs/FUZZ_ID_1",
       "method": "PUT",
       "oldStatus": 500,
-      "newStatus": 404,
-      "statusMatch": false,
+      "newStatus": 500,
+      "statusMatch": true,
       "bodyMatch": false,
       "dbDeltaMatch": true,
       "oldDbDelta": {},
       "newDbDelta": {},
       "isServerCrash": true,
       "oldBodySample": "{\"error\":\"Internal Server Error\",\"message\":\"invalid input syntax for type integer: \\\"FUZZ_ID_1\\\"\",\"statusCode\":500}",
-      "newBodySample": "{\"error\":\"Not Found\",\"message\":\"Tariff not found\",\"statusCode\":404}"
+      "newBodySample": "{\"error\":\"Internal Server Error\",\"message\":\"Tariff not found\",\"statusCode\":500}"
     },
     {
       "route": "POST /data/admin/tickets/:id/assign",
@@ -2469,7 +2320,7 @@
     },
     {
       "route": "DELETE /data/admin/users/:id",
-      "reqPath": "/data/admin/users/FUZZ_DEL_230724",
+      "reqPath": "/data/admin/users/FUZZ_DEL_008678",
       "method": "DELETE",
       "oldStatus": 404,
       "newStatus": 404,
@@ -2534,7 +2385,7 @@
     },
     {
       "route": "DELETE /data/admin/users/ev/:id",
-      "reqPath": "/data/admin/users/ev/FUZZ_DEL_230724",
+      "reqPath": "/data/admin/users/ev/FUZZ_DEL_008678",
       "method": "DELETE",
       "oldStatus": 404,
       "newStatus": 404,
@@ -2592,7 +2443,7 @@
     },
     {
       "route": "DELETE /data/admin/users/land-owners/:id",
-      "reqPath": "/data/admin/users/land-owners/FUZZ_DEL_230724",
+      "reqPath": "/data/admin/users/land-owners/FUZZ_DEL_008678",
       "method": "DELETE",
       "oldStatus": 404,
       "newStatus": 404,
@@ -2633,16 +2484,18 @@
     },
     {
       "route": "DELETE /data/admin/users/owners/:id",
-      "reqPath": "/data/admin/users/owners/FUZZ_DEL_230724",
+      "reqPath": "/data/admin/users/owners/FUZZ_DEL_008678",
       "method": "DELETE",
       "oldStatus": 404,
       "newStatus": 404,
       "statusMatch": true,
-      "bodyMatch": true,
+      "bodyMatch": false,
       "dbDeltaMatch": true,
       "oldDbDelta": {},
       "newDbDelta": {},
-      "isServerCrash": false
+      "isServerCrash": false,
+      "oldBodySample": "{\"error\":\"Not Found\",\"message\":\"Station Owner not found\",\"statusCode\":404}",
+      "newBodySample": "{\"error\":\"Station Owner not found\",\"message\":\"Station Owner not found\",\"statusCode\":404,\"success\":false}"
     },
     {
       "route": "PUT /data/admin/users/owners/:id",
@@ -2651,11 +2504,13 @@
       "oldStatus": 404,
       "newStatus": 404,
       "statusMatch": true,
-      "bodyMatch": true,
+      "bodyMatch": false,
       "dbDeltaMatch": true,
       "oldDbDelta": {},
       "newDbDelta": {},
-      "isServerCrash": false
+      "isServerCrash": false,
+      "oldBodySample": "{\"error\":\"Not Found\",\"message\":\"Station Owner not found\",\"statusCode\":404}",
+      "newBodySample": "{\"error\":\"Station Owner not found\",\"message\":\"Station Owner not found\",\"statusCode\":404,\"success\":false}"
     },
     {
       "route": "POST /data/admin/users/station-owners",
@@ -2674,16 +2529,18 @@
     },
     {
       "route": "DELETE /data/admin/users/station-owners/:id",
-      "reqPath": "/data/admin/users/station-owners/FUZZ_DEL_230724",
+      "reqPath": "/data/admin/users/station-owners/FUZZ_DEL_008678",
       "method": "DELETE",
       "oldStatus": 404,
       "newStatus": 404,
       "statusMatch": true,
-      "bodyMatch": true,
+      "bodyMatch": false,
       "dbDeltaMatch": true,
       "oldDbDelta": {},
       "newDbDelta": {},
-      "isServerCrash": false
+      "isServerCrash": false,
+      "oldBodySample": "{\"error\":\"Not Found\",\"message\":\"Station Owner not found\",\"statusCode\":404}",
+      "newBodySample": "{\"error\":\"Station Owner not found\",\"message\":\"Station Owner not found\",\"statusCode\":404,\"success\":false}"
     },
     {
       "route": "PUT /data/admin/users/station-owners/:id",
@@ -2692,13 +2549,11 @@
       "oldStatus": 404,
       "newStatus": 404,
       "statusMatch": true,
-      "bodyMatch": false,
+      "bodyMatch": true,
       "dbDeltaMatch": true,
       "oldDbDelta": {},
       "newDbDelta": {},
-      "isServerCrash": false,
-      "oldBodySample": "{\"error\":\"Station Owner not found\",\"message\":\"Station Owner not found\",\"statusCode\":404,\"success\":false}",
-      "newBodySample": "{\"error\":\"Not Found\",\"message\":\"Station Owner not found\",\"statusCode\":404}"
+      "isServerCrash": false
     },
     {
       "route": "POST /data/admin/users/technicians/:id/assign-stations",
@@ -2707,11 +2562,13 @@
       "oldStatus": 404,
       "newStatus": 404,
       "statusMatch": true,
-      "bodyMatch": true,
+      "bodyMatch": false,
       "dbDeltaMatch": true,
       "oldDbDelta": {},
       "newDbDelta": {},
-      "isServerCrash": false
+      "isServerCrash": false,
+      "oldBodySample": "{\"error\":\"Not Found\",\"message\":\"Technician not found\",\"statusCode\":404}",
+      "newBodySample": "{\"error\":\"Technician not found\",\"message\":\"Technician not found\",\"statusCode\":404,\"success\":false}"
     },
     {
       "route": "POST /data/admin/users/technicians/:id/status",
@@ -2720,11 +2577,13 @@
       "oldStatus": 404,
       "newStatus": 404,
       "statusMatch": true,
-      "bodyMatch": true,
+      "bodyMatch": false,
       "dbDeltaMatch": true,
       "oldDbDelta": {},
       "newDbDelta": {},
-      "isServerCrash": false
+      "isServerCrash": false,
+      "oldBodySample": "{\"error\":\"Not Found\",\"message\":\"Technician not found\",\"statusCode\":404}",
+      "newBodySample": "{\"error\":\"Technician not found\",\"message\":\"Technician not found\",\"statusCode\":404,\"success\":false}"
     },
     {
       "route": "POST /data/admin/vehicles",
@@ -2733,7 +2592,7 @@
       "oldStatus": 200,
       "newStatus": 200,
       "statusMatch": true,
-      "bodyMatch": false,
+      "bodyMatch": true,
       "dbDeltaMatch": true,
       "oldDbDelta": {
         "Vehicles": 1
@@ -2741,9 +2600,7 @@
       "newDbDelta": {
         "Vehicles": 1
       },
-      "isServerCrash": false,
-      "oldBodySample": "{\"batteryCapacity\":\"40.5 kWh\",\"brand\":\"Tata Motors\",\"chargingType\":\"CCS2\",\"description\":null,\"id\":\"VEH-1796813339727\",\"image\":null,\"model\":\"",
-      "newBodySample": "{\"batteryCapacity\":\"40.5 kWh\",\"brand\":\"Tata Motors\",\"chargingType\":\"CCS2\",\"description\":null,\"id\":\"VEH-1796813339729\",\"image\":null,\"model\":\""
+      "isServerCrash": false
     },
     {
       "route": "POST /data/admin/wallet/bank-refund",
@@ -2760,7 +2617,7 @@
     },
     {
       "route": "DELETE /data/admin/website/queries/:id",
-      "reqPath": "/data/admin/website/queries/FUZZ_DEL_230724",
+      "reqPath": "/data/admin/website/queries/FUZZ_DEL_008678",
       "method": "DELETE",
       "oldStatus": 500,
       "newStatus": 500,
@@ -2776,15 +2633,13 @@
       "reqPath": "/data/auth/login",
       "method": "POST",
       "oldStatus": 400,
-      "newStatus": 401,
-      "statusMatch": false,
-      "bodyMatch": false,
+      "newStatus": 400,
+      "statusMatch": true,
+      "bodyMatch": true,
       "dbDeltaMatch": true,
       "oldDbDelta": {},
       "newDbDelta": {},
-      "isServerCrash": false,
-      "oldBodySample": "{\"code\":\"FST_ERR_VALIDATION\",\"error\":\"Bad Request\",\"message\":\"body must have required property 'username'\",\"statusCode\":400}",
-      "newBodySample": "{\"error\":\"Unauthorized\",\"message\":\"Invalid username or password\"}"
+      "isServerCrash": false
     },
     {
       "route": "POST /data/auth/login-otp",
@@ -2868,7 +2723,7 @@
       "newDbDelta": {},
       "isServerCrash": false,
       "oldBodySample": "{\"expireTime\":60,\"expiresIn\":60,\"message\":\"OTP sent successfully (Test bypass)\",\"status\":true,\"statusCode\":200,\"success\":true}",
-      "newBodySample": "{\"error\":\"Too Many Requests\",\"message\":\"Please wait 25 seconds before requesting another OTP\",\"statusCode\":429}"
+      "newBodySample": "{\"error\":\"Too Many Requests\",\"message\":\"Please wait 27 seconds before requesting another OTP\",\"statusCode\":429}"
     },
     {
       "route": "POST /data/auth/send-otp-generic",
@@ -2883,7 +2738,7 @@
       "newDbDelta": {},
       "isServerCrash": false,
       "oldBodySample": "{\"error\":\"Please wait 30 seconds before requesting a new OTP.\",\"message\":\"Please wait 30 seconds before requesting a new OTP.\",\"status\":fals",
-      "newBodySample": "{\"error\":\"Too Many Requests\",\"message\":\"Please wait 25 seconds before requesting another OTP\",\"statusCode\":429}"
+      "newBodySample": "{\"error\":\"Too Many Requests\",\"message\":\"Please wait 27 seconds before requesting another OTP\",\"statusCode\":429}"
     },
     {
       "route": "POST /data/auth/verify-otp",
@@ -2897,8 +2752,8 @@
       "oldDbDelta": {},
       "newDbDelta": {},
       "isServerCrash": false,
-      "oldBodySample": "{\"data\":{\"user\":{\"email\":null,\"id\":\"DRV_1796813334733\",\"mobile\":\"9999999999\",\"name\":\"EV Driver\",\"role\":\"EV_USER\",\"roles\":[\"EV_USER\"],\"tenant",
-      "newBodySample": "{\"error\":\"Bad Request\",\"message\":\"Email/token and OTP are required\",\"statusCode\":400}"
+      "oldBodySample": "{\"data\":{\"user\":{\"email\":null,\"id\":\"DRV_1797418053721\",\"mobile\":\"9999999999\",\"name\":\"EV Driver\",\"role\":\"EV_USER\",\"roles\":[\"EV_USER\"],\"tenant",
+      "newBodySample": "{\"error\":\"Bad Request\",\"message\":\"OTP not found or already used. Please request a new OTP.\",\"statusCode\":400}"
     },
     {
       "route": "POST /data/auth/verify-otp-generic",
@@ -2912,7 +2767,7 @@
       "oldDbDelta": {},
       "newDbDelta": {},
       "isServerCrash": false,
-      "oldBodySample": "{\"data\":{\"mobile\":\"9999999999\",\"type\":\"phone\",\"user\":{\"email\":null,\"id\":\"DRV_1796813334733\",\"mobile\":\"9999999999\",\"name\":\"EV Driver\",\"role\":",
+      "oldBodySample": "{\"data\":{\"mobile\":\"9999999999\",\"type\":\"phone\",\"user\":{\"email\":null,\"id\":\"DRV_1797418053721\",\"mobile\":\"9999999999\",\"name\":\"EV Driver\",\"role\":",
       "newBodySample": "{\"error\":\"Bad Request\",\"message\":\"OTP not found or already used. Please request a new OTP.\",\"statusCode\":400}"
     },
     {
@@ -2941,13 +2796,11 @@
       "oldStatus": 404,
       "newStatus": 404,
       "statusMatch": true,
-      "bodyMatch": false,
+      "bodyMatch": true,
       "dbDeltaMatch": true,
       "oldDbDelta": {},
       "newDbDelta": {},
-      "isServerCrash": false,
-      "oldBodySample": "{\"error\":\"Charger not found\",\"message\":\"Charger not found\",\"statusCode\":404,\"success\":false}",
-      "newBodySample": "{\"error\":\"Not Found\",\"message\":\"Charger not found\",\"statusCode\":404}"
+      "isServerCrash": false
     },
     {
       "route": "POST /data/crm-requests",
@@ -2969,13 +2822,11 @@
       "oldStatus": 404,
       "newStatus": 404,
       "statusMatch": true,
-      "bodyMatch": false,
+      "bodyMatch": true,
       "dbDeltaMatch": true,
       "oldDbDelta": {},
       "newDbDelta": {},
-      "isServerCrash": false,
-      "oldBodySample": "{\"error\":\"CRM onboarding request with ID \\\"FUZZ_ID_1\\\" was not found.\",\"message\":\"CRM onboarding request with ID \\\"FUZZ_ID_1\\\" was not found",
-      "newBodySample": "{\"error\":\"Not Found\",\"message\":\"CRM onboarding request with ID \\\"FUZZ_ID_1\\\" was not found.\",\"statusCode\":404}"
+      "isServerCrash": false
     },
     {
       "route": "POST /data/crm-requests/:id",
@@ -2984,13 +2835,11 @@
       "oldStatus": 404,
       "newStatus": 404,
       "statusMatch": true,
-      "bodyMatch": false,
+      "bodyMatch": true,
       "dbDeltaMatch": true,
       "oldDbDelta": {},
       "newDbDelta": {},
-      "isServerCrash": false,
-      "oldBodySample": "{\"error\":\"CRM onboarding request with ID \\\"FUZZ_ID_1\\\" was not found.\",\"message\":\"CRM onboarding request with ID \\\"FUZZ_ID_1\\\" was not found",
-      "newBodySample": "{\"error\":\"Not Found\",\"message\":\"CRM onboarding request with ID \\\"FUZZ_ID_1\\\" was not found.\",\"statusCode\":404}"
+      "isServerCrash": false
     },
     {
       "route": "PUT /data/crm-requests/:id",
@@ -2999,13 +2848,11 @@
       "oldStatus": 404,
       "newStatus": 404,
       "statusMatch": true,
-      "bodyMatch": false,
+      "bodyMatch": true,
       "dbDeltaMatch": true,
       "oldDbDelta": {},
       "newDbDelta": {},
-      "isServerCrash": false,
-      "oldBodySample": "{\"error\":\"CRM onboarding request with ID \\\"FUZZ_ID_1\\\" was not found.\",\"message\":\"CRM onboarding request with ID \\\"FUZZ_ID_1\\\" was not found",
-      "newBodySample": "{\"error\":\"Not Found\",\"message\":\"CRM onboarding request with ID \\\"FUZZ_ID_1\\\" was not found.\",\"statusCode\":404}"
+      "isServerCrash": false
     },
     {
       "route": "POST /data/crm-requests/:id/action",
@@ -3014,13 +2861,11 @@
       "oldStatus": 403,
       "newStatus": 403,
       "statusMatch": true,
-      "bodyMatch": false,
+      "bodyMatch": true,
       "dbDeltaMatch": true,
       "oldDbDelta": {},
       "newDbDelta": {},
-      "isServerCrash": false,
-      "oldBodySample": "{\"error\":\"Access restricted: Only Super Admin can approve or reject CRM requests.\",\"message\":\"Access restricted: Only Super Admin can approv",
-      "newBodySample": "{\"error\":\"Forbidden\",\"message\":\"Access restricted: Only Super Admin can approve or reject CRM requests.\",\"statusCode\":403}"
+      "isServerCrash": false
     },
     {
       "route": "POST /data/crm-requests/:id/reject",
@@ -3029,13 +2874,11 @@
       "oldStatus": 403,
       "newStatus": 403,
       "statusMatch": true,
-      "bodyMatch": false,
+      "bodyMatch": true,
       "dbDeltaMatch": true,
       "oldDbDelta": {},
       "newDbDelta": {},
-      "isServerCrash": false,
-      "oldBodySample": "{\"error\":\"Access restricted: Only Super Admin can approve or reject CRM requests.\",\"message\":\"Access restricted: Only Super Admin can approv",
-      "newBodySample": "{\"error\":\"Forbidden\",\"message\":\"Access restricted: Only Super Admin can approve or reject CRM requests.\",\"statusCode\":403}"
+      "isServerCrash": false
     },
     {
       "route": "POST /data/crm/charger/update-request",
@@ -3044,13 +2887,11 @@
       "oldStatus": 404,
       "newStatus": 404,
       "statusMatch": true,
-      "bodyMatch": false,
+      "bodyMatch": true,
       "dbDeltaMatch": true,
       "oldDbDelta": {},
       "newDbDelta": {},
-      "isServerCrash": false,
-      "oldBodySample": "{\"error\":\"Charger or onboarding request with ID \\\"undefined\\\" was not found.\",\"message\":\"Charger or onboarding request with ID \\\"undefined\\\"",
-      "newBodySample": "{\"error\":\"Not Found\",\"message\":\"Charger or onboarding request with ID \\\"undefined\\\" was not found.\",\"statusCode\":404}"
+      "isServerCrash": false
     },
     {
       "route": "PATCH /data/crm/chargers/:id",
@@ -3059,13 +2900,11 @@
       "oldStatus": 404,
       "newStatus": 404,
       "statusMatch": true,
-      "bodyMatch": false,
+      "bodyMatch": true,
       "dbDeltaMatch": true,
       "oldDbDelta": {},
       "newDbDelta": {},
-      "isServerCrash": false,
-      "oldBodySample": "{\"error\":\"Charger or onboarding request with ID \\\"FUZZ_ID_1\\\" was not found.\",\"message\":\"Charger or onboarding request with ID \\\"FUZZ_ID_1\\\"",
-      "newBodySample": "{\"error\":\"Not Found\",\"message\":\"Charger or onboarding request with ID \\\"FUZZ_ID_1\\\" was not found.\",\"statusCode\":404}"
+      "isServerCrash": false
     },
     {
       "route": "PUT /data/crm/chargers/:id",
@@ -3074,13 +2913,11 @@
       "oldStatus": 404,
       "newStatus": 404,
       "statusMatch": true,
-      "bodyMatch": false,
+      "bodyMatch": true,
       "dbDeltaMatch": true,
       "oldDbDelta": {},
       "newDbDelta": {},
-      "isServerCrash": false,
-      "oldBodySample": "{\"error\":\"Charger or onboarding request with ID \\\"FUZZ_ID_1\\\" was not found.\",\"message\":\"Charger or onboarding request with ID \\\"FUZZ_ID_1\\\"",
-      "newBodySample": "{\"error\":\"Not Found\",\"message\":\"Charger or onboarding request with ID \\\"FUZZ_ID_1\\\" was not found.\",\"statusCode\":404}"
+      "isServerCrash": false
     },
     {
       "route": "PATCH /data/crm/chargers/:id/update",
@@ -3089,13 +2926,11 @@
       "oldStatus": 404,
       "newStatus": 404,
       "statusMatch": true,
-      "bodyMatch": false,
+      "bodyMatch": true,
       "dbDeltaMatch": true,
       "oldDbDelta": {},
       "newDbDelta": {},
-      "isServerCrash": false,
-      "oldBodySample": "{\"error\":\"Charger or onboarding request with ID \\\"FUZZ_ID_1\\\" was not found.\",\"message\":\"Charger or onboarding request with ID \\\"FUZZ_ID_1\\\"",
-      "newBodySample": "{\"error\":\"Not Found\",\"message\":\"Charger or onboarding request with ID \\\"FUZZ_ID_1\\\" was not found.\",\"statusCode\":404}"
+      "isServerCrash": false
     },
     {
       "route": "POST /data/crm/chargers/:id/update",
@@ -3104,13 +2939,11 @@
       "oldStatus": 404,
       "newStatus": 404,
       "statusMatch": true,
-      "bodyMatch": false,
+      "bodyMatch": true,
       "dbDeltaMatch": true,
       "oldDbDelta": {},
       "newDbDelta": {},
-      "isServerCrash": false,
-      "oldBodySample": "{\"error\":\"Charger or onboarding request with ID \\\"FUZZ_ID_1\\\" was not found.\",\"message\":\"Charger or onboarding request with ID \\\"FUZZ_ID_1\\\"",
-      "newBodySample": "{\"error\":\"Not Found\",\"message\":\"Charger or onboarding request with ID \\\"FUZZ_ID_1\\\" was not found.\",\"statusCode\":404}"
+      "isServerCrash": false
     },
     {
       "route": "POST /data/crm/chargers/request",
@@ -3157,13 +2990,11 @@
       "oldStatus": 404,
       "newStatus": 404,
       "statusMatch": true,
-      "bodyMatch": false,
+      "bodyMatch": true,
       "dbDeltaMatch": true,
       "oldDbDelta": {},
       "newDbDelta": {},
-      "isServerCrash": false,
-      "oldBodySample": "{\"error\":\"Charger or onboarding request with ID \\\"undefined\\\" was not found.\",\"message\":\"Charger or onboarding request with ID \\\"undefined\\\"",
-      "newBodySample": "{\"error\":\"Not Found\",\"message\":\"Charger or onboarding request with ID \\\"undefined\\\" was not found.\",\"statusCode\":404}"
+      "isServerCrash": false
     },
     {
       "route": "PATCH /data/crm/onboarding/:id",
@@ -3172,13 +3003,11 @@
       "oldStatus": 404,
       "newStatus": 404,
       "statusMatch": true,
-      "bodyMatch": false,
+      "bodyMatch": true,
       "dbDeltaMatch": true,
       "oldDbDelta": {},
       "newDbDelta": {},
-      "isServerCrash": false,
-      "oldBodySample": "{\"error\":\"CRM onboarding request with ID \\\"FUZZ_ID_1\\\" was not found.\",\"message\":\"CRM onboarding request with ID \\\"FUZZ_ID_1\\\" was not found",
-      "newBodySample": "{\"error\":\"Not Found\",\"message\":\"CRM onboarding request with ID \\\"FUZZ_ID_1\\\" was not found.\",\"statusCode\":404}"
+      "isServerCrash": false
     },
     {
       "route": "POST /data/crm/onboarding/:id",
@@ -3187,13 +3016,11 @@
       "oldStatus": 404,
       "newStatus": 404,
       "statusMatch": true,
-      "bodyMatch": false,
+      "bodyMatch": true,
       "dbDeltaMatch": true,
       "oldDbDelta": {},
       "newDbDelta": {},
-      "isServerCrash": false,
-      "oldBodySample": "{\"error\":\"CRM onboarding request with ID \\\"FUZZ_ID_1\\\" was not found.\",\"message\":\"CRM onboarding request with ID \\\"FUZZ_ID_1\\\" was not found",
-      "newBodySample": "{\"error\":\"Not Found\",\"message\":\"CRM onboarding request with ID \\\"FUZZ_ID_1\\\" was not found.\",\"statusCode\":404}"
+      "isServerCrash": false
     },
     {
       "route": "PUT /data/crm/onboarding/:id",
@@ -3202,13 +3029,11 @@
       "oldStatus": 404,
       "newStatus": 404,
       "statusMatch": true,
-      "bodyMatch": false,
+      "bodyMatch": true,
       "dbDeltaMatch": true,
       "oldDbDelta": {},
       "newDbDelta": {},
-      "isServerCrash": false,
-      "oldBodySample": "{\"error\":\"CRM onboarding request with ID \\\"FUZZ_ID_1\\\" was not found.\",\"message\":\"CRM onboarding request with ID \\\"FUZZ_ID_1\\\" was not found",
-      "newBodySample": "{\"error\":\"Not Found\",\"message\":\"CRM onboarding request with ID \\\"FUZZ_ID_1\\\" was not found.\",\"statusCode\":404}"
+      "isServerCrash": false
     },
     {
       "route": "PATCH /data/crm/onboarding/:id/charger",
@@ -3217,13 +3042,11 @@
       "oldStatus": 404,
       "newStatus": 404,
       "statusMatch": true,
-      "bodyMatch": false,
+      "bodyMatch": true,
       "dbDeltaMatch": true,
       "oldDbDelta": {},
       "newDbDelta": {},
-      "isServerCrash": false,
-      "oldBodySample": "{\"error\":\"Charger or onboarding request with ID \\\"FUZZ_ID_1\\\" was not found.\",\"message\":\"Charger or onboarding request with ID \\\"FUZZ_ID_1\\\"",
-      "newBodySample": "{\"error\":\"Not Found\",\"message\":\"Charger or onboarding request with ID \\\"FUZZ_ID_1\\\" was not found.\",\"statusCode\":404}"
+      "isServerCrash": false
     },
     {
       "route": "POST /data/crm/onboarding/:id/charger",
@@ -3232,13 +3055,11 @@
       "oldStatus": 404,
       "newStatus": 404,
       "statusMatch": true,
-      "bodyMatch": false,
+      "bodyMatch": true,
       "dbDeltaMatch": true,
       "oldDbDelta": {},
       "newDbDelta": {},
-      "isServerCrash": false,
-      "oldBodySample": "{\"error\":\"Charger or onboarding request with ID \\\"FUZZ_ID_1\\\" was not found.\",\"message\":\"Charger or onboarding request with ID \\\"FUZZ_ID_1\\\"",
-      "newBodySample": "{\"error\":\"Not Found\",\"message\":\"Charger or onboarding request with ID \\\"FUZZ_ID_1\\\" was not found.\",\"statusCode\":404}"
+      "isServerCrash": false
     },
     {
       "route": "PUT /data/crm/onboarding/:id/charger",
@@ -3247,13 +3068,11 @@
       "oldStatus": 404,
       "newStatus": 404,
       "statusMatch": true,
-      "bodyMatch": false,
+      "bodyMatch": true,
       "dbDeltaMatch": true,
       "oldDbDelta": {},
       "newDbDelta": {},
-      "isServerCrash": false,
-      "oldBodySample": "{\"error\":\"Charger or onboarding request with ID \\\"FUZZ_ID_1\\\" was not found.\",\"message\":\"Charger or onboarding request with ID \\\"FUZZ_ID_1\\\"",
-      "newBodySample": "{\"error\":\"Not Found\",\"message\":\"Charger or onboarding request with ID \\\"FUZZ_ID_1\\\" was not found.\",\"statusCode\":404}"
+      "isServerCrash": false
     },
     {
       "route": "PATCH /data/crm/onboarding/:id/owner",
@@ -3262,13 +3081,11 @@
       "oldStatus": 404,
       "newStatus": 404,
       "statusMatch": true,
-      "bodyMatch": false,
+      "bodyMatch": true,
       "dbDeltaMatch": true,
       "oldDbDelta": {},
       "newDbDelta": {},
-      "isServerCrash": false,
-      "oldBodySample": "{\"error\":\"Station owner or onboarding request with ID \\\"FUZZ_ID_1\\\" was not found.\",\"message\":\"Station owner or onboarding request with ID \\",
-      "newBodySample": "{\"error\":\"Not Found\",\"message\":\"Station owner or onboarding request with ID \\\"FUZZ_ID_1\\\" was not found.\",\"statusCode\":404}"
+      "isServerCrash": false
     },
     {
       "route": "POST /data/crm/onboarding/:id/owner",
@@ -3277,13 +3094,11 @@
       "oldStatus": 404,
       "newStatus": 404,
       "statusMatch": true,
-      "bodyMatch": false,
+      "bodyMatch": true,
       "dbDeltaMatch": true,
       "oldDbDelta": {},
       "newDbDelta": {},
-      "isServerCrash": false,
-      "oldBodySample": "{\"error\":\"Station owner or onboarding request with ID \\\"FUZZ_ID_1\\\" was not found.\",\"message\":\"Station owner or onboarding request with ID \\",
-      "newBodySample": "{\"error\":\"Not Found\",\"message\":\"Station owner or onboarding request with ID \\\"FUZZ_ID_1\\\" was not found.\",\"statusCode\":404}"
+      "isServerCrash": false
     },
     {
       "route": "PUT /data/crm/onboarding/:id/owner",
@@ -3292,13 +3107,11 @@
       "oldStatus": 404,
       "newStatus": 404,
       "statusMatch": true,
-      "bodyMatch": false,
+      "bodyMatch": true,
       "dbDeltaMatch": true,
       "oldDbDelta": {},
       "newDbDelta": {},
-      "isServerCrash": false,
-      "oldBodySample": "{\"error\":\"Station owner or onboarding request with ID \\\"FUZZ_ID_1\\\" was not found.\",\"message\":\"Station owner or onboarding request with ID \\",
-      "newBodySample": "{\"error\":\"Not Found\",\"message\":\"Station owner or onboarding request with ID \\\"FUZZ_ID_1\\\" was not found.\",\"statusCode\":404}"
+      "isServerCrash": false
     },
     {
       "route": "POST /data/crm/onboarding/:id/reject",
@@ -3307,13 +3120,11 @@
       "oldStatus": 403,
       "newStatus": 403,
       "statusMatch": true,
-      "bodyMatch": false,
+      "bodyMatch": true,
       "dbDeltaMatch": true,
       "oldDbDelta": {},
       "newDbDelta": {},
-      "isServerCrash": false,
-      "oldBodySample": "{\"error\":\"Access restricted: Only Super Admin can approve or reject CRM requests.\",\"message\":\"Access restricted: Only Super Admin can approv",
-      "newBodySample": "{\"error\":\"Forbidden\",\"message\":\"Access restricted: Only Super Admin can approve or reject CRM requests.\",\"statusCode\":403}"
+      "isServerCrash": false
     },
     {
       "route": "PATCH /data/crm/onboarding/:id/station",
@@ -3322,13 +3133,11 @@
       "oldStatus": 404,
       "newStatus": 404,
       "statusMatch": true,
-      "bodyMatch": false,
+      "bodyMatch": true,
       "dbDeltaMatch": true,
       "oldDbDelta": {},
       "newDbDelta": {},
-      "isServerCrash": false,
-      "oldBodySample": "{\"error\":\"Station or onboarding request with ID \\\"FUZZ_ID_1\\\" was not found.\",\"message\":\"Station or onboarding request with ID \\\"FUZZ_ID_1\\\"",
-      "newBodySample": "{\"error\":\"Not Found\",\"message\":\"Station or onboarding request with ID \\\"FUZZ_ID_1\\\" was not found.\",\"statusCode\":404}"
+      "isServerCrash": false
     },
     {
       "route": "POST /data/crm/onboarding/:id/station",
@@ -3337,13 +3146,11 @@
       "oldStatus": 404,
       "newStatus": 404,
       "statusMatch": true,
-      "bodyMatch": false,
+      "bodyMatch": true,
       "dbDeltaMatch": true,
       "oldDbDelta": {},
       "newDbDelta": {},
-      "isServerCrash": false,
-      "oldBodySample": "{\"error\":\"Station or onboarding request with ID \\\"FUZZ_ID_1\\\" was not found.\",\"message\":\"Station or onboarding request with ID \\\"FUZZ_ID_1\\\"",
-      "newBodySample": "{\"error\":\"Not Found\",\"message\":\"Station or onboarding request with ID \\\"FUZZ_ID_1\\\" was not found.\",\"statusCode\":404}"
+      "isServerCrash": false
     },
     {
       "route": "PUT /data/crm/onboarding/:id/station",
@@ -3352,13 +3159,11 @@
       "oldStatus": 404,
       "newStatus": 404,
       "statusMatch": true,
-      "bodyMatch": false,
+      "bodyMatch": true,
       "dbDeltaMatch": true,
       "oldDbDelta": {},
       "newDbDelta": {},
-      "isServerCrash": false,
-      "oldBodySample": "{\"error\":\"Station or onboarding request with ID \\\"FUZZ_ID_1\\\" was not found.\",\"message\":\"Station or onboarding request with ID \\\"FUZZ_ID_1\\\"",
-      "newBodySample": "{\"error\":\"Not Found\",\"message\":\"Station or onboarding request with ID \\\"FUZZ_ID_1\\\" was not found.\",\"statusCode\":404}"
+      "isServerCrash": false
     },
     {
       "route": "PATCH /data/crm/onboarding/:id/update",
@@ -3367,13 +3172,11 @@
       "oldStatus": 404,
       "newStatus": 404,
       "statusMatch": true,
-      "bodyMatch": false,
+      "bodyMatch": true,
       "dbDeltaMatch": true,
       "oldDbDelta": {},
       "newDbDelta": {},
-      "isServerCrash": false,
-      "oldBodySample": "{\"error\":\"CRM onboarding request with ID \\\"FUZZ_ID_1\\\" was not found.\",\"message\":\"CRM onboarding request with ID \\\"FUZZ_ID_1\\\" was not found",
-      "newBodySample": "{\"error\":\"Not Found\",\"message\":\"CRM onboarding request with ID \\\"FUZZ_ID_1\\\" was not found.\",\"statusCode\":404}"
+      "isServerCrash": false
     },
     {
       "route": "POST /data/crm/onboarding/:id/update",
@@ -3382,13 +3185,11 @@
       "oldStatus": 404,
       "newStatus": 404,
       "statusMatch": true,
-      "bodyMatch": false,
+      "bodyMatch": true,
       "dbDeltaMatch": true,
       "oldDbDelta": {},
       "newDbDelta": {},
-      "isServerCrash": false,
-      "oldBodySample": "{\"error\":\"CRM onboarding request with ID \\\"FUZZ_ID_1\\\" was not found.\",\"message\":\"CRM onboarding request with ID \\\"FUZZ_ID_1\\\" was not found",
-      "newBodySample": "{\"error\":\"Not Found\",\"message\":\"CRM onboarding request with ID \\\"FUZZ_ID_1\\\" was not found.\",\"statusCode\":404}"
+      "isServerCrash": false
     },
     {
       "route": "PUT /data/crm/onboarding/:id/update",
@@ -3397,13 +3198,11 @@
       "oldStatus": 404,
       "newStatus": 404,
       "statusMatch": true,
-      "bodyMatch": false,
+      "bodyMatch": true,
       "dbDeltaMatch": true,
       "oldDbDelta": {},
       "newDbDelta": {},
-      "isServerCrash": false,
-      "oldBodySample": "{\"error\":\"CRM onboarding request with ID \\\"FUZZ_ID_1\\\" was not found.\",\"message\":\"CRM onboarding request with ID \\\"FUZZ_ID_1\\\" was not found",
-      "newBodySample": "{\"error\":\"Not Found\",\"message\":\"CRM onboarding request with ID \\\"FUZZ_ID_1\\\" was not found.\",\"statusCode\":404}"
+      "isServerCrash": false
     },
     {
       "route": "POST /data/crm/onboarding/charger/:id",
@@ -3412,13 +3211,11 @@
       "oldStatus": 404,
       "newStatus": 404,
       "statusMatch": true,
-      "bodyMatch": false,
+      "bodyMatch": true,
       "dbDeltaMatch": true,
       "oldDbDelta": {},
       "newDbDelta": {},
-      "isServerCrash": false,
-      "oldBodySample": "{\"error\":\"Charger or onboarding request with ID \\\"FUZZ_ID_1\\\" was not found.\",\"message\":\"Charger or onboarding request with ID \\\"FUZZ_ID_1\\\"",
-      "newBodySample": "{\"error\":\"Not Found\",\"message\":\"Charger or onboarding request with ID \\\"FUZZ_ID_1\\\" was not found.\",\"statusCode\":404}"
+      "isServerCrash": false
     },
     {
       "route": "POST /data/crm/onboarding/charger/:id/update",
@@ -3427,13 +3224,11 @@
       "oldStatus": 404,
       "newStatus": 404,
       "statusMatch": true,
-      "bodyMatch": false,
+      "bodyMatch": true,
       "dbDeltaMatch": true,
       "oldDbDelta": {},
       "newDbDelta": {},
-      "isServerCrash": false,
-      "oldBodySample": "{\"error\":\"Charger or onboarding request with ID \\\"FUZZ_ID_1\\\" was not found.\",\"message\":\"Charger or onboarding request with ID \\\"FUZZ_ID_1\\\"",
-      "newBodySample": "{\"error\":\"Not Found\",\"message\":\"Charger or onboarding request with ID \\\"FUZZ_ID_1\\\" was not found.\",\"statusCode\":404}"
+      "isServerCrash": false
     },
     {
       "route": "POST /data/crm/onboarding/owner/:id",
@@ -3442,13 +3237,11 @@
       "oldStatus": 404,
       "newStatus": 404,
       "statusMatch": true,
-      "bodyMatch": false,
+      "bodyMatch": true,
       "dbDeltaMatch": true,
       "oldDbDelta": {},
       "newDbDelta": {},
-      "isServerCrash": false,
-      "oldBodySample": "{\"error\":\"Station owner or onboarding request with ID \\\"FUZZ_ID_1\\\" was not found.\",\"message\":\"Station owner or onboarding request with ID \\",
-      "newBodySample": "{\"error\":\"Not Found\",\"message\":\"Station owner or onboarding request with ID \\\"FUZZ_ID_1\\\" was not found.\",\"statusCode\":404}"
+      "isServerCrash": false
     },
     {
       "route": "POST /data/crm/onboarding/owner/:id/update",
@@ -3457,13 +3250,11 @@
       "oldStatus": 404,
       "newStatus": 404,
       "statusMatch": true,
-      "bodyMatch": false,
+      "bodyMatch": true,
       "dbDeltaMatch": true,
       "oldDbDelta": {},
       "newDbDelta": {},
-      "isServerCrash": false,
-      "oldBodySample": "{\"error\":\"Station owner or onboarding request with ID \\\"FUZZ_ID_1\\\" was not found.\",\"message\":\"Station owner or onboarding request with ID \\",
-      "newBodySample": "{\"error\":\"Not Found\",\"message\":\"Station owner or onboarding request with ID \\\"FUZZ_ID_1\\\" was not found.\",\"statusCode\":404}"
+      "isServerCrash": false
     },
     {
       "route": "POST /data/crm/onboarding/station/:id",
@@ -3472,13 +3263,11 @@
       "oldStatus": 404,
       "newStatus": 404,
       "statusMatch": true,
-      "bodyMatch": false,
+      "bodyMatch": true,
       "dbDeltaMatch": true,
       "oldDbDelta": {},
       "newDbDelta": {},
-      "isServerCrash": false,
-      "oldBodySample": "{\"error\":\"Station or onboarding request with ID \\\"FUZZ_ID_1\\\" was not found.\",\"message\":\"Station or onboarding request with ID \\\"FUZZ_ID_1\\\"",
-      "newBodySample": "{\"error\":\"Not Found\",\"message\":\"Station or onboarding request with ID \\\"FUZZ_ID_1\\\" was not found.\",\"statusCode\":404}"
+      "isServerCrash": false
     },
     {
       "route": "POST /data/crm/onboarding/station/:id/update",
@@ -3487,13 +3276,11 @@
       "oldStatus": 404,
       "newStatus": 404,
       "statusMatch": true,
-      "bodyMatch": false,
+      "bodyMatch": true,
       "dbDeltaMatch": true,
       "oldDbDelta": {},
       "newDbDelta": {},
-      "isServerCrash": false,
-      "oldBodySample": "{\"error\":\"Station or onboarding request with ID \\\"FUZZ_ID_1\\\" was not found.\",\"message\":\"Station or onboarding request with ID \\\"FUZZ_ID_1\\\"",
-      "newBodySample": "{\"error\":\"Not Found\",\"message\":\"Station or onboarding request with ID \\\"FUZZ_ID_1\\\" was not found.\",\"statusCode\":404}"
+      "isServerCrash": false
     },
     {
       "route": "POST /data/crm/onboarding/submit",
@@ -3513,15 +3300,13 @@
       "reqPath": "/data/crm/onboarding/upload",
       "method": "POST",
       "oldStatus": 400,
-      "newStatus": 404,
-      "statusMatch": false,
-      "bodyMatch": false,
+      "newStatus": 400,
+      "statusMatch": true,
+      "bodyMatch": true,
       "dbDeltaMatch": true,
       "oldDbDelta": {},
       "newDbDelta": {},
-      "isServerCrash": false,
-      "oldBodySample": "{\"message\":\"Request must be multipart\",\"success\":false}",
-      "newBodySample": "{\"error\":\"Not Found\",\"message\":\"CRM onboarding request with ID \\\"upload\\\" was not found.\",\"statusCode\":404}"
+      "isServerCrash": false
     },
     {
       "route": "PATCH /data/crm/owners/:id",
@@ -3530,13 +3315,11 @@
       "oldStatus": 404,
       "newStatus": 404,
       "statusMatch": true,
-      "bodyMatch": false,
+      "bodyMatch": true,
       "dbDeltaMatch": true,
       "oldDbDelta": {},
       "newDbDelta": {},
-      "isServerCrash": false,
-      "oldBodySample": "{\"error\":\"Station owner or onboarding request with ID \\\"FUZZ_ID_1\\\" was not found.\",\"message\":\"Station owner or onboarding request with ID \\",
-      "newBodySample": "{\"error\":\"Not Found\",\"message\":\"Station owner or onboarding request with ID \\\"FUZZ_ID_1\\\" was not found.\",\"statusCode\":404}"
+      "isServerCrash": false
     },
     {
       "route": "POST /data/crm/owners/:id",
@@ -3545,13 +3328,11 @@
       "oldStatus": 404,
       "newStatus": 404,
       "statusMatch": true,
-      "bodyMatch": false,
+      "bodyMatch": true,
       "dbDeltaMatch": true,
       "oldDbDelta": {},
       "newDbDelta": {},
-      "isServerCrash": false,
-      "oldBodySample": "{\"error\":\"Station owner or onboarding request with ID \\\"FUZZ_ID_1\\\" was not found.\",\"message\":\"Station owner or onboarding request with ID \\",
-      "newBodySample": "{\"error\":\"Not Found\",\"message\":\"Station owner or onboarding request with ID \\\"FUZZ_ID_1\\\" was not found.\",\"statusCode\":404}"
+      "isServerCrash": false
     },
     {
       "route": "PUT /data/crm/owners/:id",
@@ -3560,13 +3341,11 @@
       "oldStatus": 404,
       "newStatus": 404,
       "statusMatch": true,
-      "bodyMatch": false,
+      "bodyMatch": true,
       "dbDeltaMatch": true,
       "oldDbDelta": {},
       "newDbDelta": {},
-      "isServerCrash": false,
-      "oldBodySample": "{\"error\":\"Station owner or onboarding request with ID \\\"FUZZ_ID_1\\\" was not found.\",\"message\":\"Station owner or onboarding request with ID \\",
-      "newBodySample": "{\"error\":\"Not Found\",\"message\":\"Station owner or onboarding request with ID \\\"FUZZ_ID_1\\\" was not found.\",\"statusCode\":404}"
+      "isServerCrash": false
     },
     {
       "route": "PATCH /data/crm/owners/:id/update",
@@ -3575,13 +3354,11 @@
       "oldStatus": 404,
       "newStatus": 404,
       "statusMatch": true,
-      "bodyMatch": false,
+      "bodyMatch": true,
       "dbDeltaMatch": true,
       "oldDbDelta": {},
       "newDbDelta": {},
-      "isServerCrash": false,
-      "oldBodySample": "{\"error\":\"Station owner or onboarding request with ID \\\"FUZZ_ID_1\\\" was not found.\",\"message\":\"Station owner or onboarding request with ID \\",
-      "newBodySample": "{\"error\":\"Not Found\",\"message\":\"Station owner or onboarding request with ID \\\"FUZZ_ID_1\\\" was not found.\",\"statusCode\":404}"
+      "isServerCrash": false
     },
     {
       "route": "POST /data/crm/owners/:id/update",
@@ -3590,13 +3367,11 @@
       "oldStatus": 404,
       "newStatus": 404,
       "statusMatch": true,
-      "bodyMatch": false,
+      "bodyMatch": true,
       "dbDeltaMatch": true,
       "oldDbDelta": {},
       "newDbDelta": {},
-      "isServerCrash": false,
-      "oldBodySample": "{\"error\":\"Station owner or onboarding request with ID \\\"FUZZ_ID_1\\\" was not found.\",\"message\":\"Station owner or onboarding request with ID \\",
-      "newBodySample": "{\"error\":\"Not Found\",\"message\":\"Station owner or onboarding request with ID \\\"FUZZ_ID_1\\\" was not found.\",\"statusCode\":404}"
+      "isServerCrash": false
     },
     {
       "route": "POST /data/crm/requests",
@@ -3618,13 +3393,11 @@
       "oldStatus": 404,
       "newStatus": 404,
       "statusMatch": true,
-      "bodyMatch": false,
+      "bodyMatch": true,
       "dbDeltaMatch": true,
       "oldDbDelta": {},
       "newDbDelta": {},
-      "isServerCrash": false,
-      "oldBodySample": "{\"error\":\"CRM onboarding request with ID \\\"FUZZ_ID_1\\\" was not found.\",\"message\":\"CRM onboarding request with ID \\\"FUZZ_ID_1\\\" was not found",
-      "newBodySample": "{\"error\":\"Not Found\",\"message\":\"CRM onboarding request with ID \\\"FUZZ_ID_1\\\" was not found.\",\"statusCode\":404}"
+      "isServerCrash": false
     },
     {
       "route": "POST /data/crm/requests/:id",
@@ -3633,13 +3406,11 @@
       "oldStatus": 404,
       "newStatus": 404,
       "statusMatch": true,
-      "bodyMatch": false,
+      "bodyMatch": true,
       "dbDeltaMatch": true,
       "oldDbDelta": {},
       "newDbDelta": {},
-      "isServerCrash": false,
-      "oldBodySample": "{\"error\":\"CRM onboarding request with ID \\\"FUZZ_ID_1\\\" was not found.\",\"message\":\"CRM onboarding request with ID \\\"FUZZ_ID_1\\\" was not found",
-      "newBodySample": "{\"error\":\"Not Found\",\"message\":\"CRM onboarding request with ID \\\"FUZZ_ID_1\\\" was not found.\",\"statusCode\":404}"
+      "isServerCrash": false
     },
     {
       "route": "PUT /data/crm/requests/:id",
@@ -3648,13 +3419,11 @@
       "oldStatus": 404,
       "newStatus": 404,
       "statusMatch": true,
-      "bodyMatch": false,
+      "bodyMatch": true,
       "dbDeltaMatch": true,
       "oldDbDelta": {},
       "newDbDelta": {},
-      "isServerCrash": false,
-      "oldBodySample": "{\"error\":\"CRM onboarding request with ID \\\"FUZZ_ID_1\\\" was not found.\",\"message\":\"CRM onboarding request with ID \\\"FUZZ_ID_1\\\" was not found",
-      "newBodySample": "{\"error\":\"Not Found\",\"message\":\"CRM onboarding request with ID \\\"FUZZ_ID_1\\\" was not found.\",\"statusCode\":404}"
+      "isServerCrash": false
     },
     {
       "route": "POST /data/crm/requests/:id/update",
@@ -3663,13 +3432,11 @@
       "oldStatus": 404,
       "newStatus": 404,
       "statusMatch": true,
-      "bodyMatch": false,
+      "bodyMatch": true,
       "dbDeltaMatch": true,
       "oldDbDelta": {},
       "newDbDelta": {},
-      "isServerCrash": false,
-      "oldBodySample": "{\"error\":\"CRM onboarding request with ID \\\"FUZZ_ID_1\\\" was not found.\",\"message\":\"CRM onboarding request with ID \\\"FUZZ_ID_1\\\" was not found",
-      "newBodySample": "{\"error\":\"Not Found\",\"message\":\"CRM onboarding request with ID \\\"FUZZ_ID_1\\\" was not found.\",\"statusCode\":404}"
+      "isServerCrash": false
     },
     {
       "route": "PATCH /data/crm/stations/:id",
@@ -3678,13 +3445,11 @@
       "oldStatus": 404,
       "newStatus": 404,
       "statusMatch": true,
-      "bodyMatch": false,
+      "bodyMatch": true,
       "dbDeltaMatch": true,
       "oldDbDelta": {},
       "newDbDelta": {},
-      "isServerCrash": false,
-      "oldBodySample": "{\"error\":\"Station or onboarding request with ID \\\"FUZZ_ID_1\\\" was not found.\",\"message\":\"Station or onboarding request with ID \\\"FUZZ_ID_1\\\"",
-      "newBodySample": "{\"error\":\"Not Found\",\"message\":\"Station or onboarding request with ID \\\"FUZZ_ID_1\\\" was not found.\",\"statusCode\":404}"
+      "isServerCrash": false
     },
     {
       "route": "POST /data/crm/stations/:id",
@@ -3693,13 +3458,11 @@
       "oldStatus": 404,
       "newStatus": 404,
       "statusMatch": true,
-      "bodyMatch": false,
+      "bodyMatch": true,
       "dbDeltaMatch": true,
       "oldDbDelta": {},
       "newDbDelta": {},
-      "isServerCrash": false,
-      "oldBodySample": "{\"error\":\"Station or onboarding request with ID \\\"FUZZ_ID_1\\\" was not found.\",\"message\":\"Station or onboarding request with ID \\\"FUZZ_ID_1\\\"",
-      "newBodySample": "{\"error\":\"Not Found\",\"message\":\"Station or onboarding request with ID \\\"FUZZ_ID_1\\\" was not found.\",\"statusCode\":404}"
+      "isServerCrash": false
     },
     {
       "route": "PUT /data/crm/stations/:id",
@@ -3708,13 +3471,11 @@
       "oldStatus": 404,
       "newStatus": 404,
       "statusMatch": true,
-      "bodyMatch": false,
+      "bodyMatch": true,
       "dbDeltaMatch": true,
       "oldDbDelta": {},
       "newDbDelta": {},
-      "isServerCrash": false,
-      "oldBodySample": "{\"error\":\"Station or onboarding request with ID \\\"FUZZ_ID_1\\\" was not found.\",\"message\":\"Station or onboarding request with ID \\\"FUZZ_ID_1\\\"",
-      "newBodySample": "{\"error\":\"Not Found\",\"message\":\"Station or onboarding request with ID \\\"FUZZ_ID_1\\\" was not found.\",\"statusCode\":404}"
+      "isServerCrash": false
     },
     {
       "route": "POST /data/crm/stations/:stationId/chargers",
@@ -3761,13 +3522,11 @@
       "oldStatus": 404,
       "newStatus": 404,
       "statusMatch": true,
-      "bodyMatch": false,
+      "bodyMatch": true,
       "dbDeltaMatch": true,
       "oldDbDelta": {},
       "newDbDelta": {},
-      "isServerCrash": false,
-      "oldBodySample": "{\"error\":\"Station or onboarding request with ID \\\"FUZZ_ID_1\\\" was not found.\",\"message\":\"Station or onboarding request with ID \\\"FUZZ_ID_1\\\"",
-      "newBodySample": "{\"error\":\"Not Found\",\"message\":\"Station or onboarding request with ID \\\"FUZZ_ID_1\\\" was not found.\",\"statusCode\":404}"
+      "isServerCrash": false
     },
     {
       "route": "POST /data/crm/stations/:id/update",
@@ -3776,28 +3535,24 @@
       "oldStatus": 404,
       "newStatus": 404,
       "statusMatch": true,
-      "bodyMatch": false,
+      "bodyMatch": true,
       "dbDeltaMatch": true,
       "oldDbDelta": {},
       "newDbDelta": {},
-      "isServerCrash": false,
-      "oldBodySample": "{\"error\":\"Station or onboarding request with ID \\\"FUZZ_ID_1\\\" was not found.\",\"message\":\"Station or onboarding request with ID \\\"FUZZ_ID_1\\\"",
-      "newBodySample": "{\"error\":\"Not Found\",\"message\":\"Station or onboarding request with ID \\\"FUZZ_ID_1\\\" was not found.\",\"statusCode\":404}"
+      "isServerCrash": false
     },
     {
       "route": "POST /data/ev/account/delete-request",
       "reqPath": "/data/ev/account/delete-request",
       "method": "POST",
       "oldStatus": 404,
-      "newStatus": 200,
-      "statusMatch": false,
-      "bodyMatch": false,
+      "newStatus": 404,
+      "statusMatch": true,
+      "bodyMatch": true,
       "dbDeltaMatch": true,
       "oldDbDelta": {},
       "newDbDelta": {},
-      "isServerCrash": false,
-      "oldBodySample": "{\"message\":\"No account found with this email address\",\"statusCode\":404,\"success\":false}",
-      "newBodySample": "{\"data\":{\"request\":{\"email\":\"jsr215520@gmail.com\",\"id\":\"__UUID__\",\"ipAddress\":null,\"phone\":\"9876543211\",\"reason\":\"User requested account del"
+      "isServerCrash": false
     },
     {
       "route": "POST /data/ev/admin/payment-gateways/reorder",
@@ -3892,15 +3647,13 @@
       "reqPath": "/data/ev/auth/send-otp",
       "method": "POST",
       "oldStatus": 422,
-      "newStatus": 429,
-      "statusMatch": false,
-      "bodyMatch": false,
+      "newStatus": 422,
+      "statusMatch": true,
+      "bodyMatch": true,
       "dbDeltaMatch": true,
       "oldDbDelta": {},
       "newDbDelta": {},
-      "isServerCrash": false,
-      "oldBodySample": "{\"message\":\"Enter a valid mobile number\",\"statusCode\":422,\"success\":false}",
-      "newBodySample": "{\"message\":\"Please wait 22 seconds before requesting another OTP\",\"statusCode\":429,\"success\":false}"
+      "isServerCrash": false
     },
     {
       "route": "POST /data/ev/auth/signout",
@@ -3991,15 +3744,13 @@
       "reqPath": "/data/ev/bookings/FUZZ_ID_1/pay",
       "method": "POST",
       "oldStatus": 400,
-      "newStatus": 404,
-      "statusMatch": false,
-      "bodyMatch": false,
+      "newStatus": 400,
+      "statusMatch": true,
+      "bodyMatch": true,
       "dbDeltaMatch": true,
       "oldDbDelta": {},
       "newDbDelta": {},
-      "isServerCrash": false,
-      "oldBodySample": "{\"errors\":[{\"instancePath\":\"\",\"keyword\":\"required\",\"message\":\"must have required property 'method'\",\"params\":{\"missingProperty\":\"method\"},\"s",
-      "newBodySample": "{\"message\":\"Booking not found\",\"statusCode\":404,\"success\":false}"
+      "isServerCrash": false
     },
     {
       "route": "POST /data/ev/bookings/:id/rebook",
@@ -4128,7 +3879,7 @@
     },
     {
       "route": "DELETE /data/ev/notifications/item/:id",
-      "reqPath": "/data/ev/notifications/item/FUZZ_DEL_230724",
+      "reqPath": "/data/ev/notifications/item/FUZZ_DEL_008678",
       "method": "DELETE",
       "oldStatus": 404,
       "newStatus": 404,
@@ -4232,30 +3983,26 @@
       "reqPath": "/data/ev/profile",
       "method": "PUT",
       "oldStatus": 400,
-      "newStatus": 409,
-      "statusMatch": false,
-      "bodyMatch": false,
+      "newStatus": 400,
+      "statusMatch": true,
+      "bodyMatch": true,
       "dbDeltaMatch": true,
       "oldDbDelta": {},
       "newDbDelta": {},
-      "isServerCrash": false,
-      "oldBodySample": "{\"message\":\"Mobile number is not verified. Please verify your mobile number with OTP before updating profile\",\"statusCode\":400,\"success\":fal",
-      "newBodySample": "{\"message\":\"Phone number is already in use\",\"statusCode\":409,\"success\":false}"
+      "isServerCrash": false
     },
     {
       "route": "PUT /data/ev/profile/:userId",
       "reqPath": "/data/ev/profile/70d46b0a-1057-40f2-8b2d-88034eee1833",
       "method": "PUT",
       "oldStatus": 400,
-      "newStatus": 409,
-      "statusMatch": false,
-      "bodyMatch": false,
+      "newStatus": 400,
+      "statusMatch": true,
+      "bodyMatch": true,
       "dbDeltaMatch": true,
       "oldDbDelta": {},
       "newDbDelta": {},
-      "isServerCrash": false,
-      "oldBodySample": "{\"message\":\"Mobile number is not verified. Please verify your mobile number with OTP before updating profile\",\"statusCode\":400,\"success\":fal",
-      "newBodySample": "{\"message\":\"Phone number is already in use\",\"statusCode\":409,\"success\":false}"
+      "isServerCrash": false
     },
     {
       "route": "POST /data/ev/profile/change-password",
@@ -4350,22 +4097,20 @@
       "reqPath": "/data/ev/security/biometric",
       "method": "POST",
       "oldStatus": 400,
-      "newStatus": 200,
-      "statusMatch": false,
-      "bodyMatch": false,
+      "newStatus": 400,
+      "statusMatch": true,
+      "bodyMatch": true,
       "dbDeltaMatch": true,
       "oldDbDelta": {},
       "newDbDelta": {},
-      "isServerCrash": false,
-      "oldBodySample": "{\"errors\":[{\"instancePath\":\"\",\"keyword\":\"required\",\"message\":\"must have required property 'enabled'\",\"params\":{\"missingProperty\":\"enabled\"},",
-      "newBodySample": "{\"data\":{\"biometricEnabled\":true,\"biometricToken\":\"3c823b269067b8cffde5b4359efd20e1edaf59254710a1661ca8dd9776110111\"},\"message\":\"Success\",\"s"
+      "isServerCrash": false
     },
     {
       "route": "POST /data/ev/security/biometric/login",
       "reqPath": "/data/ev/security/biometric/login",
       "method": "POST",
       "oldStatus": 404,
-      "newStatus": 200,
+      "newStatus": 403,
       "statusMatch": false,
       "bodyMatch": false,
       "dbDeltaMatch": true,
@@ -4373,7 +4118,7 @@
       "newDbDelta": {},
       "isServerCrash": false,
       "oldBodySample": "{\"message\":\"User not found\",\"statusCode\":404,\"success\":false}",
-      "newBodySample": "{\"data\":{\"sessionId\":\"__UUID__\",\"user\":{\"aadhaarCard\":null,\"accountHolder\":null,\"accountName\":null,\"accountNumber\":null,\"accountType\":\"Indiv"
+      "newBodySample": "{\"message\":\"Biometric login is not enabled for this user\",\"statusCode\":403,\"success\":false}"
     },
     {
       "route": "POST /data/ev/security/mpin/forgot",
@@ -4412,30 +4157,28 @@
       "reqPath": "/data/ev/security/mpin/set",
       "method": "POST",
       "oldStatus": 400,
-      "newStatus": 200,
-      "statusMatch": false,
-      "bodyMatch": false,
+      "newStatus": 400,
+      "statusMatch": true,
+      "bodyMatch": true,
       "dbDeltaMatch": true,
       "oldDbDelta": {},
       "newDbDelta": {},
-      "isServerCrash": false,
-      "oldBodySample": "{\"errors\":[{\"instancePath\":\"/mpin\",\"keyword\":\"pattern\",\"message\":\"must match pattern \\\"^[0-9]{4}$\\\"\",\"params\":{\"pattern\":\"^[0-9]{4}$\"},\"sche",
-      "newBodySample": "{\"data\":{\"mpinSet\":true},\"message\":\"Success\",\"statusCode\":200,\"success\":true}"
+      "isServerCrash": false
     },
     {
       "route": "POST /data/ev/security/mpin/update",
       "reqPath": "/data/ev/security/mpin/update",
       "method": "POST",
       "oldStatus": 400,
-      "newStatus": 200,
-      "statusMatch": false,
+      "newStatus": 400,
+      "statusMatch": true,
       "bodyMatch": false,
       "dbDeltaMatch": true,
       "oldDbDelta": {},
       "newDbDelta": {},
       "isServerCrash": false,
       "oldBodySample": "{\"message\":\"oldMpin and newMpin are required\",\"statusCode\":400,\"success\":false}",
-      "newBodySample": "{\"data\":{\"updated\":true},\"message\":\"Success\",\"statusCode\":200,\"success\":true}"
+      "newBodySample": "{\"message\":\"Incorrect M-PIN\",\"statusCode\":400,\"success\":false}"
     },
     {
       "route": "POST /data/ev/security/mpin/verify",
@@ -4460,11 +4203,13 @@
       "newStatus": 200,
       "statusMatch": true,
       "bodyMatch": false,
-      "dbDeltaMatch": false,
+      "dbDeltaMatch": true,
       "oldDbDelta": {
         "EvNotifications": 1
       },
-      "newDbDelta": {},
+      "newDbDelta": {
+        "EvNotifications": 1
+      },
       "isServerCrash": false,
       "oldBodySample": "{\"data\":{\"ticket\":{\"adminId\":null,\"assignedTo\":\"Super Admin\",\"attachment\":null,\"category\":null,\"chargerId\":null,\"contactEmail\":null,\"contact",
       "newBodySample": "{\"data\":{\"adminId\":null,\"assignedTo\":\"Super Admin\",\"attachment\":null,\"category\":null,\"chargerId\":null,\"contactEmail\":null,\"contactPhone\":nul"
@@ -4474,30 +4219,26 @@
       "reqPath": "/data/ev/support/FUZZ_ID_1/status",
       "method": "PUT",
       "oldStatus": 400,
-      "newStatus": 200,
-      "statusMatch": false,
-      "bodyMatch": false,
+      "newStatus": 400,
+      "statusMatch": true,
+      "bodyMatch": true,
       "dbDeltaMatch": true,
       "oldDbDelta": {},
       "newDbDelta": {},
-      "isServerCrash": false,
-      "oldBodySample": "{\"message\":\"Invalid status. Must be one of: open, in_progress, resolved, closed\",\"statusCode\":400,\"success\":false}",
-      "newBodySample": "{\"data\":{\"adminId\":null,\"assignedTo\":\"Super Admin\",\"attachment\":null,\"category\":null,\"chargerId\":null,\"contactEmail\":null,\"contactPhone\":nul"
+      "isServerCrash": false
     },
     {
       "route": "PUT /data/ev/user/fcm-token",
       "reqPath": "/data/ev/user/fcm-token",
       "method": "PUT",
       "oldStatus": 400,
-      "newStatus": 200,
-      "statusMatch": false,
-      "bodyMatch": false,
+      "newStatus": 400,
+      "statusMatch": true,
+      "bodyMatch": true,
       "dbDeltaMatch": true,
       "oldDbDelta": {},
       "newDbDelta": {},
-      "isServerCrash": false,
-      "oldBodySample": "{\"message\":\"fcmToken is required\",\"statusCode\":400,\"success\":false}",
-      "newBodySample": "{\"data\":{\"fcmToken\":null,\"updated\":true},\"message\":\"Success\",\"statusCode\":200,\"success\":true}"
+      "isServerCrash": false
     },
     {
       "route": "PUT /data/ev/vehicles/:id/active",
@@ -4517,30 +4258,26 @@
       "reqPath": "/data/ev/wallet/topup/FUZZ_ID_1/confirm",
       "method": "POST",
       "oldStatus": 400,
-      "newStatus": 404,
-      "statusMatch": false,
-      "bodyMatch": false,
+      "newStatus": 400,
+      "statusMatch": true,
+      "bodyMatch": true,
       "dbDeltaMatch": true,
       "oldDbDelta": {},
       "newDbDelta": {},
-      "isServerCrash": false,
-      "oldBodySample": "{\"errors\":[{\"instancePath\":\"\",\"keyword\":\"required\",\"message\":\"must have required property 'result'\",\"params\":{\"missingProperty\":\"result\"},\"s",
-      "newBodySample": "{\"message\":\"Top-up not found\",\"statusCode\":404,\"success\":false}"
+      "isServerCrash": false
     },
     {
       "route": "PUT /data/ev/wallet/topup/:id/status",
       "reqPath": "/data/ev/wallet/topup/FUZZ_ID_1/status",
       "method": "PUT",
       "oldStatus": 400,
-      "newStatus": 404,
-      "statusMatch": false,
-      "bodyMatch": false,
+      "newStatus": 400,
+      "statusMatch": true,
+      "bodyMatch": true,
       "dbDeltaMatch": true,
       "oldDbDelta": {},
       "newDbDelta": {},
-      "isServerCrash": false,
-      "oldBodySample": "{\"errors\":[{\"instancePath\":\"/status\",\"keyword\":\"enum\",\"message\":\"must be equal to one of the allowed values\",\"params\":{\"allowedValues\":[\"com",
-      "newBodySample": "{\"message\":\"Top-up not found\",\"statusCode\":404,\"success\":false}"
+      "isServerCrash": false
     },
     {
       "route": "POST /data/finance/commission",
@@ -4590,20 +4327,19 @@
       "reqPath": "/data/marketing/notifications",
       "method": "POST",
       "oldStatus": 200,
-      "newStatus": 400,
-      "statusMatch": false,
-      "bodyMatch": false,
+      "newStatus": 200,
+      "statusMatch": true,
+      "bodyMatch": true,
       "dbDeltaMatch": false,
       "oldDbDelta": {
         "Notifications": 1,
         "EvNotifications": 42
       },
       "newDbDelta": {
-        "EvNotifications": 9
+        "Notifications": 1,
+        "EvNotifications": 57
       },
-      "isServerCrash": false,
-      "oldBodySample": "{\"audience\":\"All Users\",\"campaignName\":null,\"createdByAdminId\":\"SA_001\",\"createdByRole\":\"SUPER_ADMIN\",\"id\":\"__CODE__\",\"message\":\"Automated p",
-      "newBodySample": "{\"code\":\"FST_ERR_VALIDATION\",\"error\":\"Bad Request\",\"message\":\"body must have required property 'campaignName'\",\"statusCode\":400}"
+      "isServerCrash": false
     },
     {
       "route": "PUT /data/settings/profile",
@@ -4615,10 +4351,10 @@
       "bodyMatch": false,
       "dbDeltaMatch": false,
       "oldDbDelta": {
-        "EvNotifications": 36
+        "EvNotifications": 41
       },
       "newDbDelta": {
-        "EvNotifications": 32
+        "EvNotifications": 27
       },
       "isServerCrash": true,
       "oldBodySample": "{\"error\":\"Validation error\",\"message\":\"Validation error\",\"statusCode\":500,\"success\":false}",
@@ -4629,19 +4365,15 @@
       "reqPath": "/data/station-owner/chargers/FUZZ_ID_1",
       "method": "PUT",
       "oldStatus": 404,
-      "newStatus": 500,
-      "statusMatch": false,
-      "bodyMatch": false,
+      "newStatus": 404,
+      "statusMatch": true,
+      "bodyMatch": true,
       "dbDeltaMatch": false,
       "oldDbDelta": {
-        "EvNotifications": 6
-      },
-      "newDbDelta": {
         "EvNotifications": 1
       },
-      "isServerCrash": true,
-      "oldBodySample": "{\"error\":\"Charger not found\",\"message\":\"Charger not found\",\"statusCode\":404,\"success\":false}",
-      "newBodySample": "{\"error\":\"Internal Server Error\",\"message\":\"invalid input syntax for type integer: \\\"FUZZ_ID_1\\\"\",\"statusCode\":500}"
+      "newDbDelta": {},
+      "isServerCrash": false
     },
     {
       "route": "POST /data/station-owner/marketing/offers",
@@ -4659,8 +4391,8 @@
         "Offers": 1
       },
       "isServerCrash": false,
-      "oldBodySample": "{\"basicInfo\":null,\"code\":\"FUZZ315\",\"discount\":null,\"discountType\":\"percentage\",\"eligibility\":null,\"id\":\"OFR-9288\",\"maxUses\":5,\"schedule\":nul",
-      "newBodySample": "{\"basicInfo\":null,\"code\":\"FUZZ315\",\"discount\":null,\"discountType\":\"percentage\",\"eligibility\":null,\"id\":\"OFR-3660\",\"maxUses\":5,\"schedule\":nul"
+      "oldBodySample": "{\"basicInfo\":null,\"code\":\"FUZZ314\",\"discount\":null,\"discountType\":\"percentage\",\"eligibility\":null,\"id\":\"OFR-8106\",\"maxUses\":5,\"schedule\":nul",
+      "newBodySample": "{\"basicInfo\":null,\"code\":\"FUZZ314\",\"discount\":null,\"discountType\":\"percentage\",\"eligibility\":null,\"id\":\"OFR-7826\",\"maxUses\":5,\"schedule\":nul"
     },
     {
       "route": "PUT /data/station-owner/marketing/offers/:id",
@@ -4669,11 +4401,13 @@
       "oldStatus": 404,
       "newStatus": 404,
       "statusMatch": true,
-      "bodyMatch": true,
+      "bodyMatch": false,
       "dbDeltaMatch": true,
       "oldDbDelta": {},
       "newDbDelta": {},
-      "isServerCrash": false
+      "isServerCrash": false,
+      "oldBodySample": "{\"error\":\"Not Found\",\"message\":\"Offer not found\",\"statusCode\":404}",
+      "newBodySample": "{\"error\":\"Offer not found\",\"message\":\"Offer not found\",\"statusCode\":404,\"success\":false}"
     },
     {
       "route": "POST /data/station-owner/settlements/request",
@@ -4688,22 +4422,20 @@
       "newDbDelta": {},
       "isServerCrash": false,
       "oldBodySample": "{\"error\":\"Gone\",\"message\":\"Deprecated endpoint. Submit Bank Transfer settlement requests via POST /api/settlements/request.\",\"statusCode\":41",
-      "newBodySample": "{\"error\":\"Error\",\"message\":\"Deprecated endpoint. Submit Bank Transfer settlement requests via POST /api/settlements/request.\",\"statusCode\":4"
+      "newBodySample": "{\"error\":\"Deprecated endpoint. Submit Bank Transfer settlement requests via POST /api/settlements/request.\",\"message\":\"Deprecated endpoint. "
     },
     {
       "route": "POST /data/superadmin/approvals/:id/action",
       "reqPath": "/data/superadmin/approvals/FUZZ_ID_1/action",
       "method": "POST",
       "oldStatus": 400,
-      "newStatus": 404,
-      "statusMatch": false,
-      "bodyMatch": false,
+      "newStatus": 400,
+      "statusMatch": true,
+      "bodyMatch": true,
       "dbDeltaMatch": true,
       "oldDbDelta": {},
       "newDbDelta": {},
-      "isServerCrash": false,
-      "oldBodySample": "{\"code\":\"FST_ERR_VALIDATION\",\"error\":\"Bad Request\",\"message\":\"body must have required property 'action'\",\"statusCode\":400}",
-      "newBodySample": "{\"error\":\"Not Found\",\"message\":\"Approval request not found\",\"statusCode\":404}"
+      "isServerCrash": false
     },
     {
       "route": "POST /data/superadmin/charger-requests/:id/action",
@@ -4767,7 +4499,7 @@
     },
     {
       "route": "DELETE /data/superadmin/chargers/:id",
-      "reqPath": "/data/superadmin/chargers/FUZZ_DEL_230724",
+      "reqPath": "/data/superadmin/chargers/FUZZ_DEL_008678",
       "method": "DELETE",
       "oldStatus": 404,
       "newStatus": 404,
@@ -4793,7 +4525,7 @@
     },
     {
       "route": "DELETE /data/superadmin/chargers/:id/purge-data",
-      "reqPath": "/data/superadmin/chargers/FUZZ_DEL_230724/purge-data",
+      "reqPath": "/data/superadmin/chargers/FUZZ_DEL_008678/purge-data",
       "method": "DELETE",
       "oldStatus": 200,
       "newStatus": 200,
@@ -4822,30 +4554,26 @@
       "reqPath": "/data/superadmin/chargers/FUZZ_ID_1/status",
       "method": "POST",
       "oldStatus": 200,
-      "newStatus": 404,
-      "statusMatch": false,
-      "bodyMatch": false,
+      "newStatus": 200,
+      "statusMatch": true,
+      "bodyMatch": true,
       "dbDeltaMatch": true,
       "oldDbDelta": {},
       "newDbDelta": {},
-      "isServerCrash": false,
-      "oldBodySample": "{\"message\":\"Status updated successfully\"}",
-      "newBodySample": "{\"error\":\"Not Found\",\"message\":\"Charger not found\",\"statusCode\":404}"
+      "isServerCrash": false
     },
     {
       "route": "PUT /data/superadmin/chargers/:id/status",
       "reqPath": "/data/superadmin/chargers/FUZZ_ID_1/status",
       "method": "PUT",
       "oldStatus": 200,
-      "newStatus": 404,
-      "statusMatch": false,
-      "bodyMatch": false,
+      "newStatus": 200,
+      "statusMatch": true,
+      "bodyMatch": true,
       "dbDeltaMatch": true,
       "oldDbDelta": {},
       "newDbDelta": {},
-      "isServerCrash": false,
-      "oldBodySample": "{\"message\":\"Status updated successfully\"}",
-      "newBodySample": "{\"error\":\"Not Found\",\"message\":\"Charger not found\",\"statusCode\":404}"
+      "isServerCrash": false
     },
     {
       "route": "POST /data/superadmin/crm-requests/:id/action",
@@ -4877,7 +4605,7 @@
     },
     {
       "route": "DELETE /data/superadmin/expenses/:id",
-      "reqPath": "/data/superadmin/expenses/FUZZ_DEL_230724",
+      "reqPath": "/data/superadmin/expenses/FUZZ_DEL_008678",
       "method": "DELETE",
       "oldStatus": 404,
       "newStatus": 404,
@@ -4949,19 +4677,17 @@
       "reqPath": "/data/superadmin/masters/charger-types",
       "method": "POST",
       "oldStatus": 400,
-      "newStatus": 200,
-      "statusMatch": false,
-      "bodyMatch": false,
+      "newStatus": 400,
+      "statusMatch": true,
+      "bodyMatch": true,
       "dbDeltaMatch": false,
       "oldDbDelta": {
-        "EvNotifications": 17
+        "EvNotifications": 2
       },
       "newDbDelta": {
-        "EvNotifications": 40
+        "EvNotifications": 41
       },
-      "isServerCrash": false,
-      "oldBodySample": "{\"code\":\"FST_ERR_VALIDATION\",\"error\":\"Bad Request\",\"message\":\"body must have required property 'category', body must have required property ",
-      "newBodySample": "{\"message\":\"Charger type created\"}"
+      "isServerCrash": false
     },
     {
       "route": "POST /data/superadmin/masters/commissions",
@@ -4973,23 +4699,25 @@
       "bodyMatch": true,
       "dbDeltaMatch": false,
       "oldDbDelta": {
-        "EvNotifications": 25
+        "EvNotifications": 37
       },
       "newDbDelta": {
-        "EvNotifications": 2
+        "EvNotifications": 1
       },
       "isServerCrash": true
     },
     {
       "route": "DELETE /data/superadmin/masters/commissions/:id",
-      "reqPath": "/data/superadmin/masters/commissions/FUZZ_DEL_230724",
+      "reqPath": "/data/superadmin/masters/commissions/FUZZ_DEL_008678",
       "method": "DELETE",
       "oldStatus": 500,
       "newStatus": 500,
       "statusMatch": true,
       "bodyMatch": true,
-      "dbDeltaMatch": true,
-      "oldDbDelta": {},
+      "dbDeltaMatch": false,
+      "oldDbDelta": {
+        "EvNotifications": 3
+      },
       "newDbDelta": {},
       "isServerCrash": true
     },
@@ -5011,15 +4739,13 @@
       "reqPath": "/data/superadmin/masters/connector-types",
       "method": "POST",
       "oldStatus": 400,
-      "newStatus": 200,
-      "statusMatch": false,
-      "bodyMatch": false,
+      "newStatus": 400,
+      "statusMatch": true,
+      "bodyMatch": true,
       "dbDeltaMatch": true,
       "oldDbDelta": {},
       "newDbDelta": {},
-      "isServerCrash": false,
-      "oldBodySample": "{\"code\":\"FST_ERR_VALIDATION\",\"error\":\"Bad Request\",\"message\":\"body must have required property 'powerType', body must have required property",
-      "newBodySample": "{\"message\":\"Connector type created\"}"
+      "isServerCrash": false
     },
     {
       "route": "POST /data/superadmin/masters/document-types",
@@ -5036,7 +4762,7 @@
     },
     {
       "route": "DELETE /data/superadmin/masters/document-types/:id",
-      "reqPath": "/data/superadmin/masters/document-types/FUZZ_DEL_230724",
+      "reqPath": "/data/superadmin/masters/document-types/FUZZ_DEL_008678",
       "method": "DELETE",
       "oldStatus": 500,
       "newStatus": 500,
@@ -5088,7 +4814,7 @@
     },
     {
       "route": "DELETE /data/superadmin/masters/notification-templates/:id",
-      "reqPath": "/data/superadmin/masters/notification-templates/FUZZ_DEL_230724",
+      "reqPath": "/data/superadmin/masters/notification-templates/FUZZ_DEL_008678",
       "method": "DELETE",
       "oldStatus": 500,
       "newStatus": 500,
@@ -5127,7 +4853,7 @@
     },
     {
       "route": "DELETE /data/superadmin/masters/offer-categories/:id",
-      "reqPath": "/data/superadmin/masters/offer-categories/FUZZ_DEL_230724",
+      "reqPath": "/data/superadmin/masters/offer-categories/FUZZ_DEL_008678",
       "method": "DELETE",
       "oldStatus": 500,
       "newStatus": 500,
@@ -5156,30 +4882,26 @@
       "reqPath": "/data/superadmin/masters/pricing-plans",
       "method": "POST",
       "oldStatus": 400,
-      "newStatus": 200,
-      "statusMatch": false,
-      "bodyMatch": false,
+      "newStatus": 400,
+      "statusMatch": true,
+      "bodyMatch": true,
       "dbDeltaMatch": true,
       "oldDbDelta": {},
       "newDbDelta": {},
-      "isServerCrash": false,
-      "oldBodySample": "{\"code\":\"FST_ERR_VALIDATION\",\"error\":\"Bad Request\",\"message\":\"body must have required property 'planName', body must have required property ",
-      "newBodySample": "{\"message\":\"Pricing plan created\"}"
+      "isServerCrash": false
     },
     {
       "route": "POST /data/superadmin/masters/station-types",
       "reqPath": "/data/superadmin/masters/station-types",
       "method": "POST",
       "oldStatus": 400,
-      "newStatus": 200,
-      "statusMatch": false,
-      "bodyMatch": false,
+      "newStatus": 400,
+      "statusMatch": true,
+      "bodyMatch": true,
       "dbDeltaMatch": true,
       "oldDbDelta": {},
       "newDbDelta": {},
-      "isServerCrash": false,
-      "oldBodySample": "{\"code\":\"FST_ERR_VALIDATION\",\"error\":\"Bad Request\",\"message\":\"body must have required property 'typeName', body must have required property ",
-      "newBodySample": "{\"message\":\"Station type created\"}"
+      "isServerCrash": false
     },
     {
       "route": "POST /data/superadmin/masters/support-categories",
@@ -5196,7 +4918,7 @@
     },
     {
       "route": "DELETE /data/superadmin/masters/support-categories/:id",
-      "reqPath": "/data/superadmin/masters/support-categories/FUZZ_DEL_230724",
+      "reqPath": "/data/superadmin/masters/support-categories/FUZZ_DEL_008678",
       "method": "DELETE",
       "oldStatus": 500,
       "newStatus": 500,
@@ -5239,7 +4961,7 @@
     },
     {
       "route": "DELETE /data/superadmin/masters/vehicle/brands/:id",
-      "reqPath": "/data/superadmin/masters/vehicle/brands/FUZZ_DEL_230724",
+      "reqPath": "/data/superadmin/masters/vehicle/brands/FUZZ_DEL_008678",
       "method": "DELETE",
       "oldStatus": 500,
       "newStatus": 500,
@@ -5278,7 +5000,7 @@
     },
     {
       "route": "DELETE /data/superadmin/masters/vehicle/models/:id",
-      "reqPath": "/data/superadmin/masters/vehicle/models/FUZZ_DEL_230724",
+      "reqPath": "/data/superadmin/masters/vehicle/models/FUZZ_DEL_008678",
       "method": "DELETE",
       "oldStatus": 500,
       "newStatus": 500,
@@ -5334,7 +5056,7 @@
     },
     {
       "route": "DELETE /data/superadmin/settings/devices/:deviceId",
-      "reqPath": "/data/superadmin/settings/devices/FUZZ_DEL_230724",
+      "reqPath": "/data/superadmin/settings/devices/FUZZ_DEL_008678",
       "method": "DELETE",
       "oldStatus": 200,
       "newStatus": 200,
@@ -5413,49 +5135,17 @@
       "isServerCrash": false
     },
     {
-      "route": "POST /data/superadmin/settlements/:id/approve",
-      "reqPath": "/data/superadmin/settlements/FUZZ_ID_1/approve",
-      "method": "POST",
-      "oldStatus": 404,
-      "newStatus": 404,
-      "statusMatch": true,
-      "bodyMatch": false,
-      "dbDeltaMatch": true,
-      "oldDbDelta": {},
-      "newDbDelta": {},
-      "isServerCrash": false,
-      "oldBodySample": "{\"error\":\"Settlement not found\",\"message\":\"Settlement not found\",\"statusCode\":404,\"success\":false}",
-      "newBodySample": "{\"error\":\"Not Found\",\"message\":\"Settlement not found\",\"statusCode\":404}"
-    },
-    {
       "route": "POST /data/superadmin/settlements/:id/pay",
       "reqPath": "/data/superadmin/settlements/FUZZ_ID_1/pay",
       "method": "POST",
       "oldStatus": 404,
       "newStatus": 404,
       "statusMatch": true,
-      "bodyMatch": false,
+      "bodyMatch": true,
       "dbDeltaMatch": true,
       "oldDbDelta": {},
       "newDbDelta": {},
-      "isServerCrash": false,
-      "oldBodySample": "{\"error\":\"Settlement not found\",\"message\":\"Settlement not found\",\"statusCode\":404,\"success\":false}",
-      "newBodySample": "{\"error\":\"Not Found\",\"message\":\"Settlement not found\",\"statusCode\":404}"
-    },
-    {
-      "route": "POST /data/superadmin/settlements/:id/reject",
-      "reqPath": "/data/superadmin/settlements/FUZZ_ID_1/reject",
-      "method": "POST",
-      "oldStatus": 404,
-      "newStatus": 404,
-      "statusMatch": true,
-      "bodyMatch": false,
-      "dbDeltaMatch": true,
-      "oldDbDelta": {},
-      "newDbDelta": {},
-      "isServerCrash": false,
-      "oldBodySample": "{\"error\":\"Settlement not found\",\"message\":\"Settlement not found\",\"statusCode\":404,\"success\":false}",
-      "newBodySample": "{\"error\":\"Not Found\",\"message\":\"Settlement not found\",\"statusCode\":404}"
+      "isServerCrash": false
     },
     {
       "route": "POST /data/superadmin/stations",
@@ -5478,7 +5168,7 @@
     },
     {
       "route": "DELETE /data/superadmin/stations/:id",
-      "reqPath": "/data/superadmin/stations/FUZZ_DEL_230724",
+      "reqPath": "/data/superadmin/stations/FUZZ_DEL_008678",
       "method": "DELETE",
       "oldStatus": 404,
       "newStatus": 404,
@@ -5494,15 +5184,13 @@
       "reqPath": "/data/superadmin/stations/FUZZ_ID_1",
       "method": "PUT",
       "oldStatus": 404,
-      "newStatus": 500,
-      "statusMatch": false,
-      "bodyMatch": false,
+      "newStatus": 404,
+      "statusMatch": true,
+      "bodyMatch": true,
       "dbDeltaMatch": true,
       "oldDbDelta": {},
       "newDbDelta": {},
-      "isServerCrash": true,
-      "oldBodySample": "{\"error\":\"Not Found\",\"message\":\"Station not found\",\"statusCode\":404}",
-      "newBodySample": "{\"error\":\"Internal Server Error\",\"message\":\"column \\\"ocppId\\\" does not exist\",\"statusCode\":500}"
+      "isServerCrash": false
     },
     {
       "route": "POST /data/superadmin/support-tickets",
@@ -5525,7 +5213,7 @@
     },
     {
       "route": "DELETE /data/superadmin/support-tickets/:id",
-      "reqPath": "/data/superadmin/support-tickets/FUZZ_DEL_230724",
+      "reqPath": "/data/superadmin/support-tickets/FUZZ_DEL_008678",
       "method": "DELETE",
       "oldStatus": 200,
       "newStatus": 200,
@@ -5543,11 +5231,13 @@
       "oldStatus": 400,
       "newStatus": 400,
       "statusMatch": true,
-      "bodyMatch": true,
+      "bodyMatch": false,
       "dbDeltaMatch": true,
       "oldDbDelta": {},
       "newDbDelta": {},
-      "isServerCrash": false
+      "isServerCrash": false,
+      "oldBodySample": "{\"error\":\"Bad Request\",\"message\":\"technicianId or assignedTo is required\",\"statusCode\":400}",
+      "newBodySample": "{\"error\":\"technicianId or assignedTo is required\",\"message\":\"technicianId or assignedTo is required\",\"statusCode\":400,\"success\":false}"
     },
     {
       "route": "PUT /data/superadmin/support-tickets/:id/assign",
@@ -5556,13 +5246,11 @@
       "oldStatus": 400,
       "newStatus": 400,
       "statusMatch": true,
-      "bodyMatch": false,
+      "bodyMatch": true,
       "dbDeltaMatch": true,
       "oldDbDelta": {},
       "newDbDelta": {},
-      "isServerCrash": false,
-      "oldBodySample": "{\"error\":\"technicianId or assignedTo is required\",\"message\":\"technicianId or assignedTo is required\",\"statusCode\":400,\"success\":false}",
-      "newBodySample": "{\"error\":\"Bad Request\",\"message\":\"technicianId or assignedTo is required\",\"statusCode\":400}"
+      "isServerCrash": false
     },
     {
       "route": "POST /data/superadmin/support-tickets/:id/escalate",
@@ -5691,13 +5379,11 @@
       "oldStatus": 200,
       "newStatus": 200,
       "statusMatch": true,
-      "bodyMatch": false,
+      "bodyMatch": true,
       "dbDeltaMatch": true,
       "oldDbDelta": {},
       "newDbDelta": {},
-      "isServerCrash": false,
-      "oldBodySample": "{\"data\":{\"name\":\"Fuzz 388\",\"notes\":\"parity-fuzz\",\"status\":\"active\",\"value\":\"test\"},\"success\":true}",
-      "newBodySample": "{\"currency\":\"INR (₹)\",\"defaultLanguage\":\"English (IN)\",\"logoUrl\":\"https://cdn.jakharpower.in/logo.svg\",\"name\":\"Fuzz 388\",\"notes\":\"parity-fuz"
+      "isServerCrash": false
     },
     {
       "route": "POST /data/superadmin/tickets",
@@ -5706,30 +5392,24 @@
       "oldStatus": 200,
       "newStatus": 200,
       "statusMatch": true,
-      "bodyMatch": false,
-      "dbDeltaMatch": false,
-      "oldDbDelta": {},
-      "newDbDelta": {
-        "SupportTickets": 1
-      },
-      "isServerCrash": false,
-      "oldBodySample": "{\"data\":{\"category\":\"General\",\"description\":\"Automated parity verification fuzz ticket\",\"message\":\"Reply check\",\"priority\":\"Medium\",\"status\"",
-      "newBodySample": "{\"message\":\"Support ticket raised successfully to SuperAdmin\",\"ticket\":{\"adminId\":null,\"assignedTo\":\"Super Admin\",\"attachment\":null,\"categor"
-    },
-    {
-      "route": "DELETE /data/superadmin/tickets/:id",
-      "reqPath": "/data/superadmin/tickets/FUZZ_DEL_230724",
-      "method": "DELETE",
-      "oldStatus": 404,
-      "newStatus": 200,
-      "statusMatch": false,
-      "bodyMatch": false,
+      "bodyMatch": true,
       "dbDeltaMatch": true,
       "oldDbDelta": {},
       "newDbDelta": {},
-      "isServerCrash": false,
-      "oldBodySample": "{\"error\":\"Not Found\",\"message\":\"Ticket not found\",\"statusCode\":404}",
-      "newBodySample": "{\"message\":\"Ticket deleted\",\"success\":true}"
+      "isServerCrash": false
+    },
+    {
+      "route": "DELETE /data/superadmin/tickets/:id",
+      "reqPath": "/data/superadmin/tickets/FUZZ_DEL_008678",
+      "method": "DELETE",
+      "oldStatus": 404,
+      "newStatus": 404,
+      "statusMatch": true,
+      "bodyMatch": true,
+      "dbDeltaMatch": true,
+      "oldDbDelta": {},
+      "newDbDelta": {},
+      "isServerCrash": false
     },
     {
       "route": "POST /data/superadmin/tickets/:id/assign",
@@ -5757,7 +5437,7 @@
       "newDbDelta": {},
       "isServerCrash": false,
       "oldBodySample": "{\"data\":{\"adminId\":null,\"assignedTo\":\"Super Admin\",\"attachment\":null,\"category\":null,\"chargerId\":null,\"contactEmail\":null,\"contactPhone\":nul",
-      "newBodySample": "{\"status\":\"In Progress\",\"success\":true,\"ticket\":{\"adminId\":null,\"assignedTo\":\"Super Admin\",\"attachment\":null,\"category\":null,\"chargerId\":nul"
+      "newBodySample": "{\"data\":{\"adminId\":null,\"assignedTo\":\"Super Admin\",\"attachment\":null,\"category\":null,\"chargerId\":null,\"contactEmail\":null,\"contactPhone\":nul"
     },
     {
       "route": "POST /data/superadmin/tickets/:id/reassign",
@@ -5766,13 +5446,11 @@
       "oldStatus": 200,
       "newStatus": 200,
       "statusMatch": true,
-      "bodyMatch": false,
+      "bodyMatch": true,
       "dbDeltaMatch": true,
       "oldDbDelta": {},
       "newDbDelta": {},
-      "isServerCrash": false,
-      "oldBodySample": "{\"message\":\"Ticket FUZZ_ID_1 reassigned\"}",
-      "newBodySample": "{\"success\":true,\"ticket\":{\"adminId\":null,\"assignedTo\":\"Assigned\",\"attachment\":null,\"category\":null,\"chargerId\":null,\"contactEmail\":null,\"con"
+      "isServerCrash": false
     },
     {
       "route": "POST /data/superadmin/tickets/:id/reply",
@@ -5787,7 +5465,7 @@
       "newDbDelta": {},
       "isServerCrash": false,
       "oldBodySample": "{\"emailError\":null,\"emailSent\":false,\"recipientEmail\":null,\"success\":true,\"ticket\":{\"adminId\":null,\"assignedTo\":\"Super Admin\",\"attachment\":n",
-      "newBodySample": "{\"emailError\":null,\"emailSent\":false,\"recipientEmail\":null,\"success\":true,\"ticket\":{\"adminId\":null,\"assignedTo\":\"Assigned\",\"attachment\":null"
+      "newBodySample": "{\"emailError\":null,\"emailSent\":false,\"recipientEmail\":null,\"success\":true,\"ticket\":{\"adminId\":null,\"assignedTo\":\"Super Admin\",\"attachment\":n"
     },
     {
       "route": "POST /data/superadmin/tickets/:id/resolve",
@@ -5797,14 +5475,12 @@
       "newStatus": 200,
       "statusMatch": true,
       "bodyMatch": false,
-      "dbDeltaMatch": false,
+      "dbDeltaMatch": true,
       "oldDbDelta": {},
-      "newDbDelta": {
-        "EvNotifications": 1
-      },
+      "newDbDelta": {},
       "isServerCrash": false,
       "oldBodySample": "{\"data\":{\"adminId\":null,\"assignedTo\":\"Super Admin\",\"attachment\":null,\"category\":null,\"chargerId\":null,\"contactEmail\":null,\"contactPhone\":nul",
-      "newBodySample": "{\"status\":\"Resolved\",\"success\":true,\"ticket\":{\"adminId\":null,\"assignedTo\":\"Assigned\",\"attachment\":null,\"category\":null,\"chargerId\":null,\"con"
+      "newBodySample": "{\"data\":{\"adminId\":null,\"assignedTo\":\"Super Admin\",\"attachment\":null,\"category\":null,\"chargerId\":null,\"contactEmail\":null,\"contactPhone\":nul"
     },
     {
       "route": "POST /data/superadmin/users",
@@ -5888,7 +5564,7 @@
     },
     {
       "route": "DELETE /data/superadmin/users/admins/:id",
-      "reqPath": "/data/superadmin/users/admins/FUZZ_DEL_230724",
+      "reqPath": "/data/superadmin/users/admins/FUZZ_DEL_008678",
       "method": "DELETE",
       "oldStatus": 404,
       "newStatus": 404,
@@ -5927,7 +5603,7 @@
     },
     {
       "route": "DELETE /data/superadmin/users/ev/:id",
-      "reqPath": "/data/superadmin/users/ev/FUZZ_DEL_230724",
+      "reqPath": "/data/superadmin/users/ev/FUZZ_DEL_008678",
       "method": "DELETE",
       "oldStatus": 404,
       "newStatus": 404,
@@ -5983,7 +5659,7 @@
     },
     {
       "route": "DELETE /data/superadmin/users/land-owners/:id",
-      "reqPath": "/data/superadmin/users/land-owners/FUZZ_DEL_230724",
+      "reqPath": "/data/superadmin/users/land-owners/FUZZ_DEL_008678",
       "method": "DELETE",
       "oldStatus": 404,
       "newStatus": 404,
@@ -6024,7 +5700,7 @@
     },
     {
       "route": "DELETE /data/superadmin/users/owners/:id",
-      "reqPath": "/data/superadmin/users/owners/FUZZ_DEL_230724",
+      "reqPath": "/data/superadmin/users/owners/FUZZ_DEL_008678",
       "method": "DELETE",
       "oldStatus": 404,
       "newStatus": 404,
@@ -6091,7 +5767,7 @@
     },
     {
       "route": "DELETE /data/superadmin/users/station-owners/:id",
-      "reqPath": "/data/superadmin/users/station-owners/FUZZ_DEL_230724",
+      "reqPath": "/data/superadmin/users/station-owners/FUZZ_DEL_008678",
       "method": "DELETE",
       "oldStatus": 404,
       "newStatus": 404,
@@ -6117,7 +5793,7 @@
     },
     {
       "route": "DELETE /data/superadmin/users/technicians/:id",
-      "reqPath": "/data/superadmin/users/technicians/FUZZ_DEL_230724",
+      "reqPath": "/data/superadmin/users/technicians/FUZZ_DEL_008678",
       "method": "DELETE",
       "oldStatus": 404,
       "newStatus": 404,
@@ -6169,7 +5845,7 @@
     },
     {
       "route": "DELETE /data/superadmin/website/partner-requests/:id",
-      "reqPath": "/data/superadmin/website/partner-requests/FUZZ_DEL_230724",
+      "reqPath": "/data/superadmin/website/partner-requests/FUZZ_DEL_008678",
       "method": "DELETE",
       "oldStatus": 500,
       "newStatus": 500,
@@ -6206,13 +5882,11 @@
       "oldStatus": 400,
       "newStatus": 400,
       "statusMatch": true,
-      "bodyMatch": false,
+      "bodyMatch": true,
       "dbDeltaMatch": true,
       "oldDbDelta": {},
       "newDbDelta": {},
-      "isServerCrash": false,
-      "oldBodySample": "{\"error\":\"technicianId or assignedTo is required\",\"message\":\"technicianId or assignedTo is required\",\"statusCode\":400,\"success\":false}",
-      "newBodySample": "{\"error\":\"Bad Request\",\"message\":\"technicianId or assignedTo is required\",\"statusCode\":400}"
+      "isServerCrash": false
     },
     {
       "route": "PUT /data/support-tickets/:id/assign",
@@ -6221,13 +5895,11 @@
       "oldStatus": 400,
       "newStatus": 400,
       "statusMatch": true,
-      "bodyMatch": false,
+      "bodyMatch": true,
       "dbDeltaMatch": true,
       "oldDbDelta": {},
       "newDbDelta": {},
-      "isServerCrash": false,
-      "oldBodySample": "{\"error\":\"technicianId or assignedTo is required\",\"message\":\"technicianId or assignedTo is required\",\"statusCode\":400,\"success\":false}",
-      "newBodySample": "{\"error\":\"Bad Request\",\"message\":\"technicianId or assignedTo is required\",\"statusCode\":400}"
+      "isServerCrash": false
     },
     {
       "route": "POST /data/support-tickets/:id/escalate",
@@ -6326,13 +5998,11 @@
       "oldStatus": 400,
       "newStatus": 400,
       "statusMatch": true,
-      "bodyMatch": false,
+      "bodyMatch": true,
       "dbDeltaMatch": true,
       "oldDbDelta": {},
       "newDbDelta": {},
-      "isServerCrash": false,
-      "oldBodySample": "{\"error\":\"technicianId or assignedTo is required\",\"message\":\"technicianId or assignedTo is required\",\"statusCode\":400,\"success\":false}",
-      "newBodySample": "{\"error\":\"Bad Request\",\"message\":\"technicianId or assignedTo is required\",\"statusCode\":400}"
+      "isServerCrash": false
     },
     {
       "route": "POST /data/users/owners",
@@ -6351,18 +6021,16 @@
     },
     {
       "route": "DELETE /data/users/owners/:id",
-      "reqPath": "/data/users/owners/FUZZ_DEL_230724",
+      "reqPath": "/data/users/owners/FUZZ_DEL_008678",
       "method": "DELETE",
       "oldStatus": 404,
       "newStatus": 404,
       "statusMatch": true,
-      "bodyMatch": false,
+      "bodyMatch": true,
       "dbDeltaMatch": true,
       "oldDbDelta": {},
       "newDbDelta": {},
-      "isServerCrash": false,
-      "oldBodySample": "{\"error\":\"Station Owner not found\",\"message\":\"Station Owner not found\",\"statusCode\":404,\"success\":false}",
-      "newBodySample": "{\"error\":\"Not Found\",\"message\":\"Station Owner not found\",\"statusCode\":404}"
+      "isServerCrash": false
     },
     {
       "route": "PUT /data/users/owners/:id",
@@ -6371,13 +6039,11 @@
       "oldStatus": 404,
       "newStatus": 404,
       "statusMatch": true,
-      "bodyMatch": false,
+      "bodyMatch": true,
       "dbDeltaMatch": true,
       "oldDbDelta": {},
       "newDbDelta": {},
-      "isServerCrash": false,
-      "oldBodySample": "{\"error\":\"Station Owner not found\",\"message\":\"Station Owner not found\",\"statusCode\":404,\"success\":false}",
-      "newBodySample": "{\"error\":\"Not Found\",\"message\":\"Station Owner not found\",\"statusCode\":404}"
+      "isServerCrash": false
     },
     {
       "route": "POST /data/users/technicians/:id/assign-stations",
@@ -6386,13 +6052,11 @@
       "oldStatus": 404,
       "newStatus": 404,
       "statusMatch": true,
-      "bodyMatch": false,
+      "bodyMatch": true,
       "dbDeltaMatch": true,
       "oldDbDelta": {},
       "newDbDelta": {},
-      "isServerCrash": false,
-      "oldBodySample": "{\"error\":\"Technician not found\",\"message\":\"Technician not found\",\"statusCode\":404,\"success\":false}",
-      "newBodySample": "{\"error\":\"Not Found\",\"message\":\"Technician not found\",\"statusCode\":404}"
+      "isServerCrash": false
     },
     {
       "route": "POST /data/users/technicians/:id/status",
@@ -6401,13 +6065,11 @@
       "oldStatus": 404,
       "newStatus": 404,
       "statusMatch": true,
-      "bodyMatch": false,
+      "bodyMatch": true,
       "dbDeltaMatch": true,
       "oldDbDelta": {},
       "newDbDelta": {},
-      "isServerCrash": false,
-      "oldBodySample": "{\"error\":\"Technician not found\",\"message\":\"Technician not found\",\"statusCode\":404,\"success\":false}",
-      "newBodySample": "{\"error\":\"Not Found\",\"message\":\"Technician not found\",\"statusCode\":404}"
+      "isServerCrash": false
     },
     {
       "route": "GET /uploads/*",
