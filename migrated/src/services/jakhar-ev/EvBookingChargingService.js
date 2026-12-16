@@ -1748,8 +1748,8 @@ export class EvBookingChargingService {
         const evseId = await this._resolveNumericConnectorId(b);
         await this.sendChargingCommand(target, OCPP_CallAction.ClearChargingProfile,
           target.protocol === OCPPVersion.OCPP1_6
-            ? { connectorId: evseId }
-            : { chargingProfileCriteria: { evseId } },
+            ? { id: 101, connectorId: evseId, chargingProfilePurpose: 'TxProfile' }
+            : { chargingProfileId: 101, chargingProfileCriteria: { evseId, chargingProfilePurpose: 'TxProfile' } },
           this.smartCharging,
         );
       } catch (error) {

@@ -272,6 +272,51 @@ async function handleSetChargingProfile(repos, mod, identifiers, tenantId, proto
           };
         }
       }
+      if (Array.isArray(cp.chargingSchedule)) {
+        for (const chargingSchedule of cp.chargingSchedule) {
+          if (
+            Array.isArray(chargingSchedule.chargingSchedulePeriod) &&
+            chargingSchedule.chargingSchedulePeriod[0]?.startPeriod !== 0
+          ) {
+            return {
+              success: false,
+              payload:
+                `ChargingSchedule ${chargingSchedule.id}: ` +
+                `The startPeriod of the first chargingSchedulePeriod SHALL be 0.`,
+            };
+          }
+          if (cp.chargingProfileKind === 'Absolute' || cp.chargingProfileKind === 'Recurring') {
+            if (!chargingSchedule.startSchedule) {
+              return {
+                success: false,
+                payload:
+                  `ChargingSchedule ${chargingSchedule.id}: ` +
+                  `startSchedule SHALL be set when chargingProfileKind is Absolute or Recurring.`,
+              };
+            }
+          } else if (cp.chargingProfileKind === 'Relative') {
+            if (chargingSchedule.startSchedule) {
+              return {
+                success: false,
+                payload:
+                  `ChargingSchedule ${chargingSchedule.id}: ` +
+                  `startSchedule SHALL be absent when chargingProfileKind is Relative.`,
+              };
+            }
+          }
+          if (Array.isArray(chargingSchedule.chargingSchedulePeriod)) {
+            chargingSchedule.chargingSchedulePeriod.sort((p1, p2) => p1.startPeriod - p2.startPeriod);
+            for (const period of chargingSchedule.chargingSchedulePeriod) {
+              if (period.phaseToUse && period.numberPhases !== 1) {
+                return {
+                  success: false,
+                  payload: 'chargingSchedulePeriod with phaseToUse requires numberPhases=1',
+                };
+              }
+            }
+          }
+        }
+      }
       return mod.sendCall(id, tenantId, protocol, OCPP_CallAction.SetChargingProfile, body, callbackUrl);
     }),
   );
@@ -376,6 +421,27 @@ export async function dispatchOcppAction({
     }
     return Promise.all(
       identifiers.map((id) => mod.sendCall(id, tenantId, protocol, action, body, callbackUrl, correlationId)),
+    );
+  }
+
+  if (isV2 && action === OCPP_CallAction.SetDisplayMessage) {
+    const languageTag = body?.message?.message?.language;
+    if (languageTag) {
+      let validLang = true;
+      try {
+        validLang = Intl.getCanonicalLocales(languageTag).length > 0;
+      } catch {
+        validLang = false;
+      }
+      if (!validLang) {
+        return [{ success: false, payload: 'Language shall be specified as RFC-5646 tags, example: en-US for US English.' }];
+      }
+    }
+    const payload = body?.message && !body.message.startDateTime
+      ? { ...body, message: { ...body.message, startDateTime: new Date().toISOString() } }
+      : body;
+    return Promise.all(
+      identifiers.map((id) => mod.sendCall(id, tenantId, protocol, action, payload, callbackUrl)),
     );
   }
 

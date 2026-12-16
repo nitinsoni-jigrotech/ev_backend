@@ -106,13 +106,34 @@ export class MonitoringModule extends AbstractModule {
   async _handleNotifyEvent(message) {
     this._logger.debug('NotifyEventRequest received:', message);
     const tenantId = message.context.tenantId;
-    const events = message.payload.eventData;
+    const ocppConnectionName = message.context.ocppConnectionName;
+    const events = message.payload.eventData || [];
 
-    await this._variableMonitoringRepository.createEventDatumByStationId(
-      tenantId,
-      events,
-      message.context.ocppConnectionName,
-    );
+    for (const event of events) {
+      const [component, variable] =
+        await this._deviceModelRepository.findOrCreateEvseAndComponentAndVariable(
+          tenantId,
+          event.component,
+          event.variable,
+        );
+      await this._variableMonitoringRepository.createEventDatumByComponentIdAndVariableIdAndStationId(
+        tenantId,
+        event,
+        component?.id,
+        variable?.id,
+        ocppConnectionName,
+      );
+      await this._deviceModelRepository.createOrUpdateDeviceModelByStationId(
+        tenantId,
+        {
+          component,
+          variable,
+          variableAttribute: [{ value: event.actualValue }],
+        },
+        ocppConnectionName,
+        message.payload.generatedAt,
+      );
+    }
 
     const response = {};
     const messageConfirmation = await this.sendCallResultWithMessage(message, response);
