@@ -1,8 +1,10 @@
 import { EventGroup, OCPPVersion, OCPP_CallAction } from '../../../config/constants.js';
-import { queryOne } from '../../../db/index.js';
 import { RepositoryStore } from '../../../models/index.js';
 import {
   AbstractModule,
+  ChargingStationSequenceTypeEnum,
+  IdGenerator,
+  MessageOrigin,
   updateDeviceModelResultByStationId,
 } from '../base.js';
 import { DeviceModelService } from '../configuration/DeviceModelService.js';
@@ -17,6 +19,7 @@ export class MonitoringModule extends AbstractModule {
     logger = console,
     ocppValidator = null,
     repositories = null,
+    idGenerator = null,
   ) {
     super(
       config,
@@ -41,6 +44,7 @@ export class MonitoringModule extends AbstractModule {
 
     this._deviceModelRepository = store.deviceModelRepository;
     this._variableMonitoringRepository = store.variableMonitoringRepository;
+    this._ocppMessageRepository = store.ocppMessageRepository;
 
     this._deviceModelService = new DeviceModelService(this._deviceModelRepository);
     this._monitoringService = new MonitoringService(
@@ -48,6 +52,7 @@ export class MonitoringModule extends AbstractModule {
       this._variableMonitoringRepository,
       this._logger,
     );
+    this._idGenerator = idGenerator || new IdGenerator(store.chargingStationSequenceRepository);
 
     this._registerHandlers();
   }
@@ -155,15 +160,11 @@ export class MonitoringModule extends AbstractModule {
 
   async _handleClearVariableMonitoring(message) {
     this._logger.debug('ClearVariableMonitoringResponse received:', message);
-    const tenantId = message.context.tenantId;
-
-    for (const clearMonitoringResult of message.payload.clearMonitoringResult) {
-      await this._variableMonitoringRepository.updateResultByStationId(
-        tenantId,
-        clearMonitoringResult,
-        message.context.ocppConnectionName,
-      );
-    }
+    await this._monitoringService.processClearMonitoringResult(
+      message.context.tenantId,
+      message.context.ocppConnectionName,
+      message.payload.clearMonitoringResult,
+    );
   }
 
   async _handleGetMonitoringReport(message) {
@@ -189,9 +190,36 @@ export class MonitoringModule extends AbstractModule {
   async _handleSetMonitoringBase(message) {
     this._logger.debug('SetMonitoringBaseResponse received:', message);
     const status = message.payload.status;
-    if (status === 'Rejected') {
-      this._logger.error('Failed to set monitoring base:', status, message.payload.statusInfo);
+    const statusInfo = message.payload.statusInfo;
+    if (status === 'Rejected' || status === 'NotSupported') {
+      this._logger.error(
+        'Failed to set monitoring base.',
+        status,
+        statusInfo?.reasonCode,
+        statusInfo?.additionalInfo,
+      );
+      return;
     }
+    const ocppConnectionName = message.context.ocppConnectionName;
+    const tenantId = message.context.tenantId;
+    await this._variableMonitoringRepository.rejectAllVariableMonitoringsByStationId(
+      tenantId,
+      OCPP_CallAction.SetVariableMonitoring,
+      ocppConnectionName,
+    );
+    await this.sendCall(
+      ocppConnectionName,
+      tenantId,
+      message.protocol,
+      OCPP_CallAction.GetMonitoringReport,
+      {
+        requestId: await this._idGenerator.generateRequestId(
+          tenantId,
+          ocppConnectionName,
+          ChargingStationSequenceTypeEnum.getMonitoringReport,
+        ),
+      },
+    );
   }
 
   async _handleGetVariables(message) {
@@ -208,56 +236,73 @@ export class MonitoringModule extends AbstractModule {
     this._logger.debug('SetVariablesResponse received:', message);
     const tenantId = message.context.tenantId;
     const ocppConnectionName = message.context.ocppConnectionName;
+    const correlationId = message.context.correlationId;
 
-    for (const setVariableResult of message.payload.setVariableResult) {
-      if (setVariableResult.attributeStatus === 'Accepted') {
-        const currentVariableAttribute = await queryOne(
-          `SELECT va.*
-           FROM "VariableAttributes" va
-           JOIN "Components" c ON c."id" = va."componentId"
-           JOIN "Variables" v ON v."id" = va."variableId"
-           WHERE va."tenantId" = $1
-             AND va."stationId" = $2
-             AND va."type" = $3
-             AND c."name" = $4
-             AND v."name" = $5
-             AND c."instance" IS NOT DISTINCT FROM $6
-             AND v."instance" IS NOT DISTINCT FROM $7
-           LIMIT 1`,
-          [
-            tenantId,
-            ocppConnectionName,
-            setVariableResult.attributeType || 'Actual',
-            setVariableResult.component.name,
-            setVariableResult.variable.name,
-            setVariableResult.component.instance ?? null,
-            setVariableResult.variable.instance ?? null,
-          ],
-        );
+    const setVariablesDataMap = {};
+    const requestMsg = await this._ocppMessageRepository?.readOnlyOneByQuery?.(tenantId, {
+      where: {
+        tenantId,
+        ocppConnectionName,
+        correlationId,
+        origin: MessageOrigin.ChargingStationManagementSystem,
+      },
+    });
+    const reqList = requestMsg?.message?.[3]?.setVariableData || [];
+    for (const item of reqList) {
+      const k = `${item.component.name}-${item.component.instance || 'null'}-${item.variable.name}-${item.variable.instance || 'null'}`;
+      setVariablesDataMap[k] = item;
+    }
 
-        let updatedAttr = await updateDeviceModelResultByStationId(
-          this._deviceModelRepository,
-          tenantId,
-          setVariableResult,
+    for (const setVariableResult of message.payload.setVariableResult || []) {
+      const compName = setVariableResult.component?.name;
+      const varName = setVariableResult.variable?.name;
+      const compInst = setVariableResult.component?.instance || null;
+      const varInst = setVariableResult.variable?.instance || null;
+      const key = `${compName}-${compInst || 'null'}-${varName}-${varInst || 'null'}`;
+      const origData = setVariablesDataMap[key];
+
+      const attrType =
+        origData?.attributeType ?? setVariableResult.attributeType ?? 'Actual';
+      let existingAttr = (
+        await this._deviceModelRepository.readAllByQuerystring(tenantId, {
           ocppConnectionName,
-          message.context.timestamp,
-          currentVariableAttribute,
+          component_name: compName,
+          component_instance: compInst,
+          variable_name: varName,
+          variable_instance: varInst,
+          type: attrType,
+        })
+      )?.[0];
+
+      if (!existingAttr && origData) {
+        const created = await this._deviceModelRepository.createOrUpdateBySetVariablesDataAndStationId(
+          tenantId,
+          [
+            {
+              attributeType: attrType,
+              attributeValue: origData.attributeValue,
+              component: { name: compName, instance: compInst },
+              variable: { name: varName, instance: varInst },
+            },
+          ],
+          ocppConnectionName,
+          new Date().toISOString(),
         );
+        existingAttr = created?.[0];
+      }
 
-        if (!updatedAttr && currentVariableAttribute) {
-          updatedAttr = await this._deviceModelRepository.readByKey(tenantId, currentVariableAttribute.id);
-        }
+      if (setVariableResult.attributeStatus === 'Accepted' && existingAttr && origData) {
+        existingAttr = { ...existingAttr, value: origData.attributeValue };
+      }
 
-        if (updatedAttr) {
-          await this._deviceModelService.updateDeviceModel(updatedAttr, ocppConnectionName);
-        }
-      } else {
+      if (existingAttr) {
         await updateDeviceModelResultByStationId(
           this._deviceModelRepository,
           tenantId,
           setVariableResult,
           ocppConnectionName,
           message.context.timestamp,
+          existingAttr,
         );
       }
     }

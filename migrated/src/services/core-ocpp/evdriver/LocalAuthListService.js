@@ -122,7 +122,9 @@ export class LocalAuthListService {
       tenantId,
       ocppConnectionName,
       component_name: 'LocalAuthListCtrlr',
+      component_instance: null,
       variable_name: 'ItemsPerMessage',
+      variable_instance: null,
       type: 'Actual',
     });
     return attrs.length === 0 ? null : Number(attrs[0].value);

@@ -408,7 +408,15 @@ export const calculateSessionFinancials = (session, options = {}) => {
 
   const isCompletedSession =
     isValidSession && String(session.status || session.Status || '').toLowerCase() === 'completed';
-  const sn = session.snapshot || session.financialSnapshot || session.FinancialSnapshot;
+  const rawSn = session.snapshot || session.financialSnapshot || session.FinancialSnapshot;
+  let sn = rawSn;
+  if (typeof rawSn === 'string') {
+    try {
+      sn = JSON.parse(rawSn);
+    } catch {
+      sn = null;
+    }
+  }
   const hasPositiveSnShare = Boolean(
     sn &&
       (Number(sn.ownerCommissionAmount ?? sn.ownerCommission ?? 0) > 0 ||

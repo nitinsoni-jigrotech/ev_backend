@@ -58,6 +58,7 @@ export class TransactionsModule extends AbstractModule {
     repositories = null,
     realTimeAuthorizer = null,
     authorizers = [],
+    jakharModels = null,
   ) {
     super(
       config,
@@ -70,6 +71,7 @@ export class TransactionsModule extends AbstractModule {
     );
 
     const store = repositories || new RepositoryStore(this._logger);
+    this._jakharModels = jakharModels;
     this._requests = config.modules?.transactions?.requests ?? [];
     this._responses = config.modules?.transactions?.responses ?? [];
     this._fileStorage = fileStorage;
@@ -807,6 +809,32 @@ export class TransactionsModule extends AbstractModule {
         emptyResponse.totalCost,
         transaction.id,
       );
+    }
+
+    if (message.payload.eventType === 'Ended' && transaction) {
+      try {
+        const settlementByCSMSAttrs = await this._deviceModelRepository.readAllByQuerystring(
+          tenantId,
+          {
+            tenantId,
+            ocppConnectionName,
+            component_name: 'PaymentCtrlr',
+            variable_name: 'SettlementByCSMS',
+            type: 'Actual',
+          },
+        );
+        const settlementByCSMS =
+          settlementByCSMSAttrs.length > 0 &&
+          String(settlementByCSMSAttrs[0].value || '').toLowerCase() === 'true';
+        if (settlementByCSMS) {
+          const totalCost = emptyResponse.totalCost ?? transaction.totalCost;
+          this._logger.info?.(
+            `SettlementByCSMS is true for station ${ocppConnectionName}, transaction ${transaction.transactionId}. CSMS should settle totalCost=${totalCost} with PSP.`,
+          );
+        }
+      } catch (err) {
+        this._logger.error?.('Failed to check PaymentCtrlr.SettlementByCSMS from device model', err);
+      }
     }
 
     if (message.payload.eventType === 'Ended' && transaction) {

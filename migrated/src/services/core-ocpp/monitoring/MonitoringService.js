@@ -5,6 +5,29 @@ export class MonitoringService {
     this._logger = logger?.getSubLogger ? logger.getSubLogger({ name: 'MonitoringService' }) : logger;
   }
 
+  async processClearMonitoringResult(tenantId, ocppConnectionName, clearMonitoringResult) {
+    for (const item of clearMonitoringResult || []) {
+      const resultStatus = item.status;
+      const monitorId = item.id;
+      if (resultStatus === 'Accepted' || resultStatus === 'NotFound') {
+        await this._variableMonitoringRepository.rejectVariableMonitoringByIdAndStationId(
+          tenantId,
+          'ClearVariableMonitoring',
+          monitorId,
+          ocppConnectionName,
+        );
+      } else {
+        this._logger?.error?.(
+          'Failed to clear variable monitoring.',
+          monitorId,
+          resultStatus,
+          item.statusInfo?.reasonCode,
+          item.statusInfo?.additionalInfo,
+        );
+      }
+    }
+  }
+
   /**
    * Processes SetMonitoringData items and filters out items referencing unknown Components or Variables.
    */

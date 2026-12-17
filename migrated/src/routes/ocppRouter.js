@@ -2,7 +2,7 @@ import express from 'express';
 import crypto from 'node:crypto';
 import jsrsasign from 'jsrsasign';
 import { ConfigStoreFactory, OCPP_CallAction, OCPPVersion } from '../config/index.js';
-import { query } from '../db/index.js';
+import { query, queryAll } from '../db/index.js';
 import { CacheNamespace } from '../utils/cache.js';
 import { generatePassword, isValidPassword } from '../utils/crypto.js';
 import { TotpUtil } from '../utils/validation.js';
@@ -86,12 +86,11 @@ export function createOcppRouter(container) {
     validateSchema({
       query: {
         type: 'object',
-        required: ['tenantId'],
-        properties: { tenantId: { type: 'integer' } },
+        properties: { tenantId: { type: 'integer', default: 1 } },
       },
       body: {
         type: 'object',
-        required: ['organizationName', 'commonName'],
+        required: ['organizationName', 'commonName', 'selfSigned'],
         properties: {
           keyLength: { type: 'integer' },
           organizationName: { type: 'string' },
@@ -180,7 +179,7 @@ export function createOcppRouter(container) {
           countryName: subCert.countryName,
           signatureAlgorithm: subCert.signatureAlgorithm,
           isCA: false,
-          pathLen: null,
+          pathLen: undefined,
         };
         const [leafCertificatePem, leafPrivateKeyPem] = generateCertificate(
           leafCertInput,
@@ -224,7 +223,7 @@ export function createOcppRouter(container) {
           countryName: subCert.countryName,
           signatureAlgorithm: subCert.signatureAlgorithm,
           isCA: false,
-          pathLen: null,
+          pathLen: undefined,
         };
         const [leafCertificatePem, leafPrivateKeyPem] = generateCertificate(
           leafCertInput,
@@ -346,11 +345,11 @@ export function createOcppRouter(container) {
       query: {
         type: 'object',
         required: ['identifier'],
-        properties: { tenantId: { type: 'integer' }, identifier: { type: 'string' } },
+        properties: { tenantId: { type: 'integer', default: 1 }, identifier: { type: 'string' } },
       },
       body: {
         type: 'object',
-        required: ['installedCertificateId', 'validBefore'],
+        required: ['installedCertificateId'],
         properties: {
           installedCertificateId: { type: 'integer' },
           validBefore: { type: 'string' },
@@ -453,8 +452,7 @@ export function createOcppRouter(container) {
     validateSchema({
       query: {
         type: 'object',
-        required: ['tenantId'],
-        properties: { tenantId: { type: 'integer' }, callbackUrl: { type: 'string' } },
+        properties: { tenantId: { type: 'integer', default: 1 }, callbackUrl: { type: 'string' } },
       },
       body: {
         type: 'object',
@@ -507,6 +505,13 @@ export function createOcppRouter(container) {
           if (!conf.success) throw new Error('Failed sending request');
           const resJson = cachePromise ? await cachePromise : null;
           if (!resJson) throw new Error('Timeout');
+          const parsed = typeof resJson === 'string' ? JSON.parse(resJson) : resJson;
+          const results = parsed?.setVariableResult || [];
+          const passwordUpdated =
+            results.length > 0 && results.every((r) => r.attributeStatus === 'Accepted');
+          if (!passwordUpdated) {
+            throw new Error(`Failure updating password on ${ocppConnectionName} station`);
+          }
         } catch {
           return res.json({ success: false, payload: `Failed updating password on ${ocppConnectionName} station` });
         }
@@ -524,6 +529,21 @@ export function createOcppRouter(container) {
           ocppConnectionName,
           timestamp,
         );
+      for (const va of variableAttributes || []) {
+        await repos.deviceModelRepository.updateResultByStationId?.(
+          tenantId,
+          {
+            attributeType: va.type,
+            attributeStatus: 'Accepted',
+            attributeStatusInfo: { reasonCode: 'SetOnCharger' },
+            component: { name: 'SecurityCtrlr' },
+            variable: { name: 'BasicAuthPassword' },
+          },
+          ocppConnectionName,
+          timestamp,
+          va,
+        ).catch(() => {});
+      }
       return res.json({
         success: true,
         payload: `Updated ${variableAttributes.length} attributes`,
@@ -535,7 +555,23 @@ export function createOcppRouter(container) {
     '/data/configuration/serverNetworkProfile',
     asyncHandler(async (req, res) => {
       const { tenantId } = parseOcppIdentifiers(req.query);
-      const rows = await repos.serverNetworkProfileRepository?.readAllByQuerystring?.(tenantId, req.query || {});
+      const ocppConnectionName = req.query?.ocppConnectionName ? String(req.query.ocppConnectionName) : null;
+      const params = [tenantId];
+      let whereSql = 'csnp."tenantId" = $1';
+      if (ocppConnectionName) {
+        params.push(ocppConnectionName);
+        whereSql += ` AND csnp."ocppConnectionName" = $${params.length}`;
+      }
+      const rows = await queryAll(
+        `SELECT csnp.*,
+                row_to_json(snp.*) AS "serverNetworkProfile",
+                row_to_json(stnp.*) AS "setNetworkProfile"
+         FROM "ChargingStationNetworkProfiles" csnp
+         LEFT JOIN "ServerNetworkProfiles" snp ON snp."id" = csnp."websocketServerConfigId"
+         LEFT JOIN "SetNetworkProfiles" stnp ON stnp."id" = csnp."setNetworkProfileId"
+         WHERE ${whereSql}`,
+        params,
+      ).catch(() => []);
       return res.json(rows || []);
     }),
   );
@@ -545,11 +581,16 @@ export function createOcppRouter(container) {
     validateSchema({
       query: {
         type: 'object',
-        required: ['ocppConnectionName', 'configurationSlot', 'tenantId'],
+        required: ['ocppConnectionName', 'configurationSlot'],
         properties: {
           ocppConnectionName: { type: 'string' },
-          configurationSlot: { type: 'array', items: { type: 'integer' } },
-          tenantId: { type: 'integer' },
+          configurationSlot: {
+            anyOf: [
+              { type: 'integer' },
+              { type: 'array', items: { type: 'integer' } },
+            ],
+          },
+          tenantId: { type: 'integer', default: 1 },
         },
       },
     }),
@@ -603,11 +644,39 @@ export function createOcppRouter(container) {
     asyncHandler(async (req, res) => {
       const { tenantId } = parseOcppIdentifiers(req.query);
       const stationId = String(req.query?.ocppConnectionName || req.query?.stationId || '');
+      const setOnCharger =
+        req.query?.setOnCharger === true || String(req.query?.setOnCharger || '').toLowerCase() === 'true';
+      const body = req.body ? structuredClone(req.body) : {};
+      if (Array.isArray(body.variableAttribute)) {
+        body.variableAttribute = body.variableAttribute.map((va) => ({
+          ...va,
+          mutability: va.mutability ?? 'ReadWrite',
+        }));
+      }
+      const timestamp = new Date().toISOString();
       const rows = await repos.deviceModelRepository?.createOrUpdateDeviceModelByStationId?.(
         tenantId,
-        req.body || {},
+        body,
         stationId,
+        timestamp,
       );
+      if (setOnCharger && Array.isArray(rows) && rows.length > 0) {
+        for (const r of rows) {
+          await repos.deviceModelRepository?.updateResultByStationId?.(
+            tenantId,
+            {
+              attributeType: r.type,
+              attributeStatus: 'Accepted',
+              attributeStatusInfo: { reasonCode: 'SetOnCharger' },
+              component: body.component,
+              variable: body.variable,
+            },
+            stationId,
+            timestamp,
+            r,
+          ).catch(() => {});
+        }
+      }
       return res.json(rows || []);
     }),
   );
@@ -986,7 +1055,7 @@ export function createOcppRouter(container) {
   router.get(
     '/data/tenant/tenant',
     asyncHandler(async (req, res) => {
-      const rows = await repos.tenantRepository?.readAllByQuery?.(req.query || {});
+      const rows = await repos.tenantRepository?.readAllByQuery?.(1, { where: req.query || {} });
       return res.json(rows || []);
     }),
   );

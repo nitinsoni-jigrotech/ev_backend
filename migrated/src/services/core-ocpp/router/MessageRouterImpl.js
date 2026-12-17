@@ -502,12 +502,18 @@ export class MessageRouterImpl extends AbstractMessageRouter {
 
     const { isValid, errors } = this._validateCall(identifier, message, protocol);
     if (!isValid || errors) {
+      const firstErr = Array.isArray(errors) && errors[0]
+        ? `${errors[0].instancePath || errors[0].schemaPath || 'payload'} ${errors[0].message || ''}`.trim()
+        : 'unknown schema error';
       if (action === 'MeterValues') {
         this._logger.warn?.(
           'MeterValues schema validation failed — processing anyway for hardware compatibility',
           { identifier, errors },
         );
       } else {
+        this._logger.warn?.(
+          `[OCPP SCHEMA FAILED] Station: ${ocppConnectionName} | Action: ${action} | Reason: schema validation failed (${firstErr})`,
+        );
         throw new OcppError(messageId, ErrorCode.FormatViolation, 'Invalid message format', { errors });
       }
     }
@@ -552,6 +558,9 @@ export class MessageRouterImpl extends AbstractMessageRouter {
     await this._cache.remove(messageId, OcppCacheNamespace.Transactions + identifier).catch(() => {});
 
     if (!cachedActionTimestamp) {
+      this._logger.warn?.(
+        `[OCPP COMMAND TIMEOUT] Station: ${getStationIdFromIdentifier(identifier)} | MsgId: ${messageId} | command timeout: CallResult arrived after expiry or unknown MsgId`,
+      );
       throw new OcppError(
         messageId,
         ErrorCode.InternalError,
@@ -599,6 +608,9 @@ export class MessageRouterImpl extends AbstractMessageRouter {
     await this._cache.remove(messageId, OcppCacheNamespace.Transactions + identifier).catch(() => {});
 
     if (!cachedActionTimestamp) {
+      this._logger.warn?.(
+        `[OCPP COMMAND TIMEOUT] Station: ${getStationIdFromIdentifier(identifier)} | MsgId: ${messageId} | command timeout: CallError arrived after expiry or unknown MsgId`,
+      );
       throw new OcppError(
         messageId,
         ErrorCode.InternalError,
@@ -613,7 +625,7 @@ export class MessageRouterImpl extends AbstractMessageRouter {
     const ocppConnectionName = getStationIdFromIdentifier(identifier);
 
     this._logger.error?.(
-      `[CHARGER RESPONSE ERROR] Station: ${ocppConnectionName} (Tenant: ${tenantId}) | Action: ${action} | MsgId: ${messageId} | Latency: ${duration}ms | ErrorCode: ${message[2]} | Description: ${message[3]} | Details:`,
+      `[CHARGER RESPONSE ERROR] Station: ${ocppConnectionName} (Tenant: ${tenantId}) | Action: ${action} | MsgId: ${messageId} | Latency: ${duration}ms | charger rejected (${message[2]}: ${message[3] || 'no description'}) | Details:`,
       JSON.stringify(message[4] ?? {}),
     );
 
@@ -651,7 +663,13 @@ export class MessageRouterImpl extends AbstractMessageRouter {
       try {
         await this._networkHook(identifier, rawMessage);
       } catch (retryError) {
-        this._logger.error?.('Failed to send message after 1.5s retry:', identifier, rawMessage, retryError);
+        const reason = retryError?.message || String(retryError);
+        const offlineHint = /not found|not ready|cannot identify|closed/i.test(reason)
+          ? 'charger not connected'
+          : 'socket send failure';
+        this._logger.error?.(
+          `[OCPP SEND FAILED] Station: ${identifier} | Action: ${action} | ${offlineHint}: ${reason}`,
+        );
         return undefined;
       }
     }

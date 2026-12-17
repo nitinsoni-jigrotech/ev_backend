@@ -56,12 +56,14 @@ export class ConfigurationModule extends AbstractModule {
       tableName: 'SetNetworkProfiles',
       primaryKey: 'id',
       hasTenantId: true,
+      resolveStationId: true,
       logger: this._logger,
     });
     this._chargingStationNetworkProfileRepo = new BaseRepository({
       tableName: 'ChargingStationNetworkProfiles',
       primaryKey: 'id',
       hasTenantId: true,
+      resolveStationId: true,
       logger: this._logger,
     });
     this._serverNetworkProfileRepo = store.serverNetworkProfileRepository;
@@ -242,6 +244,10 @@ export class ConfigurationModule extends AbstractModule {
     let rejectedSetVariable = false;
     let rebootSetVariable = false;
     if (bootConfigDbEntity.pendingBootSetVariables?.length > 0) {
+      bootConfigDbEntity.variablesRejectedOnLastBoot = [];
+      await this._bootRepository
+        .updateByKey(tenantId, { variablesRejectedOnLastBoot: [] }, bootConfigDbEntity.id)
+        .catch(() => {});
       let setVariableData = await this._deviceModelRepository.readAllSetVariableByStationId(
         tenantId,
         ocppConnectionName,

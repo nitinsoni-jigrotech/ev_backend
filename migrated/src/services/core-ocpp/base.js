@@ -937,8 +937,8 @@ export async function findOrCreateEvseAndComponent(deviceModelRepo, tenantId, co
     evseDbId = ev?.databaseId ?? null;
   }
   let comp = await queryOne(
-    `SELECT * FROM "Components" WHERE "tenantId" = $1 AND "name" = $2 AND "instance" IS NOT DISTINCT FROM $3 LIMIT 1`,
-    [tenantId, componentType.name, componentType.instance ?? null],
+    `SELECT * FROM "Components" WHERE "tenantId" = $1 AND "name" = $2 AND "instance" IS NOT DISTINCT FROM $3 AND "evseDatabaseId" IS NOT DISTINCT FROM $4 LIMIT 1`,
+    [tenantId, componentType.name, componentType.instance ?? null, evseDbId],
   );
   if (!comp && deviceModelRepo.component) {
     comp = await deviceModelRepo.component.create({

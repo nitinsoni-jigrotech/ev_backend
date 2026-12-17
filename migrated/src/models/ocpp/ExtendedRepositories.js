@@ -1,5 +1,5 @@
 import { BaseRepository } from '../BaseRepository.js';
-import { queryOne, withTransaction } from '../../db/index.js';
+import { queryAll, queryOne, withTransaction } from '../../db/index.js';
 
 export class CertificateRepository extends BaseRepository {
   constructor(logger = console) {
@@ -105,6 +105,18 @@ export class ChargingProfileRepository extends BaseRepository {
     isActive = false,
   ) {
     return withTransaction(async (tx) => {
+      let transactionDBId = chargingProfile.transactionDatabaseId ?? null;
+      if (chargingProfile.transactionId) {
+        const activeTx = await queryOne(
+          `SELECT "id" FROM "Transactions"
+           WHERE "tenantId" = $1 AND "ocppConnectionName" = $2 AND "transactionId" = $3
+           ORDER BY "updatedAt" DESC LIMIT 1`,
+          [tenantId, ocppConnectionName, String(chargingProfile.transactionId)],
+          tx,
+        );
+        if (activeTx) transactionDBId = activeTx.id;
+      }
+
       const existing = await this.findOne({
         where: { tenantId, ocppConnectionName, id: chargingProfile.id },
         transaction: tx,
@@ -122,16 +134,33 @@ export class ChargingProfileRepository extends BaseRepository {
         evseId,
         isActive,
         chargingLimitSource,
-        transactionDatabaseId: chargingProfile.transactionDatabaseId ?? null,
+        transactionDatabaseId: transactionDBId,
       };
 
       const savedProfile = existing
         ? await this.updateByKey(tenantId, data, existing.databaseId, { transaction: tx })
         : await this.create(data, { transaction: tx });
 
+      if (existing) {
+        const oldSchedules = await this.chargingSchedule.readAllByQuery(
+          tenantId,
+          { where: { chargingProfileDatabaseId: savedProfile.databaseId }, transaction: tx },
+        );
+        for (const oldSched of oldSchedules) {
+          await this.salesTariff.deleteAllByQuery(tenantId, {
+            where: { chargingScheduleDatabaseId: oldSched.databaseId },
+            transaction: tx,
+          });
+        }
+        await this.chargingSchedule.deleteAllByQuery(tenantId, {
+          where: { chargingProfileDatabaseId: savedProfile.databaseId },
+          transaction: tx,
+        });
+      }
+
       if (Array.isArray(chargingProfile.chargingSchedule)) {
         for (const sched of chargingProfile.chargingSchedule) {
-          await this.chargingSchedule.create(
+          const savedSched = await this.chargingSchedule.create(
             {
               tenantId,
               ocppConnectionName,
@@ -146,22 +175,54 @@ export class ChargingProfileRepository extends BaseRepository {
             },
             { transaction: tx },
           );
+          if (sched.salesTariff) {
+            await this.salesTariff.create(
+              {
+                tenantId,
+                chargingScheduleDatabaseId: savedSched.databaseId,
+                ...sched.salesTariff,
+              },
+              { transaction: tx },
+            );
+          }
         }
       }
       return savedProfile;
     });
   }
 
-  async createChargingNeeds(tenantId, chargingNeeds, _ocppConnectionName) {
+  async createChargingNeeds(tenantId, chargingNeedsReq, ocppConnectionName) {
+    const inner = chargingNeedsReq?.chargingNeeds || chargingNeedsReq || {};
+    let activeTransaction = null;
+    if (ocppConnectionName && chargingNeedsReq?.evseId !== undefined) {
+      activeTransaction = await queryOne(
+        `SELECT t.*
+         FROM "Transactions" t
+         INNER JOIN "Evses" e ON e."id" = t."evseId"
+         WHERE t."tenantId" = $1
+           AND t."ocppConnectionName" = $2
+           AND t."isActive" = true
+           AND e."evseTypeId" = $3
+         LIMIT 1`,
+        [tenantId, ocppConnectionName, Number(chargingNeedsReq.evseId)],
+      );
+    }
+    if (!activeTransaction && ocppConnectionName) {
+      throw new Error(
+        `No active transaction found for station ${ocppConnectionName} and evseId ${chargingNeedsReq?.evseId}`,
+      );
+    }
     return this.chargingNeeds.create({
       tenantId,
-      acChargingParameters: chargingNeeds.acChargingParameters,
-      dcChargingParameters: chargingNeeds.dcChargingParameters,
-      departureTime: chargingNeeds.departureTime,
-      requestedEnergyTransfer: chargingNeeds.requestedEnergyTransfer,
-      maxScheduleTuples: chargingNeeds.maxScheduleTuples,
-      evseId: chargingNeeds.evseId,
-      transactionDatabaseId: chargingNeeds.transactionDatabaseId,
+      acChargingParameters: inner.acChargingParameters ?? null,
+      dcChargingParameters: inner.dcChargingParameters ?? null,
+      departureTime: inner.departureTime ?? null,
+      requestedEnergyTransfer: inner.requestedEnergyTransfer ?? null,
+      maxScheduleTuples: chargingNeedsReq?.maxScheduleTuples ?? null,
+      evseId: activeTransaction ? activeTransaction.evseId : chargingNeedsReq?.evseId,
+      transactionDatabaseId: activeTransaction
+        ? activeTransaction.id
+        : chargingNeedsReq?.transactionDatabaseId,
     });
   }
 
@@ -248,26 +309,58 @@ export class LocalAuthListRepository extends BaseRepository {
         { tenantId, ocppConnectionName, correlationId, updateType, versionNumber },
         { transaction: tx },
       );
+      const linkedAuths = [];
       for (const item of localAuthorizationList || []) {
-        const auth = await this.localListAuth.create(
+        const idToken = item.idToken?.idToken;
+        const idTokenType = item.idToken?.type;
+        const authRow = await queryOne(
+          `SELECT * FROM "Authorizations"
+           WHERE "tenantId" = $1 AND "idToken" = $2 AND "idTokenType" IS NOT DISTINCT FROM $3
+           LIMIT 1`,
+          [tenantId, idToken, idTokenType ?? null],
+          tx,
+        );
+        if (!authRow) {
+          throw new Error(
+            `Authorization not found for ${JSON.stringify(item)}, invalid SendLocalListRequest (create necessary Authorizations first)`,
+          );
+        }
+        if (item.idTokenInfo?.groupIdToken) {
+          const groupAuth = await queryOne(
+            `SELECT * FROM "Authorizations"
+             WHERE "tenantId" = $1 AND "idToken" = $2 AND "idTokenType" IS NOT DISTINCT FROM $3
+             LIMIT 1`,
+            [tenantId, item.idTokenInfo.groupIdToken.idToken, item.idTokenInfo.groupIdToken.type ?? null],
+            tx,
+          );
+          if (!authRow.groupAuthorizationId || groupAuth?.id !== authRow.groupAuthorizationId) {
+            throw new Error(
+              `Authorization groupIdToken in SendLocalListRequest ${JSON.stringify(item.idTokenInfo.groupIdToken)} does not match groupAuthorizationId in database ${JSON.stringify(authRow.groupAuthorizationId)} (update the groupAuthorization first)`,
+            );
+          }
+        }
+        const { id: authId, ...restAuth } = authRow;
+        const localAuth = await this.localListAuth.create(
           {
+            ...restAuth,
             tenantId,
-            idToken: item.idToken?.idToken,
-            idTokenType: item.idToken?.type,
-            status: item.idTokenInfo?.status,
-            cacheExpiryDateTime: item.idTokenInfo?.cacheExpiryDateTime,
-            chargingPriority: item.idTokenInfo?.chargingPriority,
-            language1: item.idTokenInfo?.language1,
-            language2: item.idTokenInfo?.language2,
-            personalMessage: item.idTokenInfo?.personalMessage,
+            authorizationId: authId,
+            status: item.idTokenInfo?.status ?? restAuth.status,
+            cacheExpiryDateTime: item.idTokenInfo?.cacheExpiryDateTime ?? restAuth.cacheExpiryDateTime,
+            chargingPriority: item.idTokenInfo?.chargingPriority ?? restAuth.chargingPriority,
+            language1: item.idTokenInfo?.language1 ?? restAuth.language1,
+            language2: item.idTokenInfo?.language2 ?? restAuth.language2,
+            personalMessage: item.idTokenInfo?.personalMessage ?? restAuth.personalMessage,
           },
           { transaction: tx },
         );
         await this.sendLocalListAuth.create(
-          { tenantId, sendLocalListId: sendList.id, authorizationId: auth.id },
+          { tenantId, sendLocalListId: sendList.id, authorizationId: localAuth.id },
           { transaction: tx },
         );
+        linkedAuths.push(localAuth);
       }
+      sendList.localAuthorizationList = linkedAuths;
       return sendList;
     });
   }
@@ -285,9 +378,18 @@ export class LocalAuthListRepository extends BaseRepository {
   }
 
   async getSendLocalListRequestByStationIdAndCorrelationId(tenantId, ocppConnectionName, correlationId) {
-    return this.sendLocalList.readOnlyOneByQuery(tenantId, {
+    const sendList = await this.sendLocalList.readOnlyOneByQuery(tenantId, {
       where: { ocppConnectionName, correlationId },
     });
+    if (!sendList) return sendList;
+    const linked = await queryAll(
+      `SELECT lla.*
+       FROM "LocalListAuthorizations" lla
+       INNER JOIN "SendLocalListAuthorizations" slla ON slla."authorizationId" = lla."id"
+       WHERE slla."sendLocalListId" = $1`,
+      [sendList.id],
+    ).catch(() => []);
+    return { ...sendList, localAuthorizationList: linked };
   }
 
   async createOrUpdateLocalListVersionFromStationIdAndSendLocalList(
@@ -295,14 +397,60 @@ export class LocalAuthListRepository extends BaseRepository {
     ocppConnectionName,
     sendLocalList,
   ) {
-    const existing = await this.readOnlyOneByQuery(tenantId, { where: { ocppConnectionName } });
-    if (existing) {
-      return this.updateByKey(tenantId, { versionNumber: sendLocalList.versionNumber }, existing.id);
-    }
-    return this.create({
-      tenantId,
-      ocppConnectionName,
-      versionNumber: sendLocalList.versionNumber,
+    return withTransaction(async (tx) => {
+      if (sendLocalList.updateType === 'Full' || !sendLocalList.updateType) {
+        const existing = await this.readOnlyOneByQuery(tenantId, {
+          where: { ocppConnectionName },
+          transaction: tx,
+        });
+        if (existing) {
+          await this.localListVersionAuth.deleteAllByQuery(tenantId, {
+            where: { localListVersionId: existing.id },
+            transaction: tx,
+          });
+          await this.deleteByKey(tenantId, existing.id, { transaction: tx });
+        }
+        const created = await this.create(
+          { tenantId, ocppConnectionName, versionNumber: sendLocalList.versionNumber },
+          { transaction: tx },
+        );
+        for (const auth of sendLocalList.localAuthorizationList || []) {
+          await this.localListVersionAuth.create(
+            { tenantId, localListVersionId: created.id, authorizationId: auth.id },
+            { transaction: tx },
+          );
+        }
+        return created;
+      }
+
+      // Differential update
+      const existing = await this.readOnlyOneByQuery(tenantId, {
+        where: { ocppConnectionName },
+        transaction: tx,
+      });
+      if (!existing) {
+        throw new Error(
+          `LocalListVersion not found for ${ocppConnectionName} during differential update`,
+        );
+      }
+      for (const sendAuth of sendLocalList.localAuthorizationList || []) {
+        await queryOne(
+          `DELETE FROM "LocalListVersionAuthorizations" lva
+           USING "LocalListAuthorizations" lla
+           WHERE lva."authorizationId" = lla."id"
+             AND lva."localListVersionId" = $1
+             AND lla."authorizationId" = $2`,
+          [existing.id, sendAuth.authorizationId],
+          tx,
+        ).catch(() => {});
+        await this.localListVersionAuth.create(
+          { tenantId, localListVersionId: existing.id, authorizationId: sendAuth.id },
+          { transaction: tx },
+        );
+      }
+      return this.updateByKey(tenantId, { versionNumber: sendLocalList.versionNumber }, existing.id, {
+        transaction: tx,
+      });
     });
   }
 }
@@ -313,7 +461,7 @@ export class MessageInfoRepository extends BaseRepository {
   }
 
   async deactivateAllByStationId(tenantId, ocppConnectionName) {
-    await this.updateAllByQuery(tenantId, { active: false }, { where: { ocppConnectionName } });
+    await this.updateAllByQuery(tenantId, { active: false }, { where: { ocppConnectionName, active: true } });
   }
 
   async createOrUpdateByMessageInfoTypeAndStationId(tenantId, value, ocppConnectionName, componentId) {
@@ -353,25 +501,48 @@ export class ReservationRepository extends BaseRepository {
     return Number(row?.next_id ?? 1);
   }
 
-  async createOrUpdateReservation(tenantId, reserveNowRequest, ocppConnectionName, isActive = false) {
+  async createOrUpdateReservation(tenantId, reserveNowRequest, ocppConnectionName, isActive) {
+    let evseDBId = null;
+    if (reserveNowRequest.evseId) {
+      const evse = await queryOne(
+        `SELECT * FROM "EvseTypes" WHERE "tenantId" = $1 AND "id" = $2 AND "connectorId" IS NULL LIMIT 1`,
+        [tenantId, reserveNowRequest.evseId],
+      );
+      if (!evse) {
+        this.logger.error?.(`Could not find evse with id ${reserveNowRequest.evseId}`);
+        return undefined;
+      }
+      evseDBId = evse.databaseId;
+    }
+
     const existing = await this.readOnlyOneByQuery(tenantId, {
       where: { ocppConnectionName, id: reserveNowRequest.id },
     });
-    const data = {
+    if (existing) {
+      return this.updateByKey(
+        tenantId,
+        {
+          expiryDateTime: reserveNowRequest.expiryDateTime,
+          connectorType: reserveNowRequest.connectorType ?? null,
+          evseId: evseDBId,
+          idToken: reserveNowRequest.idToken,
+          groupIdToken: reserveNowRequest.groupIdToken ?? null,
+          isActive: isActive ?? false,
+        },
+        existing.databaseId,
+      );
+    }
+    return this.create({
       tenantId,
       ocppConnectionName,
       id: reserveNowRequest.id,
       expiryDateTime: reserveNowRequest.expiryDateTime,
       connectorType: reserveNowRequest.connectorType,
-      evseId: reserveNowRequest.evseId,
+      evseId: evseDBId,
       idToken: reserveNowRequest.idToken,
-      groupIdToken: reserveNowRequest.groupIdToken,
-      isActive,
-    };
-    if (existing) {
-      return this.updateByKey(tenantId, data, existing.databaseId);
-    }
-    return this.create(data);
+      groupIdToken: reserveNowRequest.groupIdToken ?? null,
+      ...(isActive !== undefined ? { isActive } : {}),
+    });
   }
 }
 
@@ -419,7 +590,7 @@ export class VariableMonitoringRepository extends BaseRepository {
     const saved = [];
     for (const vm of value.variableMonitoring || []) {
       const existing = await this.readOnlyOneByQuery(tenantId, {
-        where: { ocppConnectionName, id: vm.id },
+        where: { ocppConnectionName, variableId, componentId },
       });
       const data = {
         tenantId,
@@ -433,11 +604,16 @@ export class VariableMonitoringRepository extends BaseRepository {
         componentId,
         variableId,
       };
-      saved.push(
-        existing
-          ? await this.updateByKey(tenantId, data, existing.databaseId)
-          : await this.create(data),
+      const row = existing
+        ? await this.updateByKey(tenantId, data, existing.databaseId)
+        : await this.create(data);
+      await this.createVariableMonitoringStatus(
+        tenantId,
+        'Accepted',
+        { reasonCode: 'NotifyMonitoringReport' },
+        row.databaseId,
       );
+      saved.push(row);
     }
     return saved;
   }
@@ -486,12 +662,48 @@ export class VariableMonitoringRepository extends BaseRepository {
   }
 
   async updateResultByStationId(tenantId, result, ocppConnectionName) {
-    const row = await this.readOnlyOneByQuery(tenantId, {
-      where: { ocppConnectionName, id: result.id },
-    });
-    if (row) {
-      await this.createVariableMonitoringStatus(tenantId, result.status, result.statusInfo, row.databaseId);
+    let row = await queryOne(
+      `SELECT vm.*
+       FROM "VariableMonitorings" vm
+       INNER JOIN "Components" c ON c."id" = vm."componentId"
+       INNER JOIN "Variables" v ON v."id" = vm."variableId"
+       WHERE vm."tenantId" = $1
+         AND vm."ocppConnectionName" = $2
+         AND vm."type" = $3
+         AND vm."severity" = $4
+         AND c."name" = $5
+         AND c."instance" IS NOT DISTINCT FROM $6
+         AND v."name" = $7
+         AND v."instance" IS NOT DISTINCT FROM $8
+       LIMIT 1`,
+      [
+        tenantId,
+        ocppConnectionName,
+        result.type,
+        result.severity,
+        result.component?.name,
+        result.component?.instance ?? null,
+        result.variable?.name,
+        result.variable?.instance ?? null,
+      ],
+    );
+    if (!row && result.id !== undefined) {
+      row = await this.readOnlyOneByQuery(tenantId, {
+        where: { ocppConnectionName, id: result.id },
+      });
     }
+    if (!row) {
+      throw new Error(`Unable to update set monitoring result: ${JSON.stringify(result)}`);
+    }
+    if (result.status === 'Accepted' && result.id !== undefined && result.id !== null) {
+      row = await this.updateByKey(tenantId, { id: result.id }, row.databaseId);
+    }
+    await this.createVariableMonitoringStatus(
+      tenantId,
+      result.status,
+      result.statusInfo,
+      row.databaseId,
+    );
     return row;
   }
 

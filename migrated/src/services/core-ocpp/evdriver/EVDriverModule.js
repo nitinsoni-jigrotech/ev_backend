@@ -255,6 +255,24 @@ export class EVDriverModule extends AbstractModule {
       response.idTokenInfo = idTokenInfo;
     }
 
+    if (response.idTokenInfo.status === AuthorizationStatusEnum.Accepted) {
+      await this._deviceModelRepository.readAllByQuerystring(context.tenantId, {
+        tenantId: context.tenantId,
+        ocppConnectionName: context.ocppConnectionName,
+        component_name: 'TariffCostCtrlr',
+        variable_name: 'Available',
+        variable_instance: 'Tariff',
+        type: 'Actual',
+      });
+      await this._deviceModelRepository.readAllByQuerystring(context.tenantId, {
+        tenantId: context.tenantId,
+        ocppConnectionName: context.ocppConnectionName,
+        component_name: 'DisplayMessageCtrlr',
+        variable_name: 'Available',
+        type: 'Actual',
+      });
+    }
+
     await this.sendCallResultWithMessage(message, response);
   }
 
@@ -324,7 +342,68 @@ export class EVDriverModule extends AbstractModule {
           },
         };
       } else {
-        response.idTokenInfo = idTokenInfo;
+        let evseIds;
+        if (authorization.allowedConnectorTypes && authorization.allowedConnectorTypes.length > 0) {
+          evseIds = new Set();
+          const connectorTypes = await this._deviceModelRepository.readAllByQuerystring(context.tenantId, {
+            tenantId: context.tenantId,
+            ocppConnectionName: context.ocppConnectionName,
+            component_name: 'Connector',
+            variable_name: 'ConnectorType',
+            type: 'Actual',
+          });
+          for (const ct of connectorTypes) {
+            if (authorization.allowedConnectorTypes.indexOf(String(ct.value)) >= 0 && ct.component?.evse?.id != null) {
+              evseIds.add(ct.component.evse.id);
+            }
+          }
+        }
+        if (evseIds && evseIds.size === 0) {
+          response = {
+            idTokenInfo: {
+              status: AuthorizationStatusEnum.NotAllowedTypeEVSE,
+              groupIdToken: idTokenInfo.groupIdToken,
+            },
+          };
+        } else {
+          if (authorization.disallowedEvseIdPrefixes && authorization.disallowedEvseIdPrefixes.length > 0) {
+            evseIds = evseIds || new Set();
+            const evseIdAttrs = await this._deviceModelRepository.readAllByQuerystring(context.tenantId, {
+              tenantId: context.tenantId,
+              ocppConnectionName: context.ocppConnectionName,
+              component_name: 'EVSE',
+              variable_name: 'EvseId',
+              type: 'Actual',
+            });
+            for (const attr of evseIdAttrs) {
+              const disallowed = authorization.disallowedEvseIdPrefixes.some((prefix) =>
+                String(attr.value || '').startsWith(prefix),
+              );
+              const eid = attr.component?.evse?.id;
+              if (eid != null) {
+                if (disallowed && !authorization.allowedConnectorTypes) {
+                  evseIds.add(eid);
+                } else if (!disallowed && authorization.allowedConnectorTypes) {
+                  evseIds.delete(eid);
+                }
+              }
+            }
+          }
+          if (evseIds && evseIds.size === 0) {
+            response = {
+              idTokenInfo: {
+                status: AuthorizationStatusEnum.NotAtThisLocation,
+                groupIdToken: idTokenInfo.groupIdToken,
+              },
+            };
+          } else {
+            response.idTokenInfo = idTokenInfo;
+            const evseIdArr = [...(evseIds ? evseIds.values() : [])];
+            if (evseIdArr.length > 0) {
+              response.idTokenInfo.evseId = [evseIdArr.pop(), ...evseIdArr];
+            }
+          }
+        }
       }
 
       for (const authorizer of this._authorizers) {
@@ -383,7 +462,10 @@ export class EVDriverModule extends AbstractModule {
           },
         },
       );
-      if (reservation && (status === 'Expired' || status === 'Removed')) {
+      if (!reservation) {
+        throw new Error(`Reservation with id ${message.payload.reservationId} not found`);
+      }
+      if (status === 'Expired' || status === 'Removed') {
         await this._reservationRepository.updateByKey(
           message.context.tenantId,
           { isActive: false },
@@ -398,12 +480,23 @@ export class EVDriverModule extends AbstractModule {
 
   async _handleVatNumberValidation(message) {
     const request = message.payload;
-    const company = this._vatProvider ? await this._vatProvider.validateVatNumber(request.countryCode || '', request.vatNumber) : null;
+    let company = null;
+    if (this._vatProvider) {
+      if (typeof this._vatProvider.getVat === 'function') {
+        company = await this._vatProvider.getVat(request.vatNumber);
+      } else if (typeof this._vatProvider.validateVatNumber === 'function') {
+        const raw = String(request.vatNumber || '');
+        const cc = raw.slice(0, 2).toUpperCase();
+        const num = raw.slice(2);
+        const res = await this._vatProvider.validateVatNumber(cc, num);
+        company = res?.valid ? res : null;
+      }
+    }
     await this.sendCallResultWithMessage(message, {
       vatNumber: request.vatNumber,
       evseId: request.evseId,
-      status: company?.valid ? 'Accepted' : 'Rejected',
-      company: company?.valid ? company : undefined,
+      status: company ? 'Accepted' : 'Rejected',
+      ...(company ? { company } : {}),
     });
   }
 

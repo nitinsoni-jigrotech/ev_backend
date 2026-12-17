@@ -6,6 +6,7 @@ import {
   OcppError,
   updateDeviceModelResultByStationId,
 } from '../base.js';
+import { DeviceModelService } from '../configuration/DeviceModelService.js';
 
 export class ReportingModule extends AbstractModule {
   constructor(
@@ -40,6 +41,8 @@ export class ReportingModule extends AbstractModule {
     this._deviceModelRepository = store.deviceModelRepository;
     this._securityEventRepository = store.securityEventRepository;
     this._variableMonitoringRepository = store.variableMonitoringRepository;
+    this._ocppMessageRepository = store.ocppMessageRepository;
+    this._deviceModelService = new DeviceModelService(this._deviceModelRepository);
 
     this._registerHandlers();
   }
@@ -51,7 +54,7 @@ export class ReportingModule extends AbstractModule {
       this._handleNotifyReport,
     );
     this._registerHandler(
-      [OCPPVersion.OCPP1_6, OCPPVersion.OCPP2_0_1, OCPPVersion.OCPP2_1],
+      [OCPPVersion.OCPP2_0_1, OCPPVersion.OCPP2_1],
       OCPP_CallAction.SecurityEventNotification,
       this._handleSecurityEventNotification,
     );
@@ -99,6 +102,11 @@ export class ReportingModule extends AbstractModule {
       [OCPPVersion.OCPP1_6],
       OCPP_CallAction.DiagnosticsStatusNotification,
       this._handleDiagnosticsStatusNotification,
+    );
+    this._registerHandler(
+      [OCPPVersion.OCPP1_6],
+      OCPP_CallAction.GetDiagnostics,
+      this._handleGetDiagnostics,
     );
   }
 
@@ -208,6 +216,17 @@ export class ReportingModule extends AbstractModule {
 
   async _handleLogStatusNotification(message) {
     this._logger.debug('LogStatusNotification received:', message);
+    if (!message.payload?.requestId) {
+      await this.sendCallErrorWithMessage(
+        message,
+        new OcppError(
+          message.context.correlationId,
+          ErrorCode.OccurrenceConstraintViolation,
+          'RequestId is required.',
+        ),
+      );
+      return;
+    }
     const messageConfirmation = await this.sendCallResultWithMessage(message, {});
     this._logger.debug('LogStatusNotification response sent:', messageConfirmation);
   }
@@ -223,6 +242,7 @@ export class ReportingModule extends AbstractModule {
           tenantId,
           monitorType.component,
           monitorType.variable,
+          stationId,
         );
       await this._variableMonitoringRepository.createOrUpdateByMonitoringDataTypeAndStationId(
         tenantId,
@@ -239,8 +259,34 @@ export class ReportingModule extends AbstractModule {
 
   async _handleNotifyCustomerInformation(message) {
     this._logger.debug('NotifyCustomerInformation received:', message);
+    const requestId = message.payload?.requestId;
+    const msgs = await this._ocppMessageRepository?.readAllByQuery?.(message.context.tenantId, {
+      where: {
+        tenantId: message.context.tenantId,
+        ocppConnectionName: message.context.ocppConnectionName,
+        action: OCPP_CallAction.CustomerInformation,
+      },
+    });
+    const matched = (msgs || []).filter(
+      (m) => m.message?.requestId === requestId || m.message?.[3]?.requestId === requestId,
+    );
+    if (matched.length === 0) {
+      await this.sendCallErrorWithMessage(
+        message,
+        new OcppError(
+          message.context.correlationId,
+          ErrorCode.PropertyConstraintViolation,
+          'RequestId was not provided in a CustomerInformationRequest.',
+        ),
+      );
+      return;
+    }
     const messageConfirmation = await this.sendCallResultWithMessage(message, {});
     this._logger.debug('NotifyCustomerInformation response sent:', messageConfirmation);
+  }
+
+  _handleGetDiagnostics(message) {
+    this._logger.debug('GetDiagnosticsResponse received:', message);
   }
 
   async _handleGetBaseReport(message) {

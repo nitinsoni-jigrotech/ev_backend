@@ -1,6 +1,6 @@
 import fs from 'node:fs/promises';
-import { DEFAULT_TENANT_ID } from '../config/index.js';
-import { getJwtSecret } from '../config/index.js';
+import { DEFAULT_TENANT_ID, getJwtSecret } from '../config/index.js';
+import { registerJakharHooks } from '../services/core-ocpp/base.js';
 import { verifyJwtToken } from '../middleware/authMiddleware.js';
 import { createJakharModels, RepositoryStore } from '../models/index.js';
 import {
@@ -350,6 +350,20 @@ export function buildRouteContainer(deps = {}) {
     models,
   );
   const sampleAisModule = deps.sampleAisModule || new SampleAisModule();
+
+  registerJakharHooks({
+    recordMeterHeartbeat: (bookingId, energy) =>
+      evBookingService.recordMeterHeartbeat(bookingId, energy),
+    reconcileSessionWithConnectorStatus: (stationId, connectorId, connectorStatus) =>
+      evBookingService.reconcileSessionWithConnectorStatus(stationId, connectorId, connectorStatus),
+    handleStartRejectionStatic: (booking, b, reason) =>
+      evBookingService.handleStartRejection(booking, b, reason),
+    ensureBookingInvoice: (booking, sendEmail) =>
+      invoiceService.ensureBookingInvoice(booking, sendEmail),
+  });
+  if (!deps.skipEventListeners) {
+    evBookingService.registerEventListeners();
+  }
 
   return {
     logger,

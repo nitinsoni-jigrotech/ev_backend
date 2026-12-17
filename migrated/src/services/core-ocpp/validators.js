@@ -94,6 +94,37 @@ export function validateMessageContentType(messageContent) {
   return validateMessageContent(messageContent?.format, messageContent?.content);
 }
 
+export function validateTimeOfDay(time) {
+  return /^([0-1][0-9]|2[0-3]):[0-5][0-9]$/.test(String(time || ''));
+}
+
+export function validateTariffConditionsTimeFields(tariff) {
+  const conditions = [
+    ...(tariff?.energy?.prices?.map((p) => p.conditions) ?? []),
+    ...(tariff?.chargingTime?.prices?.map((p) => p.conditions) ?? []),
+    ...(tariff?.idleTime?.prices?.map((p) => p.conditions) ?? []),
+    ...(tariff?.reservationTime?.prices?.map((p) => p.conditions) ?? []),
+    ...(tariff?.fixedFee?.prices?.map((p) => p.conditions) ?? []),
+    ...(tariff?.reservationFixed?.prices?.map((p) => p.conditions) ?? []),
+  ];
+  for (const condition of conditions) {
+    if (!condition) continue;
+    if (condition.startTimeOfDay != null && !validateTimeOfDay(condition.startTimeOfDay)) {
+      return {
+        isValid: false,
+        errorMessage: `Invalid startTimeOfDay "${condition.startTimeOfDay}": must be in "hh:mm" format (RFC 3339 time-hour ":" time-minute, e.g. "08:30")`,
+      };
+    }
+    if (condition.endTimeOfDay != null && !validateTimeOfDay(condition.endTimeOfDay)) {
+      return {
+        isValid: false,
+        errorMessage: `Invalid endTimeOfDay "${condition.endTimeOfDay}": must be in "hh:mm" format (RFC 3339 time-hour ":" time-minute, e.g. "20:00")`,
+      };
+    }
+  }
+  return { isValid: true };
+}
+
 export function calculateCheckDigit(emaidWithoutCheckDigit) {
   const input = emaidWithoutCheckDigit.toUpperCase();
   if (input.length !== 14) throw new Error('Input must be exactly 14 characters');
