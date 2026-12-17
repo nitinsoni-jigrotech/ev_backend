@@ -219,3 +219,27 @@ node tools/ocpp-sim.mjs 2.1 CHARGER_CONNECTION_NAME 9081
 ```
 
 Create the booking from the EV API. Call set-limit, start, pause, resume and stop under `/data/ev/charging/<bookingId>`. Check live HTTP status at `/live` and the live WebSocket at `/socket?token=<EV-user-JWT>`. The simulator prints OCPP frames. The API log shows the matching command ID, and the final hardware event updates the booking, wallet and invoice.
+
+### OCPP Real-Charger Frame Recording & Replay (`ocpp-record-proxy.mjs` + `ocpp-replay.mjs`)
+
+To capture live OCPP WebSocket frames from a real physical charger (or `tools/ocpp-sim.mjs`) against the OLD server and replay/diff every frame against the NEW server (using isolated cloned DBs & vhosts):
+
+1. Start the **OLD** server on an isolated clone (for example HTTP `18080`, WS0 `18081`) and start the **NEW** server on another isolated clone (for example HTTP `9080`, WS0 `9081`).
+2. Start the transparent WS recorder proxy in front of the OLD server (**recording is OFF by default; enable explicitly via `OCPP_PROXY_RECORD=true`** — `Authorization` headers, Basic Auth passwords, CSRs, and tokens are redacted before disk write):
+   ```powershell
+   cd d:\Node\JAKHAR_JS\migrated
+   $env:OCPP_PROXY_RECORD = 'true'
+   $env:OCPP_RECORD_FILE = 'recordings/ocpp-real-capture.ndjson'
+   node tools/ocpp-record-proxy.mjs --listen 9181 --target ws://127.0.0.1:18081
+   ```
+3. Point your real charger (CSMS URL `ws://<YOUR_PC_IP>:9181/<ocppConnectionName>`, subprotocol `ocpp1.6`, `ocpp2.0.1`, or `ocpp2.1`) or the simulator through the proxy:
+   ```powershell
+   $env:OCPP_SIM_URL = 'ws://127.0.0.1'
+   node tools/ocpp-sim.mjs 1.6 CP001 9181
+   ```
+   Drive your normal boot/authorize/start/meter/stop flow, then stop the proxy (`Ctrl + C`) so `recordings/ocpp-real-capture.ndjson` flushes cleanly.
+4. Replay the recorded charger calls against the **NEW** server and verify zero frame diffs:
+   ```powershell
+   node tools/ocpp-replay.mjs --file recordings/ocpp-real-capture.ndjson --target ws://127.0.0.1:9081
+   ```
+   (Add `--password <CHARGER_PASSWORD>` if targeting port `9082` Profile 1 / `9443` Profile 2 Basic Auth.) Non-zero diffs exit with code `1` and print exact expected vs actual frames.
