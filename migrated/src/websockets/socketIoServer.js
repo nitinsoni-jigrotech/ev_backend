@@ -225,6 +225,41 @@ export function initSocketIO(httpServer, deps = {}) {
         if (ownerObj) resolvedAdminId = ownerObj.assignedAdminId || ownerObj.adminId || ownerObj.createdBy || null;
       }
 
+      const extractGunNum = (val) => {
+        if (val == null) return null;
+        const str = String(val).replace(/["']/g, '').trim();
+        if (!str) return null;
+        if (/^type\s*2$/i.test(str) || /^ccs\s*2?$/i.test(str) || /^chadem/i.test(str) || /^gb\/?t/i.test(str)) return null;
+        const gunMatch = str.match(/gun\s*[-_]?\s*([0-9]+)/i) || str.match(/^g\s*([0-9]+)$/i);
+        if (gunMatch) return gunMatch[1];
+        if (/^[0-9]+$/.test(str)) return str;
+        return null;
+      };
+      const connectorNum = extractGunNum(b.connectorId);
+      const gunLabel = connectorNum ? `GUN-${connectorNum}` : 'GUN-1';
+      const cleanChargerId = (rawId) => {
+        const str = String(rawId || '').trim();
+        if (!str || str.toLowerCase().includes('station') || str.toLowerCase().includes('owner')) {
+          const numMatch = str.match(/\d+/);
+          return numMatch ? `CHG-${numMatch[0].padStart(2, '0')}` : 'CHG-01';
+        }
+        if (/^\d+$/.test(str)) return `CHG-${str.padStart(2, '0')}`;
+        if (str.toUpperCase().startsWith('CHG-')) return str.toUpperCase();
+        return `CHG-${str.toUpperCase()}`;
+      };
+      const formattedChargerId = cleanChargerId(b.chargerId || rawStation?.name || b.stationId);
+      let strCType = typeof (b.connectorType || b.chargerType) === 'object'
+        ? ((b.connectorType || b.chargerType)?.name || (b.connectorType || b.chargerType)?.type || '')
+        : String(b.connectorType || b.chargerType || '');
+      strCType = strCType.replace(/["'[\]]/g, '').trim();
+      if (!strCType || strCType === '--' || /\bgun\s*\d*\b/i.test(strCType) || strCType.toLowerCase().includes('charger')) {
+        strCType = Number(chargerPower) >= 30 ? 'CCS2' : 'Type 2';
+      }
+      const outputPrefix = Number(chargerPower) >= 30 ? 'DC' : 'AC';
+      const resolvedChargerType = (strCType.toUpperCase().startsWith('DC') || strCType.toUpperCase().startsWith('AC'))
+        ? strCType
+        : `${outputPrefix} (${strCType})`;
+
       return {
         ...wsPayload,
         id: b.id,
@@ -236,7 +271,10 @@ export function initSocketIO(httpServer, deps = {}) {
         customerName: finalCustomerName,
         customer: finalCustomerName,
         customerPhone: actualPhone,
-        chargerId: b.chargerId || rawStation?.name || b.stationId,
+        chargerId: formattedChargerId,
+        charger: formattedChargerId,
+        gunLabel,
+        chargerType: resolvedChargerType,
         chargerCapacity: `${chargerPower} kW`,
         batteryLevel: vehicleBatterySoC,
         battery: vehicleBatterySoC,
@@ -300,10 +338,11 @@ export function initSocketIO(httpServer, deps = {}) {
     }
     if (payload.power !== undefined) formatted.power = payload.power;
     if (payload.duration !== undefined) formatted.duration = String(payload.duration);
-    if (payload.vehicleSoC !== undefined) {
-      formatted.batteryLevel = payload.vehicleSoC;
-      formatted.battery = payload.vehicleSoC;
-      formatted.vehicleBatterySoC = payload.vehicleSoC;
+    const socVal = payload.vehicleSoC !== undefined ? payload.vehicleSoC : payload.chargePercent;
+    if (socVal !== undefined) {
+      formatted.batteryLevel = socVal;
+      formatted.battery = socVal;
+      formatted.vehicleBatterySoC = socVal;
     }
     broadcastAll('session_update', formatted);
     if (formatted.stationId) {
@@ -326,9 +365,22 @@ export function initSocketIO(httpServer, deps = {}) {
     let stationId = payload?.stationId || null;
     let ownerId = payload?.ownerId || null;
     let adminId = payload?.adminId || null;
+    const isStatusChange = defaultStatus === payload?.status && defaultStatus !== 'Online' && defaultStatus !== 'Offline';
     try {
       const { Charger, Station } = models;
-      if (payload?.stationId && (!ownerId || !adminId)) {
+      if (isStatusChange) {
+        if (payload?.chargerId && (!stationId || !ownerId)) {
+          const c = await Charger.findByPk(payload.chargerId);
+          if (c) stationId = stationId || c.stationId;
+        }
+        if (stationId && (!ownerId || !adminId)) {
+          const s = await Station.findByPk(stationId);
+          if (s) {
+            ownerId = ownerId || s.ownerId;
+            adminId = adminId || s.adminId;
+          }
+        }
+      } else if (payload?.stationId && (!ownerId || !adminId)) {
         const c = await Charger.findOne({
           where: { [Op.or]: [{ id: payload.stationId }, { ocppId: payload.stationId }] },
         });
@@ -337,14 +389,15 @@ export function initSocketIO(httpServer, deps = {}) {
           if (s) {
             ownerId = ownerId || s.ownerId;
             adminId = adminId || s.adminId;
-            stationId = s.id;
           }
         }
       }
     } catch {
       // ignore enrichment error
     }
-    return { ...payload, chargerId: payload?.chargerId || payload?.stationId, stationId, status: defaultStatus, ownerId, adminId };
+    return isStatusChange
+      ? { ...payload, ownerId, stationId, adminId }
+      : { ...payload, chargerId: payload?.chargerId || payload?.stationId, stationId, status: defaultStatus, ownerId, adminId };
   };
 
   const onStationStatusChange = async (payload) => {

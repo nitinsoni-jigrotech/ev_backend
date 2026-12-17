@@ -1015,20 +1015,37 @@ export class EvBookingChargingService {
       const queued = await sender.sendCall(name, tenantId, protocol, action, payload, undefined, correlationId);
       if (!queued?.success) throw new Error(typeof queued?.payload === 'string' ? queued.payload : 'OCPP command was not published');
 
-      if (!this.cache) return;
-      const deadline = Date.now() + Math.min(14, sender.config?.maxCallLengthSeconds || 14) * 1000;
-      while (Date.now() < deadline) {
-        const response = await this.cache.get(correlationId, name);
-        if (response != null) {
-          const confirmation = typeof response === 'string' ? JSON.parse(response) : response;
-          if (confirmation.status && !['Accepted', 'Scheduled'].includes(confirmation.status)) {
-            throw new Error(`Charger rejected command: ${confirmation.status}`);
-          }
-          return confirmation;
-        }
-        await delay(100);
+      // Match legacy AbstractModule.sendCall HTTP semantics (return immediately after AMQP publish)
+      // while logging asynchronous charger rejections/timeouts once observed in cache.
+      if (this.cache) {
+        const deadline = Date.now() + Math.min(14, sender.config?.maxCallLengthSeconds || 14) * 1000;
+        const pollOutcome = () => {
+          Promise.resolve(this.cache.get(correlationId, name))
+            .then((response) => {
+              if (response != null) {
+                const confirmation = typeof response === 'string' ? JSON.parse(response) : response;
+                if (confirmation?.status && !['Accepted', 'Scheduled'].includes(confirmation.status)) {
+                  this.logger.warn?.(
+                    `[OCPP] tenant=${tenantId} charger=${name} action=${action} id=${correlationId} reason=Charger rejected command: ${confirmation.status}`,
+                  );
+                }
+                return;
+              }
+              if (Date.now() >= deadline) {
+                this.logger.warn?.(
+                  `[OCPP] tenant=${tenantId} charger=${name} action=${action} id=${correlationId} reason=Charger command timed out waiting for ${action} confirmation`,
+                );
+                return;
+              }
+              const t = setTimeout(pollOutcome, 150);
+              t.unref?.();
+            })
+            .catch(() => {});
+        };
+        const t0 = setTimeout(pollOutcome, 100);
+        t0.unref?.();
       }
-      throw new Error(`Charger command timed out waiting for ${action} confirmation`);
+      return queued;
     } catch (error) {
       this.logger.warn?.(`[OCPP] tenant=${tenantId} charger=${name} action=${action} id=${correlationId} reason=${error.message}`);
       throw error;
@@ -1718,6 +1735,19 @@ export class EvBookingChargingService {
       throw new EvBookingError(`Cannot start charging: ${connErr}`, 400);
     }
 
+    const ocppNameCheck = await this._resolveOcppConnectionName(b);
+    if (ocppNameCheck) {
+      const evseIdCheck = await this._resolveNumericConnectorId(b);
+      const cRec = await queryOne(
+        `SELECT "status" FROM "Connectors" WHERE "ocppConnectionName" = $1 AND "connectorId" = $2 LIMIT 1`,
+        [ocppNameCheck, evseIdCheck],
+      ).catch(() => null);
+      const allowedStatuses = ['preparing', 'available', 'occupied'];
+      if (cRec && !allowedStatuses.includes(String(cRec.status || '').toLowerCase())) {
+        throw new EvBookingError(`Cannot start charging: Connector is currently ${cRec.status || 'Unknown'}.`, 400);
+      }
+    }
+
     const claim = await query(
       `UPDATE "Bookings"
        SET "status" = 'starting', "isLive" = true, "isPaused" = false, "startTime" = NOW(),
@@ -1734,13 +1764,21 @@ export class EvBookingChargingService {
         const target = await this.resolveOcppTarget(b);
         const evseId = await this._resolveNumericConnectorId(b);
         const idToken = body.idToken || (b.userId ? `USR_${String(b.userId).replace(/[^a-zA-Z0-9]/g, '').slice(0, 15)}` : `BK_${String(b.id).replace(/[^a-zA-Z0-9]/g, '').slice(0, 15)}`);
+        const idTokenType = body.idTokenType || 'ISO14443';
+        await query(
+          `INSERT INTO "Authorizations" ("tenantId", "idToken", "idTokenType", "status", "concurrentTransaction", "createdAt", "updatedAt")
+           VALUES ($1, $2, $3, 'Accepted', true, NOW(), NOW())
+           ON CONFLICT ("tenantId", "idToken", "idTokenType") DO UPDATE
+           SET "status" = 'Accepted', "concurrentTransaction" = true, "updatedAt" = NOW()`,
+          [target.tenantId || 1, idToken, idTokenType],
+        ).catch(() => {});
         if (target.protocol === OCPPVersion.OCPP1_6) {
           await this.sendChargingCommand(target, OCPP_CallAction.RemoteStartTransaction, { connectorId: evseId, idTag: idToken });
         } else {
           await this.sendChargingCommand(target, OCPP_CallAction.RequestStartTransaction, {
             remoteStartId: crypto.randomInt(1, 2147483647),
             evseId,
-            idToken: { idToken, type: body.idTokenType || 'ISO14443' },
+            idToken: { idToken, type: idTokenType },
           });
         }
       } catch (error) {
@@ -1756,11 +1794,50 @@ export class EvBookingChargingService {
       }
     }
 
+    const timeoutGuard = setTimeout(async () => {
+      try {
+        const fresh = await this.models.Booking.findByPk(b.id);
+        if (fresh && fresh.status === 'starting') {
+          this.logger.warn?.(`[START TIMEOUT GUARD] Booking ${b.id} still in 'starting' after 120s without StartTransaction. Cancelling and refunding.`);
+          await this.handleStartRejection(fresh, fresh, 'Charger accepted start command but failed to initiate charging session within 120 seconds.');
+        }
+      } catch (err) {
+        this.logger.error?.(`[START TIMEOUT GUARD ERROR] booking=${b.id}:`, err);
+      }
+    }, 120000);
+    timeoutGuard.unref?.();
+
     const updated = await this.models.Booking.findByPk(b.id) || claim.rows?.[0];
-    const [station, vehicle] = await Promise.all([
+    const [station, vehicle, startUser] = await Promise.all([
       b.stationId ? this.models.Station.findByPk(b.stationId).catch(() => null) : null,
       b.vehicleId ? this.models.Vehicle.findByPk(b.vehicleId).catch(() => null) : null,
+      b.userId ? this.models.User.findByPk(b.userId).catch(() => null) : null,
     ]);
+
+    try {
+      liveSessionEmitter.emitSessionStart({
+        sessionId: b.id,
+        userName: startUser?.name || 'EV Driver',
+        stationId: b.stationId || b.chargerId || 'Unknown Station',
+        location: station ? `${station.name}, ${station.city || ''}`.trim() : 'Unknown Location',
+        energy: 0,
+        power: b.power || station?.maxPower || 0,
+        startTime: updated?.startTime || new Date(),
+        status: 'starting',
+      });
+    } catch {
+      // ignore socket emit failure
+    }
+    if (b.userId && this.models.EvNotification) {
+      await this.models.EvNotification.create({
+        id: crypto.randomUUID(),
+        userId: b.userId,
+        type: 'charging_start',
+        title: 'Charging Start Alert',
+        message: `Charging initiation requested at ${station?.name || 'the station'}`,
+        isRead: false,
+      }).catch(() => {});
+    }
 
     return { booking: toBookingCard(updated || b, station, vehicle, req) };
   }
@@ -1810,6 +1887,11 @@ export class EvBookingChargingService {
     }
     if (b.status !== 'active') {
       throw new EvBookingError('Cannot resume a non-active or completed booking', 400);
+    }
+
+    const connErr = await this._verifyChargerConnected(b);
+    if (connErr) {
+      throw new EvBookingError(`Cannot resume charging: ${connErr}`, 400);
     }
 
     const res = await query(
@@ -1867,10 +1949,25 @@ export class EvBookingChargingService {
       }
     }
 
+    let chargerOffline = false;
     if (this.ocppSender && ['active', 'starting', 'stopping'].includes(b.status)) {
-      const transaction = b.linkedTxDbId
+      const ocppConnectionName = await this._resolveOcppConnectionName(b).catch(() => null);
+      let transaction = b.linkedTxDbId
         ? await queryOne(`SELECT "transactionId" FROM "Transactions" WHERE "id" = $1 AND "isActive" = true`, [b.linkedTxDbId])
         : null;
+      if (!transaction && ocppConnectionName) {
+        if (b.status === 'starting') {
+          transaction = await queryOne(
+            `SELECT "transactionId" FROM "Transactions" WHERE "ocppConnectionName" = $1 AND "isActive" = true AND "createdAt" >= $2 ORDER BY "createdAt" DESC LIMIT 1`,
+            [ocppConnectionName, b.createdAt || new Date(0)],
+          ).catch(() => null);
+        } else {
+          transaction = await queryOne(
+            `SELECT "transactionId" FROM "Transactions" WHERE "ocppConnectionName" = $1 AND "isActive" = true ORDER BY "createdAt" DESC LIMIT 1`,
+            [ocppConnectionName],
+          ).catch(() => null);
+        }
+      }
       if (transaction?.transactionId) {
         try {
           const target = await this.resolveOcppTarget(b);
@@ -1880,14 +1977,33 @@ export class EvBookingChargingService {
             isV16 ? OCPP_CallAction.RemoteStopTransaction : OCPP_CallAction.RequestStopTransaction,
             { transactionId },
           );
+          const fallbackTimer = setTimeout(async () => {
+            try {
+              const fresh = await this.models.Booking.findByPk(b.id);
+              if (fresh && (fresh.status === 'stopping' || fresh.status === 'active')) {
+                this.logger.info?.(`[STOP FALLBACK TIMER] Booking ${b.id} still '${fresh.status}' after 45s. Finalizing locally.`);
+                await this.safeFinalizeBookingWithRefund(fresh, Number(fresh.energy || 0));
+              }
+            } catch (fbErr) {
+              this.logger.error?.(`[STOP FALLBACK TIMER ERROR] booking=${b.id}:`, fbErr);
+            }
+          }, 45000);
+          fallbackTimer.unref?.();
           const current = await this.models.Booking.findByPk(b.id);
           return { bookingId: b.id, status: current?.status || 'stopping' };
         } catch (error) {
           this.logger.warn?.(`[OCPP STOP] booking=${b.id} reason=${error.message}`);
-          if (!error.message.includes('timed out')) {
-            await query(`UPDATE "Bookings" SET "status" = $2 WHERE "id" = $1 AND "status" = 'stopping'`, [b.id, b.status]);
+          const isMeterZero = !b.energy || Number(b.energy) === 0;
+          const isOfflineOrNoConsumer = /not connected|not registered|offline|no rabbitmq consumer|not published|rejected/i.test(String(error.message || ''));
+          if (isMeterZero || isOfflineOrNoConsumer) {
+            chargerOffline = true;
+            this.logger.warn?.(`[CHARGER_STOP_OFFLINE] Terminating booking ${b.id} locally (offline/rejected/zero-meter)`);
+          } else {
+            if (!error.message.includes('timed out')) {
+              await query(`UPDATE "Bookings" SET "status" = $2 WHERE "id" = $1 AND "status" = 'stopping'`, [b.id, b.status]);
+            }
+            throw new EvBookingError(`Charging stop failed: ${error.message}`, 400);
           }
-          throw new EvBookingError(`Charging stop failed: ${error.message}`, 400);
         }
       }
     }
@@ -1898,7 +2014,11 @@ export class EvBookingChargingService {
     const gstPercent = Number(b.gstPercent ?? 18);
     const sessionCharge = Number(b.sessionCharge || 0);
     const convenienceFee = Number(b.convenienceFee || 0);
-    const rate = Number(b.ratePerKwh || 0);
+    let rate = Number(b.ratePerKwh || 0);
+    if (!rate && b.stationId) {
+      const stationForRate = await this.models.Station.findByPk(b.stationId).catch(() => null);
+      rate = Number(stationForRate?.pricePerUnit || stationForRate?.priceDC || 0);
+    }
 
     const initialTotalBase = reservedTotal / (1 + gstPercent / 100);
     let consumedBase = 0;
@@ -2135,6 +2255,15 @@ export class EvBookingChargingService {
 
     if (!finalBooking.alreadyCompleted) {
       await this.invoiceService.ensureBookingInvoice(finalBooking.booking, true).catch(() => {});
+      try {
+        this.liveSessionEmitter?.emitSessionEnd?.({
+          sessionId: finalBooking.booking.id,
+          finalEnergy: energy,
+          chargerOffline,
+        });
+      } catch {
+        // ignore emitter failure
+      }
     }
 
     return {
@@ -2142,6 +2271,240 @@ export class EvBookingChargingService {
       session: toSessionDetail(finalBooking.booking, null, null),
       refund: refundRecord ? toRefundDetail(refundRecord, finalBooking.booking) : null,
     };
+  }
+
+  async recordMeterHeartbeat(bookingId, energy) {
+    if (!this.cache || !bookingId) return;
+    const now = Date.now().toString();
+    await this.cache.set(`heartbeat:${bookingId}`, now, 'EvAppData', 90).catch(() => {});
+    if (energy !== undefined) {
+      const prevRaw = await this.cache.get(`meterUpdate:${bookingId}`, 'EvAppData').catch(() => null);
+      if (prevRaw) {
+        try {
+          const prev = typeof prevRaw === 'string' ? JSON.parse(prevRaw) : prevRaw;
+          if (prev?.energy === energy) return;
+        } catch {
+          // ignore
+        }
+      }
+      await this.cache
+        .set(`meterUpdate:${bookingId}`, JSON.stringify({ energy, timestamp: parseInt(now, 10) }), 'EvAppData', 90)
+        .catch(() => {});
+    }
+  }
+
+  async handleStartRejection(booking, b, reason) {
+    const targetId = booking?.id || b?.id;
+    if (!targetId) return;
+    await this.safeCancelAndRefundBooking(targetId, reason || 'Charger rejected start request');
+    const userId = b?.userId || booking?.userId;
+    if (userId) {
+      if (this.models.EvNotification) {
+        await this.models.EvNotification.create({
+          id: crypto.randomUUID(),
+          userId,
+          type: 'charging_start_failed',
+          title: 'Charging Failed to Start',
+          message: reason || 'Charging start failed. Any reserved balance has been refunded.',
+          isRead: false,
+          actionRef: targetId,
+        }).catch(() => {});
+      }
+      sendPushNotification(userId, {
+        title: 'Charging Failed to Start ⚠️',
+        body: reason || 'Charging start failed. Your booking amount has been refunded.',
+        data: { bookingId: targetId, event: 'charging_start_failed' },
+      }).catch(() => {});
+    }
+    try {
+      this.liveSessionEmitter?.emitSessionEnd?.({ sessionId: targetId, finalEnergy: 0, reason });
+    } catch {
+      // ignore
+    }
+  }
+
+  async safeCancelAndRefundBooking(bookingOrId, reason = 'Cancelled') {
+    const bId = typeof bookingOrId === 'string' ? bookingOrId : bookingOrId?.id;
+    if (!bId) return;
+    await withTransaction(async (tx) => {
+      const b = await queryOne(`SELECT * FROM "Bookings" WHERE "id" = $1 FOR UPDATE`, [bId], tx);
+      if (!b || ['completed', 'cancelled'].includes(b.status)) return;
+      const refundAmount = Math.round(Number(b.amountReserved || b.amount || 0) * 100) / 100;
+      await query(
+        `UPDATE "Bookings"
+         SET "status" = 'cancelled', "isLive" = false, "cancelReason" = $2,
+             "paymentStatus" = $3, "refundedAmount" = $4, "endTime" = NOW(), "updatedAt" = NOW()
+         WHERE "id" = $1`,
+        [b.id, reason, refundAmount > 0 ? 'refunded' : b.paymentStatus, refundAmount],
+        tx,
+      );
+      if (refundAmount > 0 && b.userId && b.paymentStatus === 'completed') {
+        const existingRefund = await queryOne(
+          `SELECT 1 FROM "WalletTransactions" WHERE "userId" = $1 AND "reference" = $2 AND "category" = 'refund' LIMIT 1 FOR UPDATE`,
+          [b.userId, b.id],
+          tx,
+        ).catch(() => null);
+        if (!existingRefund) {
+          await query(
+            `UPDATE "Users" SET "walletBalance" = ROUND((COALESCE("walletBalance", 0) + $1)::numeric, 2), "updatedAt" = NOW() WHERE "id" = $2`,
+            [refundAmount, b.userId],
+            tx,
+          );
+          await this.models.WalletTransaction.create({
+            id: crypto.randomUUID(),
+            userId: b.userId,
+            type: 'credit',
+            amount: refundAmount,
+            title: 'Session Refund',
+            category: 'refund',
+            status: 'Success',
+            paymentMode: 'Wallet',
+            description: `Charging start failed refund — ${reason}`,
+            reference: b.id,
+          }, { transaction: tx });
+          await this.models.Refund.create({
+            id: crypto.randomUUID(),
+            bookingId: b.id,
+            userId: b.userId,
+            amount: refundAmount,
+            reason: `Charging start failed — ${reason}`,
+            status: 'approved',
+          }, { transaction: tx });
+        }
+      }
+    }).catch((err) => this.logger.error?.('[SAFE CANCEL REFUND ERROR]', err));
+  }
+
+  async safeFinalizeBookingWithRefund(bookingOrId, finalEnergy = 0) {
+    const bId = typeof bookingOrId === 'string' ? bookingOrId : bookingOrId?.id;
+    if (!bId) return;
+    try {
+      const b = await this.models.Booking.findByPk(bId);
+      if (!b || ['completed', 'cancelled'].includes(b.status)) return;
+      await this.stopCharging(bId, null, { finalEnergy }, null);
+    } catch (err) {
+      this.logger.error?.('[SAFE FINALIZE ERROR]', err?.message || err);
+    }
+  }
+
+  async reconcileSessionWithConnectorStatus(stationId, connectorId, connectorStatus) {
+    const idleStatuses = ['Available', 'Finishing', 'Faulted', 'Unavailable'];
+    if (!idleStatuses.includes(connectorStatus)) return;
+    try {
+      const activeBookings = await queryAll(
+        `SELECT * FROM "Bookings"
+         WHERE ("stationId" = $1 OR "chargerId" = $1)
+           AND "status" IN ('starting', 'active', 'stopping')`,
+        [stationId],
+      );
+      for (const b of activeBookings) {
+        if (b.connectorId && Number(b.connectorId) !== Number(connectorId) && Number(connectorId) !== 0) {
+          continue;
+        }
+        if (b.status === 'starting') {
+          await this.handleStartRejection(b, b, `Connector status changed to ${connectorStatus} before session started.`);
+        } else if (b.status === 'active' || b.status === 'stopping') {
+          await this.safeFinalizeBookingWithRefund(b, Number(b.energy || 0));
+        }
+      }
+    } catch (err) {
+      this.logger.error?.('[STATUS RECONCILIATION ERROR]', err);
+    }
+  }
+
+  registerEventListeners() {
+    if (this._listenersRegistered) return;
+    this._listenersRegistered = true;
+    this._disconnectTimers = this._disconnectTimers || new Map();
+
+    liveSessionEmitter.on('session_start', async (payload) => {
+      try {
+        const sid = String(payload?.sessionId || '');
+        if (!sid) return;
+        const b = await this.models.Booking.findByPk(sid).catch(() => null);
+        if (!b?.userId) return;
+        sendPushNotification(b.userId, {
+          title: 'Charging Started Alert',
+          body: `Your charging session has started at ${payload.stationId || 'the station'}.`,
+          data: { type: 'live_charging_start', sessionId: sid, bookingId: sid },
+        }).catch(() => {});
+      } catch (err) {
+        this.logger.error?.('[PUSH] Error sending session start push:', err);
+      }
+    });
+
+    liveSessionEmitter.on('session_end', async (payload) => {
+      try {
+        const sid = String(payload?.sessionId || '');
+        if (!sid) return;
+        const b = await this.models.Booking.findByPk(sid).catch(() => null);
+        if (!b?.userId) return;
+        const totalEnergyKw = Number(payload?.finalEnergy || 0).toFixed(2);
+        const pushMsg = `Your Charging session is completed. Total energy: ${totalEnergyKw} kWh.`;
+        if (this.models.EvNotification) {
+          await this.models.EvNotification.create({
+            id: crypto.randomUUID(),
+            userId: b.userId,
+            type: 'charging_complete',
+            title: 'Charging Complete Alert',
+            message: pushMsg,
+            isRead: false,
+            actionLabel: 'View Summary',
+            actionRef: sid,
+          }).catch(() => {});
+        }
+        sendPushNotification(b.userId, {
+          title: 'Charging Complete ⚡',
+          body: pushMsg,
+          data: { type: 'live_charging_end', sessionId: sid, bookingId: sid, event: 'charging_complete' },
+        }).catch(() => {});
+      } catch (err) {
+        this.logger.error?.('[PUSH] Error sending session end push:', err);
+      }
+    });
+
+    liveSessionEmitter.on('charger_disconnected', (payload) => {
+      const stationId = payload?.stationId;
+      if (!stationId) return;
+      if (this._disconnectTimers.has(stationId)) {
+        clearTimeout(this._disconnectTimers.get(stationId));
+      }
+      this.logger.info?.(`[AUTO-STOP-GRACE] Charger ${stationId} disconnected. Starting 60s grace timer before auto-stop.`);
+      const timer = setTimeout(async () => {
+        this._disconnectTimers.delete(stationId);
+        try {
+          const cs = await queryOne(
+            `SELECT "isOnline", "latestOcppMessageTimestamp" FROM "ChargingStations" WHERE "ocppConnectionName" = $1 LIMIT 1`,
+            [stationId],
+          ).catch(() => null);
+          if (cs && cs.isOnline !== false && cs.latestOcppMessageTimestamp) {
+            const age = Date.now() - new Date(cs.latestOcppMessageTimestamp).getTime();
+            if (age < 60000) return;
+          }
+          const activeBookings = await queryAll(
+            `SELECT * FROM "Bookings" WHERE "status" = 'active' AND ("stationId" = $1 OR "chargerId" = $1)`,
+            [stationId],
+          ).catch(() => []);
+          for (const ab of activeBookings) {
+            this.logger.warn?.(`[AUTO-STOP] Charger ${stationId} stayed disconnected for >60s. Auto-stopping session ${ab.id}.`);
+            await this.safeFinalizeBookingWithRefund(ab.id, Number(ab.energy || 0));
+          }
+        } catch (err) {
+          this.logger.error?.('[AUTO-STOP] Error in charger_disconnected timer callback:', err);
+        }
+      }, 60000);
+      timer.unref?.();
+      this._disconnectTimers.set(stationId, timer);
+    });
+
+    liveSessionEmitter.on('charger_connected', (payload) => {
+      const stationId = payload?.stationId;
+      if (stationId && this._disconnectTimers.has(stationId)) {
+        clearTimeout(this._disconnectTimers.get(stationId));
+        this._disconnectTimers.delete(stationId);
+        this.logger.info?.(`[AUTO-STOP-GRACE] Charger ${stationId} reconnected within 60s. Cancelled auto-stop grace timer.`);
+      }
+    });
   }
 }
 

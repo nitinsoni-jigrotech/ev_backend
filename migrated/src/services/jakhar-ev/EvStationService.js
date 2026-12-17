@@ -383,16 +383,22 @@ export function calculateSessionMetrics(booking, station = null) {
 
   return {
     totalPaidAmount,
+    amountPaid: totalPaidAmount,
     ratePerKwh,
     powerRatingKw,
     unitsConsumed,
     unitsEntitled: Number(unitsEntitled.toFixed(2)),
+    energyBudget: Number(unitsEntitled.toFixed(2)),
     unitsRemaining: Number(unitsRemaining.toFixed(2)),
     timeRemainingMin,
     costConsumedSoFar,
     percentComplete,
     elapsedSecs,
     elapsedMins,
+    chargingTimeSecs: elapsedSecs,
+    chargingTimeMins: elapsedMins,
+    durationMins: elapsedMins,
+    durationSecs: elapsedSecs,
     chargingTimeFormatted,
   };
 }

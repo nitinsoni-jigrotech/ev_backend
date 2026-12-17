@@ -459,7 +459,7 @@ describe('services/core-ocpp module', () => {
 
     await reportingMod.handle({
       action: OCPP_CallAction.SecurityEventNotification,
-      protocol: OCPPVersion.OCPP1_6,
+      protocol: OCPPVersion.OCPP2_0_1,
       state: 1,
       origin: 'cs',
       context: { tenantId: 1, ocppConnectionName: 'CP001', correlationId: 'sec-1', timestamp: new Date().toISOString() },
