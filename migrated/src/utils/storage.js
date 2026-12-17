@@ -28,9 +28,9 @@ export class LocalStorage {
     }
   }
 
-  async deleteFile(id) {
+  async deleteFile(id, options = undefined) {
     const fullPath = path.isAbsolute(id) ? id : path.resolve(this.defaultFilePath, id);
-    await fs.unlink(fullPath).catch(() => {});
+    await fs.rm(fullPath, options || { force: true }).catch(() => {});
   }
 
   async exists(id) {
@@ -81,6 +81,12 @@ export class S3Storage {
     for await (const chunk of res.Body) chunks.push(chunk);
     return Buffer.concat(chunks);
   }
+
+  async deleteFile(_id, _options) {}
+
+  async exists(_id) {
+    return false;
+  }
 }
 
 export class GcpCloudStorage {
@@ -102,5 +108,11 @@ export class GcpCloudStorage {
   async getFile(id) {
     const [data] = await this.storage.bucket(this.bucketName).file(id).download();
     return data;
+  }
+
+  async deleteFile(_id, _options) {}
+
+  async exists(_id) {
+    return false;
   }
 }

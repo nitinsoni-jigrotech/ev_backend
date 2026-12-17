@@ -281,11 +281,32 @@ export function buildCheckAppVersionResult(config, platform, currentVersion) {
 }
 
 export class TotpUtil {
+  static _parseSecret(secret) {
+    if (secret.length > 0 && secret.length % 2 === 0 && /^[0-9a-fA-F]+$/.test(secret)) {
+      return Buffer.from(secret, 'hex');
+    }
+    return Buffer.from(secret, 'utf8');
+  }
+
+  static generate(secret, timestamp = Date.now()) {
+    const counter = BigInt(Math.floor(timestamp / 1000 / 30));
+    const buf = Buffer.alloc(8);
+    buf.writeBigUInt64BE(counter);
+    const hmac = crypto.createHmac('sha1', TotpUtil._parseSecret(secret)).update(buf).digest();
+    const dynOffset = hmac[hmac.length - 1] & 0x0f;
+    const codeNum =
+      ((hmac[dynOffset] & 0x7f) << 24) |
+      ((hmac[dynOffset + 1] & 0xff) << 16) |
+      ((hmac[dynOffset + 2] & 0xff) << 8) |
+      (hmac[dynOffset + 3] & 0xff);
+    return String(codeNum % 1000000).padStart(6, '0');
+  }
+
   static validate(secret, token, windowSteps = 1) {
     if (!secret || !token || !/^\d{6}$/.test(String(token))) return false;
     const step = 30;
     const nowStep = Math.floor(Date.now() / 1000 / step);
-    const keyBuf = Buffer.from(secret, 'utf8');
+    const keyBuf = TotpUtil._parseSecret(String(secret));
     for (let offset = -windowSteps; offset <= windowSteps; offset++) {
       const counter = BigInt(nowStep + offset);
       const buf = Buffer.alloc(8);
@@ -305,6 +326,10 @@ export class TotpUtil {
 }
 
 export class ViesVatProvider {
+  constructor(logger = console) {
+    this._logger = logger;
+  }
+
   async validateVatNumber(countryCode, vatNumber) {
     const res = await fetch('https://ec.europa.eu/taxation_customs/vies/rest-api/check-vat-number', {
       method: 'POST',
@@ -313,6 +338,59 @@ export class ViesVatProvider {
     });
     if (!res.ok) return { valid: false };
     return res.json();
+  }
+
+  async getVat(vatNumber) {
+    const raw = String(vatNumber || '');
+    const countryCode = raw.slice(0, 2).toUpperCase();
+    const number = raw.slice(2);
+    if (!/^[A-Z]{2}$/.test(countryCode)) {
+      this._logger?.warn?.(`VAT number "${raw}" does not start with a valid 2-letter country code`);
+      return null;
+    }
+    try {
+      const res = await fetch('https://ec.europa.eu/taxation_customs/vies/rest-api/check-vat-number', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ countryCode, vatNumber: number }),
+      });
+      if (!res.ok) {
+        this._logger?.error?.(`VIES request failed with HTTP ${res.status} for VAT ${raw}`);
+        return null;
+      }
+      const body = await res.json();
+      if (body && 'actionSucceed' in body) {
+        const errCode = body.errorWrappers?.[0]?.error ?? 'UNKNOWN';
+        this._logger?.warn?.(`VIES returned error "${errCode}" for VAT ${raw}`);
+        return undefined;
+      }
+      if (!body?.valid) {
+        return null;
+      }
+      return ViesVatProvider._toAddressType(body);
+    } catch (error) {
+      this._logger?.error?.(`VIES request error for VAT ${raw}:`, error);
+      return null;
+    }
+  }
+
+  static _toAddressType(data) {
+    const lines = String(data.address || '')
+      .split('\n')
+      .map((l) => l.trim())
+      .filter(Boolean);
+    const lastLine = lines[lines.length - 1] ?? '';
+    const match = lastLine.match(/^(\d[\d\s-]{2,9})\s+(.+)$/);
+    const postalCode = match ? match[1].trim() : undefined;
+    const city = match ? match[2].trim() : lastLine;
+    return {
+      name: data.name,
+      address1: lines[0] ?? '',
+      address2: lines.length > 2 ? lines.slice(1, -1).join(', ') : undefined,
+      city,
+      postalCode,
+      country: data.countryCode,
+    };
   }
 }
 

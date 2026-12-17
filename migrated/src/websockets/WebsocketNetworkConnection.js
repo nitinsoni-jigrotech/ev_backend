@@ -127,15 +127,18 @@ export class WebsocketNetworkConnection {
 
     if (!clientConnection) {
       const msg = `Cannot identify client connection for ${identifier}`;
+      this._logger.warn?.(`[OCPP WS OFFLINE] charger not connected: ${identifier} (no active Connections cache entry)`);
       this._identifierConnections.get(identifier)?.terminate();
       throw new Error(msg);
     }
 
     const ws = this._identifierConnections.get(identifier);
     if (!ws) {
+      this._logger.warn?.(`[OCPP WS OFFLINE] charger not connected: ${identifier} (no open socket handle)`);
       throw new Error(`Websocket connection not found for ${identifier}`);
     }
     if (ws.readyState !== WebSocket.OPEN) {
+      this._logger.warn?.(`[OCPP WS OFFLINE] charger not connected: ${identifier} (socket readyState=${ws.readyState})`);
       ws.terminate();
       throw new Error(`Websocket connection is not ready - ${identifier}`);
     }
@@ -210,16 +213,23 @@ export class WebsocketNetworkConnection {
       if (protocols.has(forceProtocol) && wsServerProtocols.includes(forceProtocol)) {
         return forceProtocol;
       }
+      this._logger.warn?.(
+        `Protocol mismatch: requested=[${Array.from(protocols || []).join(',')}] expected=${forceProtocol}`,
+      );
       return false;
     }
     for (const proto of wsServerProtocols) {
       if (protocols.has(proto)) return proto;
     }
+    this._logger.warn?.(
+      `Protocol mismatch: requested=[${Array.from(protocols || []).join(',')}] supported=[${wsServerProtocols.join(',')}]`,
+    );
     return false;
   }
 
   async _upgradeRequest(req, socket, head, wss, wsConfig) {
     if (this._connectionManager && !this._connectionManager.isConnected()) {
+      this._logger.warn?.(`Rejecting connection for ${getClientIdFromUrl(req.url)}: RabbitMQ broker disconnected`);
       this._terminateConnectionServiceUnavailable(socket);
       return;
     }
@@ -230,6 +240,9 @@ export class WebsocketNetworkConnection {
         : wsConfig.tenantId;
 
       if (resolvedTenantId === undefined) {
+        this._logger.warn?.(
+          `[OCPP AUTH ERROR] tenant/identifier mismatch for ${req.url}: no valid tenant path provided`,
+        );
         throw new UpgradeAuthenticationError(
           'Tenant resolution failed: no valid tenant path provided',
         );
@@ -254,12 +267,17 @@ export class WebsocketNetworkConnection {
       } else {
         this._terminateConnectionInternalError(socket);
       }
-      this._logger.warn?.('Connection upgrade failed', error?.message || error);
+      this._logger.warn?.(
+        `Rejecting connection for ${getClientIdFromUrl(req.url)}: ${error?.message || error}`,
+      );
     }
   }
 
   async _onConnection(ws, wsConfig, pingInterval, req) {
     if (!ws.protocol) {
+      this._logger.warn?.(
+        `Rejecting connection for ${getClientIdFromUrl(req.url)}: Protocol not specified`,
+      );
       ws.close(1002, 'Protocol not specified');
       return;
     }
@@ -274,6 +292,9 @@ export class WebsocketNetworkConnection {
     if (checker) {
       const exists = await checker(tenantId, ocppConnectionName);
       if (!exists && !wsConfig.allowUnknownChargingStations) {
+        this._logger.warn?.(
+          `Rejecting connection for ${ocppConnectionName} (tenant=${tenantId}): Unknown charging station`,
+        );
         ws.close(1011, 'Unknown charging station');
         return;
       }
@@ -355,6 +376,8 @@ export class WebsocketNetworkConnection {
 
       this._registerWebsocketEvents(identifier, ws, pingInterval);
       ws.resume?.();
+      this._logger.info?.(`Successfully connected new charging station ${identifier} (${ws.protocol})`);
+      this._logger.debug?.(`Client websocket connected: ${identifier}`);
     } catch (err) {
       this._logger.error?.(`Failed setting up WS connection for ${identifier}:`, err);
       ws.close(1011, `Failed to subscribe to message broker for ${identifier}`);
@@ -400,7 +423,10 @@ export class WebsocketNetworkConnection {
     }
   }
 
-  async _handleWebsocketClose(identifier, _code, _reason) {
+  async _handleWebsocketClose(identifier, code, reason) {
+    this._logger.info?.(
+      `Connection closed for ${identifier} (code=${code ?? 'unknown'}, reason=${reason || 'none'})`,
+    );
     this._closeHandlers.delete(identifier);
     const timer = this._pingTimers.get(identifier);
     if (timer) {

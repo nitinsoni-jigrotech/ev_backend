@@ -5,6 +5,10 @@ export const CacheNamespace = Object.freeze({
   Transactions: 'Transactions',
   TenantPathMapping: 'TenantPathMapping',
   BootStatus: 'boot_status',
+  Other: 'other',
+  CentralSystem: 'csms',
+  ChargingStation: 'cs',
+  Protocol: 'prtcl',
   Default: 'default',
 });
 
@@ -77,18 +81,22 @@ export class MemoryCache {
   async onChange(key, timeoutSeconds, namespace) {
     const fullKey = this._key(key, namespace);
     let timer;
+    let handlerRef;
     return Promise.race([
       new Promise((resolve) => {
         if (!this._subscribers.has(fullKey)) this._subscribers.set(fullKey, new Set());
-        const handler = (val) => {
-          this._subscribers.get(fullKey)?.delete(handler);
+        handlerRef = (val) => {
+          this._subscribers.get(fullKey)?.delete(handlerRef);
           clearTimeout(timer);
           resolve(val);
         };
-        this._subscribers.get(fullKey).add(handler);
+        this._subscribers.get(fullKey).add(handlerRef);
       }),
       new Promise((resolve) => {
-        timer = setTimeout(() => resolve(null), timeoutSeconds * 1000);
+        timer = setTimeout(() => {
+          if (handlerRef) this._subscribers.get(fullKey)?.delete(handlerRef);
+          resolve(this.get(key, namespace));
+        }, timeoutSeconds * 1000);
         timer.unref?.();
       }),
     ]);
@@ -200,7 +208,9 @@ export class RedisCache {
           });
         }),
         new Promise((resolve) => {
-          timer = setTimeout(() => resolve(null), timeoutSeconds * 1000);
+          timer = setTimeout(() => {
+            this.get(key, namespace).then(resolve, () => resolve(null));
+          }, timeoutSeconds * 1000);
           timer.unref?.();
         }),
       ]);

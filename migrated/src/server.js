@@ -103,9 +103,9 @@ export class CitrineExpressServer {
       const clientOpts = redisCfg.url
         ? { url: redisCfg.url }
         : {
-            socket: { host: redisCfg.host, port: Number(redisCfg.port) },
-            ...(redisCfg.password ? { password: redisCfg.password } : {}),
-          };
+          socket: { host: redisCfg.host, port: Number(redisCfg.port) },
+          ...(redisCfg.password ? { password: redisCfg.password } : {}),
+        };
       this.cache = new RedisCache(clientOpts, this.logger);
     } else {
       this.cache = new MemoryCache();
@@ -139,6 +139,7 @@ export class CitrineExpressServer {
       this.repositories.locationRepository,
       this.systemConfig,
       this.logger,
+      this.repositories.authorizationRepository,
     );
 
     // Optional RabbitMQ connection
@@ -172,7 +173,7 @@ export class CitrineExpressServer {
       return {
         sendRequest: async () => ({ success: false, payload: 'Broker not connected' }),
         sendResponse: async () => ({ success: false, payload: 'Broker not connected' }),
-        shutdown: async () => {},
+        shutdown: async () => { },
       };
     };
 
@@ -181,10 +182,10 @@ export class CitrineExpressServer {
         return new RabbitMqReceiver(this.systemConfig, this.channelManager, this.logger);
       }
       return {
-        init: async () => {},
+        init: async () => { },
         subscribe: async () => true,
         unsubscribe: async () => true,
-        shutdown: async () => {},
+        shutdown: async () => { },
       };
     };
 
@@ -200,13 +201,14 @@ export class CitrineExpressServer {
       this.logger,
     );
 
+    const routerSender = createSender();
     this.router = new MessageRouterImpl(
       fullSystemConfig,
       this.cache,
-      createSender(),
+      routerSender,
       createHandler(),
       webhookDispatcher,
-      async () => {},
+      async () => { },
       this.logger,
       ocppValidator,
       this.repositories.locationRepository,
@@ -238,7 +240,17 @@ export class CitrineExpressServer {
       this.connectionManager,
       { deferStart: true },
     );
+    if (routerSender && 'onCallTimeout' in routerSender) {
+      routerSender.onCallTimeout = (ocppConnectionName, tenantId) =>
+        this.networkConnection?.disconnect(tenantId, ocppConnectionName).then(() => undefined);
+    }
     if (!this.options.deferWebsocketStart) {
+      const wsServers = this.systemConfig?.util?.networkConnection?.websocketServers || [];
+      for (const wsConfig of wsServers) {
+        await this.repositories.serverNetworkProfileRepository
+          ?.upsertServerNetworkProfile?.(wsConfig, this.systemConfig?.maxCallLengthSeconds || 30)
+          .catch(() => {});
+      }
       await this.networkConnection.start();
     }
 
@@ -391,7 +403,7 @@ export class CitrineExpressServer {
 
   async start() {
     await this.initialize();
-    const host = this.systemConfig?.centralSystem?.host || '0.0.0.0';
+    const host = '0.0.0.0';
     const port = Number(this.systemConfig?.centralSystem?.port ?? 8080);
 
     if (this.options.registerSignals !== false) {
@@ -459,7 +471,7 @@ export class CitrineExpressServer {
     this._signalHandlers = [];
 
     if (this.websockets?.shutdown) {
-      await this.websockets.shutdown().catch(() => {});
+      await this.websockets.shutdown().catch(() => { });
     }
 
     if (this.httpServer?.listening) {
@@ -467,23 +479,23 @@ export class CitrineExpressServer {
       await new Promise((resolve) => this.httpServer.close(() => resolve()));
     }
 
-    await this.networkConnection?.shutdown?.().catch(() => {});
-    await this.router?.shutdown?.().catch(() => {});
+    await this.networkConnection?.shutdown?.().catch(() => { });
+    await this.router?.shutdown?.().catch(() => { });
 
     for (const mod of Object.values(this.ocppModules || {})) {
       if (mod !== this.router && typeof mod?.shutdown === 'function') {
-        await mod.shutdown().catch(() => {});
+        await mod.shutdown().catch(() => { });
       }
     }
 
-    await this.channelManager?.closeAll?.().catch(() => {});
-    await this.connectionManager?.close?.().catch(() => {});
+    await this.channelManager?.closeAll?.().catch(() => { });
+    await this.connectionManager?.close?.().catch(() => { });
 
     if (typeof this.cache?.disconnect === 'function') {
-      await this.cache.disconnect().catch(() => {});
+      await this.cache.disconnect().catch(() => { });
     }
 
-    await closeDbPool().catch(() => {});
+    await closeDbPool().catch(() => { });
     clearTimeout(forceTimer);
     this.logger?.info?.('Shutdown complete');
   }

@@ -1,4 +1,5 @@
 import { CacheNamespace } from '../utils/cache.js';
+import { queryOne, hasDbPool } from '../db/index.js';
 import { createIdentifier } from '../services/core-ocpp/base.js';
 import { CryptoUtils } from '../utils/crypto.js';
 
@@ -137,15 +138,56 @@ export class NetworkProfileFilter extends AuthenticatorFilter {
       })
       .catch(() => []);
 
-    if (!rows || !rows[0] || !rows[0].value || String(rows[0].value).trim() === '') {
+    const configStr = rows?.[0]?.value;
+    if (!configStr || String(configStr).trim() === '') {
+      this._logger?.warn?.('Has no configuration slots configured');
       return true;
     }
 
-    const slots = String(rows[0].value)
+    const slots = String(configStr)
       .split(',')
       .map((s) => parseInt(s.trim(), 10))
-      .filter((n) => !Number.isNaN(n));
-    return slots.length === 0 ? true : slots.includes(Number(securityProfile));
+      .filter((n) => {
+        if (Number.isNaN(n)) {
+          this._logger?.error?.(`NetworkConfigurationPriority elements must be integers: ${configStr}`);
+          return false;
+        }
+        return true;
+      });
+    if (slots.length === 0) return true;
+    if (!hasDbPool()) return slots.includes(Number(securityProfile));
+
+    let allowed = false;
+    for (const configurationSlot of slots) {
+      const mapping = await queryOne(
+        `SELECT csnp."websocketServerConfigId", snp."securityProfile"
+           FROM "ChargingStationNetworkProfiles" csnp
+           LEFT JOIN "ServerNetworkProfiles" snp ON snp."id" = csnp."websocketServerConfigId"
+          WHERE csnp."tenantId" = $1
+            AND csnp."ocppConnectionName" = $2
+            AND csnp."configurationSlot" = $3
+          LIMIT 1`,
+        [tenantId, identifier, configurationSlot],
+      ).catch(() => null);
+      if (mapping) {
+        if (
+          mapping.securityProfile !== null &&
+          mapping.securityProfile !== undefined &&
+          Number(securityProfile) >= Number(mapping.securityProfile)
+        ) {
+          allowed = true;
+        }
+      } else {
+        this._logger?.warn?.('Unknown configuration slot; skipping security profile network profile check.');
+        allowed = true;
+      }
+    }
+    if (!allowed) {
+      this._logger?.warn?.(
+        `Station ${identifier} unable to connect with security profile ${securityProfile}`,
+      );
+    }
+    return allowed;
   }
 }
 

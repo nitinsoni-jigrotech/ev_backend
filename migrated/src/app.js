@@ -44,14 +44,24 @@ export async function reconcileOrphanedSessionsOnStartup({ models, logger = cons
       const ageSeconds = Math.round((now - startTimeMs) / 1000);
 
       if (b.status === 'starting' && ageSeconds > 120) {
-        if (container?.evBookingService?.cancelBooking) {
+        if (container?.evBookingService?.safeCancelAndRefundBooking) {
+          await container.evBookingService
+            .safeCancelAndRefundBooking(b.id, 'Startup self-healing reconciliation (starting > 120s)')
+            .catch((err) => logger.warn?.('[STARTUP SELF-HEALING] safeCancelAndRefundBooking warning:', err?.message));
+          reconciled += 1;
+        } else if (container?.evBookingService?.cancelBooking) {
           await container.evBookingService
             .cancelBooking(b.id, b.userId, null)
             .catch((err) => logger.warn?.('[STARTUP SELF-HEALING] cancelBooking warning:', err?.message));
           reconciled += 1;
         }
       } else if (b.status === 'stopping' || (b.status === 'active' && ageSeconds > 300)) {
-        if (container?.evBookingService?.stopCharging) {
+        if (container?.evBookingService?.safeFinalizeBookingWithRefund) {
+          await container.evBookingService
+            .safeFinalizeBookingWithRefund(b.id, Number(b.energy || 0))
+            .catch((err) => logger.warn?.('[STARTUP SELF-HEALING] safeFinalizeBookingWithRefund warning:', err?.message));
+          reconciled += 1;
+        } else if (container?.evBookingService?.stopCharging) {
           await container.evBookingService
             .stopCharging(b.id, b.userId, { reason: 'Startup self-healing reconciliation' }, null)
             .catch((err) => logger.warn?.('[STARTUP SELF-HEALING] stopCharging warning:', err?.message));

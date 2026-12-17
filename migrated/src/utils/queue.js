@@ -143,6 +143,7 @@ export class RabbitMqSender {
     this._connectionManager = connectionManager;
     this._channelManager = channelManager;
     this._logger = logger;
+    this._assertedChannels = new WeakSet();
   }
 
   async sendRequest(message, payload) {
@@ -156,9 +157,15 @@ export class RabbitMqSender {
   async send(message, payload, stateOverride) {
     const ch = await this._channelManager.getChannel('sender');
     if (!ch) {
+      this._logger.error?.(
+        `[OCPP RMQ ERROR] RabbitMQ channel unavailable for action=${message?.action || 'unknown'} station=${message?.context?.ocppConnectionName || 'unknown'}`,
+      );
       return { success: false, payload: 'RabbitMQ channel unavailable' };
     }
-    await ch.assertExchange(this._exchange, 'headers', { durable: false });
+    if (!this._assertedChannels.has(ch)) {
+      await ch.assertExchange(this._exchange, 'headers', { durable: false });
+      this._assertedChannels.add(ch);
+    }
 
     const finalMsg = {
       ...message,
@@ -176,8 +183,12 @@ export class RabbitMqSender {
     };
 
     const buf = Buffer.from(JSON.stringify(finalMsg), 'utf8');
-    const published = ch.publish(this._exchange, '', buf, { headers });
-    return { success: Boolean(published), payload: finalMsg };
+    const published = ch.publish(this._exchange, '', buf, {
+      contentEncoding: 'utf-8',
+      contentType: 'application/json',
+      headers,
+    });
+    return { success: Boolean(published) };
   }
 
   async shutdown() {}
@@ -190,6 +201,7 @@ export class BrokerAwareMessageSender {
     this._maxCallLengthSeconds = maxCallLengthSeconds;
     this._logger = logger;
     this._buffer = [];
+    this._callTimeouts = new Map();
     this.onCallTimeout = null;
 
     this._connectionManager.on('connected', () => {
@@ -216,12 +228,21 @@ export class BrokerAwareMessageSender {
     if (effectiveState === 1) {
       const connName = message?.context?.ocppConnectionName;
       const tenantId = message?.context?.tenantId ?? 1;
+      const timeoutKey = `${tenantId}:${connName}`;
+      if (this._callTimeouts.has(timeoutKey)) {
+        clearTimeout(this._callTimeouts.get(timeoutKey));
+        this._callTimeouts.delete(timeoutKey);
+      }
       const timer = setTimeout(() => {
+        this._callTimeouts.delete(timeoutKey);
         if (typeof this.onCallTimeout === 'function' && connName) {
           this.onCallTimeout(connName, tenantId).catch(() => {});
         }
       }, this._maxCallLengthSeconds * 1000);
       timer.unref?.();
+      if (connName) {
+        this._callTimeouts.set(timeoutKey, timer);
+      }
       return { success: true };
     }
 
@@ -237,6 +258,10 @@ export class BrokerAwareMessageSender {
   }
 
   async shutdown() {
+    for (const timer of this._callTimeouts.values()) {
+      clearTimeout(timer);
+    }
+    this._callTimeouts.clear();
     await this._inner.shutdown();
   }
 }
@@ -254,6 +279,24 @@ export class RabbitMqReceiver {
     this._consumedQueues = new Map();
     this._queueLocks = new Map();
     this._trackedChannel = null;
+
+    this._channelManager?._connectionManager?.on?.('connected', () => {
+      if (this._subscriptions.length > 0) {
+        this._reestablishSubscriptions().catch((err) => {
+          this._logger.error?.('Failed to re-establish RabbitMQ subscriptions:', err);
+        });
+      }
+    });
+  }
+
+  async _reestablishSubscriptions() {
+    const subs = [...this._subscriptions];
+    this._subscriptions = [];
+    this._routerQueue = null;
+    this._consumedQueues.clear();
+    for (const sub of subs) {
+      await this.subscribe(sub.identifier, sub.actions, sub.filter);
+    }
   }
 
   get module() {
