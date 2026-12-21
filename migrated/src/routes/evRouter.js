@@ -329,19 +329,35 @@ export function createEvRouter(container) {
     '/data/ev/charger/:chargerId/clear-cache',
     asyncHandler(async (req, res) => {
       const chargerId = req.params.chargerId;
+      if (!chargerId) return res.status(400).json(GlobalResponse.error('chargerId is required', 400));
       const errMsg = await evBookingService._verifyChargerConnected({ chargerId });
       if (errMsg) return res.status(400).json(GlobalResponse.error(`Cannot clear cache: ${errMsg}`, 400));
       const ocppName = await evBookingService._resolveOcppConnectionName({ chargerId });
-      if (!ocppName) return res.status(400).json(GlobalResponse.error('Charger is not connected', 400));
+      if (!ocppName) return res.status(400).json(GlobalResponse.error('Cannot clear cache: Charger is not connected', 400));
+
+      let ocppVersion = OCPPVersion.OCPP2_0_1;
+      let confirmation = null;
       if (evBookingService.ocppSender?.sendCall) {
         try {
           const target = await evBookingService.resolveOcppTarget({ chargerId });
-          await evBookingService.sendChargingCommand(target, OCPP_CallAction.ClearCache, {});
+          const proto = target?.protocol;
+          ocppVersion = (proto === OCPPVersion.OCPP1_6 || String(proto).includes('1.6'))
+            ? OCPPVersion.OCPP1_6
+            : OCPPVersion.OCPP2_0_1;
+          confirmation = await evBookingService.sendChargingCommand(target, OCPP_CallAction.ClearCache, {});
         } catch (error) {
-          return res.status(400).json(GlobalResponse.error(error.message, 400));
+          confirmation = { success: false, error: String(error?.message || error) };
         }
       }
-      return res.json(GlobalResponse.success('ClearCache command dispatched', { chargerId, ocppConnectionName: ocppName }));
+      if (confirmation && confirmation.success === false) {
+        return res.status(502).json(GlobalResponse.error(`Charger did not accept ClearCache: ${confirmation.error ?? 'unknown error'}`, 502));
+      }
+      return res.json(GlobalResponse.success('ClearCache command dispatched to charger', {
+        chargerId,
+        ocppConnectionName: ocppName,
+        ocppVersion,
+        confirmation,
+      }));
     }),
   );
 
