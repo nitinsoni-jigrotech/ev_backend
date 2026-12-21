@@ -858,47 +858,53 @@ export async function dispatchOcppAction({
 
   if (isV2 && moduleKey === 'reporting') {
     if (action === OCPP_CallAction.GetReport) {
-      const id = identifiers[0];
-      const maxBytes = await getMaxBytes(mod, 'DeviceDataCtrlr', OCPP_CallAction.GetReport, tenantId, id);
-      if (maxBytes && getSizeOfRequest(body) > maxBytes) {
-        return { success: false, payload: `The request is too big. The max size is ${maxBytes} bytes.` };
-      }
-      const componentVariables = body.componentVariable;
-      // Preserve Old TypeError when componentVariable is undefined + single-object return shape
-      if (componentVariables.length === 0) {
-        return mod.sendCall(id, tenantId, protocol, action, body, callbackUrl);
-      }
-      const itemsPerMessage = await getItemsPerMessage(mod, 'DeviceDataCtrlr', OCPP_CallAction.GetReport, tenantId, id, componentVariables.length);
-      const confirmations = [];
-      for (const [idx, batch] of getBatches(componentVariables, itemsPerMessage)) {
-        try {
-          const r = await mod.sendCall(id, tenantId, protocol, action, { ...body, componentVariable: batch }, callbackUrl);
-          confirmations.push({ success: r.success, batch: `[${idx}:${idx + batch.length}]`, message: `${r.payload}` });
-        } catch (error) {
-          confirmations.push({ success: false, batch: `[${idx}:${idx + batch.length}]`, message: `${error}` });
+      const results = [];
+      for (const id of identifiers) {
+        const maxBytes = await getMaxBytes(mod, 'DeviceDataCtrlr', OCPP_CallAction.GetReport, tenantId, id);
+        if (maxBytes && getSizeOfRequest(body) > maxBytes) {
+          results.push({ success: false, payload: `The request is too big. The max size is ${maxBytes} bytes.` });
+          continue;
         }
+        const componentVariables = Array.isArray(body.componentVariable) ? body.componentVariable : [];
+        if (componentVariables.length === 0) {
+          results.push(await mod.sendCall(id, tenantId, protocol, action, body, callbackUrl));
+          continue;
+        }
+        const itemsPerMessage = await getItemsPerMessage(mod, 'DeviceDataCtrlr', OCPP_CallAction.GetReport, tenantId, id, componentVariables.length);
+        const confirmations = [];
+        for (const [idx, batch] of getBatches(componentVariables, itemsPerMessage)) {
+          try {
+            const r = await mod.sendCall(id, tenantId, protocol, action, { ...body, componentVariable: batch }, callbackUrl);
+            confirmations.push({ success: r.success, batch: `[${idx}:${idx + batch.length}]`, message: `${r.payload}` });
+          } catch (error) {
+            confirmations.push({ success: false, batch: `[${idx}:${idx + batch.length}]`, message: `${error}` });
+          }
+        }
+        results.push({ success: true, payload: confirmations });
       }
-      return { success: true, payload: confirmations };
+      return results.length === 1 ? results[0] : results;
     }
     if (action === OCPP_CallAction.GetMonitoringReport) {
-      const id = identifiers[0];
-      const componentVariable = body.componentVariable;
-      const monitoringCriteria = body.monitoringCriteria;
-      // Preserve Old TypeError when arrays are undefined + single-object return shape
-      if (componentVariable.length === 0 && monitoringCriteria.length === 0) {
-        return mod.sendCall(id, tenantId, protocol, action, body, callbackUrl);
-      }
-      const itemsPerMessage = await getItemsPerMessage(mod, 'DeviceDataCtrlr', OCPP_CallAction.GetReport, tenantId, id, componentVariable.length);
-      const confirmations = [];
-      for (const [idx, batch] of getBatches(componentVariable, itemsPerMessage)) {
-        try {
-          const r = await mod.sendCall(id, tenantId, protocol, action, { ...body, componentVariable: batch }, callbackUrl);
-          confirmations.push({ success: r.success, batch: `[${idx}:${idx + batch.length}]`, message: `${r.payload}` });
-        } catch (error) {
-          confirmations.push({ success: false, batch: `[${idx}:${idx + batch.length}]`, message: `${error}` });
+      const results = [];
+      for (const id of identifiers) {
+        const componentVariable = Array.isArray(body.componentVariable) ? body.componentVariable : [];
+        if (componentVariable.length === 0) {
+          results.push(await mod.sendCall(id, tenantId, protocol, action, body, callbackUrl));
+          continue;
         }
+        const itemsPerMessage = await getItemsPerMessage(mod, 'DeviceDataCtrlr', OCPP_CallAction.GetReport, tenantId, id, componentVariable.length);
+        const confirmations = [];
+        for (const [idx, batch] of getBatches(componentVariable, itemsPerMessage)) {
+          try {
+            const r = await mod.sendCall(id, tenantId, protocol, action, { ...body, componentVariable: batch }, callbackUrl);
+            confirmations.push({ success: r.success, batch: `[${idx}:${idx + batch.length}]`, message: `${r.payload}` });
+          } catch (error) {
+            confirmations.push({ success: false, batch: `[${idx}:${idx + batch.length}]`, message: `${error}` });
+          }
+        }
+        results.push({ success: true, payload: confirmations });
       }
-      return { success: true, payload: confirmations };
+      return results.length === 1 ? results[0] : results;
     }
   }
 
