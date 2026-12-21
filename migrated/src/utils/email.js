@@ -1,4 +1,5 @@
 import nodemailer from 'nodemailer';
+import { getBrandConfig } from '../config/brandConfig.js';
 import {
   getOtpVerificationTemplate,
   getMpinUpdatedTemplate,
@@ -19,7 +20,7 @@ export async function sendEmailCustom(to, subject, html, fromEmail) {
   const emailUser = process.env.EMAIL_USER;
   const emailPass = (process.env.EMAIL_PASS || '').replace(/\s+/g, '');
   const emailFrom = fromEmail || process.env.EMAIL_FROM || emailUser;
-  const emailFromName = process.env.EMAIL_FROM_NAME || "Jakhar's Power Point";
+  const emailFromName = getBrandConfig().emailFromName;
 
   if (!emailUser || !emailPass) {
     const err = new Error('EMAIL_USER and EMAIL_PASS environment variables are required to send email.');
@@ -51,7 +52,7 @@ export async function sendInvoiceEmail(to, invoiceData) {
   try {
     await sendEmailCustom(
       to,
-      `Invoice ${invoiceData?.invoiceNo || invoiceData?.invoiceNumber || ''} from Jakhar's Power Point`,
+      `Invoice ${invoiceData?.invoiceNo || invoiceData?.invoiceNumber || ''} from ${getBrandConfig().brandName}`,
       html,
     );
   } catch (err) {

@@ -1,8 +1,9 @@
 import crypto from 'node:crypto';
+import { getBrandConfig } from '../../config/brandConfig.js';
 import { query, queryOne, withTransaction } from '../../db/index.js';
 import { createJakharModels } from '../../models/index.js';
 import { sendInvoiceEmail } from '../../utils/email.js';
-import { DEFAULT_JAKHAR_LOGO, renderInvoiceHtml } from './invoiceTemplate.js';
+import { DEFAULT_BRAND_LOGO, renderInvoiceHtml } from './invoiceTemplate.js';
 import { generateInvoicePdf } from './pdfGenerator.js';
 
 export class InvoiceError extends Error {
@@ -207,9 +208,9 @@ export class InvoiceService {
           gstin: user.gstin || 'N/A',
         },
         billedBy: {
-          name: "JAKHAR'S POWER POINT",
-          gstin: '08AAHCJ4532A1ZX',
-          address: '3/5 A, Indra Nagar Yojna, Kudi, Bhagtasni, Jodhpur, Rajasthan - 342005',
+          name: getBrandConfig().legalName,
+          gstin: getBrandConfig().gstin,
+          address: getBrandConfig().address,
         },
         stationInfo: {
           name: station?.name || 'Charging Station',
@@ -324,13 +325,13 @@ export class InvoiceService {
         clientGstin: user?.gstin || 'N/A',
       },
       companyDetails: {
-        companyName: "JAKHAR'S POWER POINT",
-        companyGstin: '08AAHCJ4532A1ZX',
-        companyLogo: 'https://api.jakharspowerpoint.com/assets/logo.png',
-        companyAddress: '3/5 A, Indra Nagar Yojna, Kudi, Bhagtasni, Jodhpur, Rajasthan - 342005',
-        website: 'www.jakharspowerpoint.com',
-        email: 'info@jakharspowerpoint.com',
-        phone: '+91 9216075705',
+        companyName: getBrandConfig().legalName,
+        companyGstin: getBrandConfig().gstin,
+        companyLogo: getBrandConfig().logoUrl,
+        companyAddress: getBrandConfig().address,
+        website: getBrandConfig().websiteUrl,
+        email: getBrandConfig().supportEmail,
+        phone: getBrandConfig().supportPhone,
       },
       stationDetails: {
         stationId: station?.id || invoice.stationId || 'N/A',
@@ -429,22 +430,23 @@ export class InvoiceService {
       amount: item.amount || 0,
     }));
 
+    const brand = getBrandConfig();
     // Source Bug #4 preserved 1:1: intra-state CGST/SGST hardcoded without IGST split
     const templateData = {
-      company_logo: DEFAULT_JAKHAR_LOGO,
-      company_name: "JAKHAR'S POWER POINT",
-      company_gstin: '08AAHCJ4532A1ZX',
-      company_address: '3/5 A, Indra Nagar Yojna, Kudi, Bhagtasni, Jodhpur, Rajasthan - 342005',
-      company_website: 'www.jakharspowerpoint.com',
-      company_support_email: 'info@jakharspowerpoint.com',
-      company_support_phone: '+91 9216075705',
+      company_logo: DEFAULT_BRAND_LOGO,
+      company_name: brand.legalName,
+      company_gstin: brand.gstin,
+      company_address: brand.address,
+      company_website: brand.websiteUrl,
+      company_support_email: brand.supportEmail,
+      company_support_phone: brand.supportPhone,
       invoice_no: formattedInvoiceNumber,
       invoice_date: issueDate,
       invoice_type: 'Service Invoice',
       customer_name: user?.name || user?.businessName || invoice.clientName || 'Customer',
       customer_email: user?.email || 'N/A',
       customer_phone: user?.mobile || user?.phone || 'N/A',
-      station_name: station?.name || invoice.businessName || 'Jakhar charger',
+      station_name: station?.name || invoice.businessName || brand.defaultStationLabel,
       connector_name: booking.connectorId ? `Connector ${booking.connectorId}` : 'Connector 1',
       vehicle_number: vehicleNumber,
       items: formattedItems.length > 0

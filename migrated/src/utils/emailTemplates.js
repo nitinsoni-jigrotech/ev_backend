@@ -1,11 +1,16 @@
+import { getBrandConfig } from '../config/brandConfig.js';
 import { escapeHtml } from './escape.js';
 
-export const getBaseTemplate = (contentHtml) => `<!DOCTYPE html>
+const escBrand = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+export const getBaseTemplate = (contentHtml) => {
+  const brand = getBrandConfig();
+  return `<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Jakhar's Power Point</title>
+  <title>${escBrand(brand.brandName)}</title>
   <style>
     body { margin: 0; padding: 0; font-family: Arial, sans-serif; background-color: #f4f4f4; color: #1a1a1a; }
     .container { max-width: 600px; margin: 20px auto; background: #fff; border-radius: 6px; border: 1px solid #eaeaea; overflow: hidden; }
@@ -19,14 +24,15 @@ export const getBaseTemplate = (contentHtml) => `<!DOCTYPE html>
   <div class="container">
     <div class="top-bar"></div>
     <div class="content">${contentHtml}</div>
-    <div class="footer">Jakhar's Power Point &mdash; Jigrotech Solutions</div>
+    <div class="footer">${escBrand(brand.footerText).replace(' — ', ' &mdash; ')}</div>
   </div>
 </body>
 </html>`;
+};
 
 export const getWelcomeEmailTemplate = (data = {}) =>
   getBaseTemplate(`
-    <h2>Welcome to Jakhar's Power Point, ${escapeHtml(data.name || 'User')}!</h2>
+    <h2>Welcome to ${escBrand(getBrandConfig().brandName)}, ${escapeHtml(data.name || 'User')}!</h2>
     <p>Your account has been created successfully.</p>
     ${data.email ? `<p>Email: <strong>${escapeHtml(data.email)}</strong></p>` : ''}
     ${data.role ? `<p>Role: <strong>${escapeHtml(data.role)}</strong></p>` : ''}
@@ -34,7 +40,7 @@ export const getWelcomeEmailTemplate = (data = {}) =>
 
 export const getSalesWelcomeEmailTemplate = (data = {}) =>
   getBaseTemplate(`
-    <h2>Welcome to Jakhar's Power Point CRM, ${escapeHtml(data.name || 'Partner')}!</h2>
+    <h2>Welcome to ${escBrand(getBrandConfig().brandName)} CRM, ${escapeHtml(data.name || 'Partner')}!</h2>
     <p>Your partner onboarding account is ready.</p>
     ${data.email ? `<p>Email: <strong>${escapeHtml(data.email)}</strong></p>` : ''}
   `);
@@ -108,7 +114,7 @@ export const getInvoiceEmailTemplate = (data = {}) => {
   return getBaseTemplate(`
     <h2>Tax Invoice ${invoiceNo}</h2>
     <p>Dear ${customerName},</p>
-    <p>Thank you for charging with Jakhar's Power Point.</p>
+    <p>Thank you for charging with ${escBrand(getBrandConfig().brandName)}.</p>
     ${itemsHtml ? `<table border="1" cellpadding="6" cellspacing="0" width="100%"><thead><tr><th>Description</th><th>Qty</th><th>Amount</th></tr></thead><tbody>${itemsHtml}</tbody></table>` : ''}
     <p><strong>Total Amount: ₹${totalAmount}</strong></p>
   `);

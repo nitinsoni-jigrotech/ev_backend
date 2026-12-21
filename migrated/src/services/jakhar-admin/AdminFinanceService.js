@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import PDFDocument from 'pdfkit';
 import { Op, query, queryOne, withTransaction } from '../../db/index.js';
 import { verifyJwtToken } from '../../middleware/authMiddleware.js';
+import { getBrandConfig } from '../../config/brandConfig.js';
 import { createJakharModels } from '../../models/index.js';
 import { GlobalResponse } from '../../utils/validation.js';
 import { sendPushNotification } from '../../utils/firebase.js';
@@ -2159,7 +2160,8 @@ export class AdminFinanceService {
     const clientEmail = user?.email || 'N/A';
     const clientMobile = user?.mobile || user?.phone || 'N/A';
 
-    const stationName = station?.name || invoice.businessName || 'Jakhar charger';
+    const brand = getBrandConfig();
+    const stationName = station?.name || invoice.businessName || brand.defaultStationLabel;
     const connectorName = b.connectorId ? `Connector ${b.connectorId}` : 'Connector 1';
 
     const durationHours = Math.floor((b.durationMinutes || 0) / 60);
@@ -2199,10 +2201,10 @@ export class AdminFinanceService {
 
       const drawFallbackLogo = () => {
         doc.circle(68, 75, 20).lineWidth(3).stroke('#5da70d');
-        doc.fillColor('#1c3d13').fontSize(16).font(getFont('Helvetica-Bold')).text('J', 63, 69);
-        doc.fillColor('#1c3d13').fontSize(18).font(getFont('Helvetica-Bold')).text("JAKHAR'S", 100, 60);
+        doc.fillColor('#1c3d13').fontSize(16).font(getFont('Helvetica-Bold')).text(brand.monogram, 63, 69);
+        doc.fillColor('#1c3d13').fontSize(18).font(getFont('Helvetica-Bold')).text(brand.legalName.split(' ')[0] || brand.legalName, 100, 60);
         doc.strokeColor('#5da70d').lineWidth(1).moveTo(100, 80).lineTo(220, 80).stroke();
-        doc.fillColor('#5da70d').fontSize(8).font(getFont('Helvetica-Bold')).text('POWER POINT', 130, 84);
+        doc.fillColor('#5da70d').fontSize(8).font(getFont('Helvetica-Bold')).text(brand.taglineSub, 130, 84);
       };
 
       const candidateLogoPaths = [
@@ -2257,11 +2259,11 @@ export class AdminFinanceService {
       doc.fillColor('#ffffff').fontSize(8).font(getFont('Helvetica-Bold')).text('b', col1X + 16, row2Y + 13);
       doc.fillColor('#5da70d').fontSize(10).font(getFont('Helvetica-Bold')).text('BILLED BY:', col1X + 32, row2Y + 13);
       doc.fillColor('#718096').fontSize(8.5).font(getFont('Helvetica-Bold')).text('Name', col1X + 12, row2Y + 32);
-      doc.fillColor('#1a202c').text(": JAKHAR'S POWER POINT", col1X + 60, row2Y + 32);
+      doc.fillColor('#1a202c').text(`: ${brand.legalName}`, col1X + 60, row2Y + 32);
       doc.fillColor('#718096').text('GSTIN', col1X + 12, row2Y + 44);
-      doc.fillColor('#1a202c').text(': 08AAHCJ4532A1ZX', col1X + 60, row2Y + 44);
+      doc.fillColor('#1a202c').text(`: ${brand.gstin}`, col1X + 60, row2Y + 44);
       doc.fillColor('#718096').text('Address', col1X + 12, row2Y + 56);
-      doc.fillColor('#1a202c').fontSize(7.5).text(': 3/5 A, Indra Nagar Yojna, Kudi, Jodhpur', col1X + 60, row2Y + 56, { width: 180 });
+      doc.fillColor('#1a202c').fontSize(7.5).text(`: ${brand.address.replace(/,\s*Bhagtasni,\s*Jodhpur,\s*Rajasthan\s*-\s*342005/i, ', Jodhpur')}`, col1X + 60, row2Y + 56, { width: 180 });
 
       doc.roundedRect(col2X, row2Y, cardW, cardH, 6).strokeColor('#e2e8f0').lineWidth(0.8).stroke();
       doc.circle(col2X + 18, row2Y + 18, 9).fill('#5da70d');
@@ -2307,17 +2309,17 @@ export class AdminFinanceService {
       doc.circle(48, totalsY + 6, 7).fill('#5da70d');
       doc.fillColor('#ffffff').fontSize(7).font(getFont('Helvetica-Bold')).text('w', 45, totalsY + 3);
       doc.fillColor('#2d3748').fontSize(8.5).font(getFont('Helvetica-Bold')).text('Website', 60, totalsY + 2);
-      doc.fillColor('#3182ce').fontSize(8).font(getFont('Helvetica')).text('www.jakharspowerpoint.com', 60, totalsY + 12);
+      doc.fillColor('#3182ce').fontSize(8).font(getFont('Helvetica')).text(brand.websiteUrl, 60, totalsY + 12);
 
       doc.circle(48, totalsY + 32, 7).fill('#5da70d');
       doc.fillColor('#ffffff').fontSize(7).font(getFont('Helvetica-Bold')).text('@', 44, totalsY + 29);
       doc.fillColor('#2d3748').fontSize(8.5).font(getFont('Helvetica-Bold')).text('Email', 60, totalsY + 28);
-      doc.fillColor('#3182ce').fontSize(8).font(getFont('Helvetica')).text('support@jakharspowerpoint.com', 60, totalsY + 38);
+      doc.fillColor('#3182ce').fontSize(8).font(getFont('Helvetica')).text(process.env.SUPPORT_EMAIL || 'support@jakharspowerpoint.com', 60, totalsY + 38);
 
       doc.circle(48, totalsY + 58, 7).fill('#5da70d');
       doc.fillColor('#ffffff').fontSize(7).font(getFont('Helvetica-Bold')).text('p', 45, totalsY + 55);
       doc.fillColor('#2d3748').fontSize(8.5).font(getFont('Helvetica-Bold')).text('Contact Number', 60, totalsY + 54);
-      doc.fillColor('#2d3748').fontSize(8).font(getFont('Helvetica')).text('+91 9216075705', 60, totalsY + 64);
+      doc.fillColor('#2d3748').fontSize(8).font(getFont('Helvetica')).text(brand.supportPhone, 60, totalsY + 64);
 
       const subTotal = isCancelled ? 0 : Number(invoice.subTotal || 0);
       const gstPercent = Number(invoice.gstPercent || 18);

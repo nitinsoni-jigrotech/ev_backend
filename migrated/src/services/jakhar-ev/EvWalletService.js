@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import { isElevatedRole, isOwnershipChecksEnabled } from '../../config/index.js';
 import { Op, query, queryAll, queryOne, withTransaction } from '../../db/index.js';
+import { getBrandConfig } from '../../config/brandConfig.js';
 import { createJakharModels } from '../../models/index.js';
 import { sendEmailCustom } from '../../utils/email.js';
 import { escapeHtml } from '../../utils/escape.js';
@@ -204,7 +205,7 @@ export class EvWalletService {
 
     if (user?.email) {
       const html = `<div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;padding:20px;"><h2>Wallet Recharge Successful</h2><p>Dear ${escapeHtml(user.firstName || user.name || 'User')},</p><p>Amount Added: ₹${amountNum.toFixed(2)}<br/>New Balance: ₹${newBalance.toFixed(2)}<br/>Transaction ID: ${txnId}</p></div>`;
-      this.sendEmailCustomFn(user.email, "Wallet Recharge Receipt - Jakhar Power Point", html).catch(() => {});
+      this.sendEmailCustomFn(user.email, `Wallet Recharge Receipt - ${getBrandConfig().shortName}`, html).catch(() => {});
     }
 
     return GlobalResponse.success('Wallet updated', { walletBalance: newBalance, newBalance });

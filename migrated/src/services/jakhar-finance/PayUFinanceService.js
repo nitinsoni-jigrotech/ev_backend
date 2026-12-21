@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import { getBrandConfig } from '../../config/brandConfig.js';
 import { query, queryAll, queryOne, withTransaction } from '../../db/index.js';
 import { createJakharModels } from '../../models/index.js';
 import { escapeHtml } from '../../utils/escape.js';
@@ -924,7 +925,7 @@ export class PayUFinanceService {
         balance: 150000.00,
         accountNumber: '12345678901',
         ifsc: 'UTIB0000001',
-        merchantName: 'Jakhar Solutions UAT',
+        merchantName: getBrandConfig().payuMerchantName,
       };
     }
 
