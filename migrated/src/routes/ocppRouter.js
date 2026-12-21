@@ -960,13 +960,15 @@ export function createOcppRouter(container) {
       const cfg = container.systemConfig;
       const wsServers = cfg?.util?.networkConnection?.websocketServers;
       if (Array.isArray(wsServers)) {
-        const existingConfigIndex = wsServers.findIndex((ws) => ws.id === id);
-        // Preserve CitrineOS Source Bug #2: `if (existingConfigIndex)` skips index 0
-        if (existingConfigIndex) {
+        const existingConfigIndex = wsServers.findIndex((ws) => String(ws.id) === id);
+        if (existingConfigIndex !== -1) {
           wsServers.splice(existingConfigIndex, 1);
           await ConfigStoreFactory.getInstance().saveConfig(cfg);
         }
         return res.status(200).send();
+      }
+      if (repos.serverNetworkProfileRepository?.deleteAllByQuery) {
+        await repos.serverNetworkProfileRepository.deleteAllByQuery(1, { where: { id } });
       }
       return res.status(200).send();
     }),

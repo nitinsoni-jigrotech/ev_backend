@@ -520,12 +520,12 @@ function createStatefulParityDb() {
       }
 
       // ---- ServerNetworkProfiles ----
-      if (s.includes('FROM "ServerNetworkProfiles"')) {
-        return { rows: [...state.serverNetworkProfiles], rowCount: state.serverNetworkProfiles.length };
-      }
       if (s.includes('DELETE FROM "ServerNetworkProfiles"')) {
         state.serverNetworkProfiles = state.serverNetworkProfiles.filter((p) => p.id !== String(params[0]));
         return { rows: [], rowCount: 1 };
+      }
+      if (s.includes('FROM "ServerNetworkProfiles"')) {
+        return { rows: [...state.serverNetworkProfiles], rowCount: state.serverNetworkProfiles.length };
       }
 
       // ---- AuthV1 SQL ----
@@ -1106,7 +1106,8 @@ describe('parity-verification end-to-end suite', () => {
     const wsAfter = await requestApp(app, 'GET', '/data/ocpprouter/websocket', {
       headers: { Authorization: `Bearer ${adminToken}` },
     });
-    assert.equal(wsAfter.json.length, 2);
+    assert.equal(wsAfter.json.length, 1);
+    assert.equal(wsAfter.json.some((w) => String(w.id) === '0'), false);
   });
 
   it('5. Documented Source Bugs behavioral parity (CostCalculator INR support fix, CGST/SGST hardcoding, Expired-Booking Refund swallowed ReferenceError)', async () => {
