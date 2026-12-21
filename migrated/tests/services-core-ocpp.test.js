@@ -644,7 +644,7 @@ describe('services/core-ocpp module', () => {
     });
     assert.equal(tariffRes.status, 'NoTariff');
 
-    // CostCalculator USD calculation + preserved INR bug
+    // CostCalculator USD & INR calculation (Step 1D fix)
     const calc = new CostCalculator(repos.tariffRepository, txMod._transactionService, silentLogger);
     const usdCost = await calc.calculateTotalCost(1, 201, 4);
     assert.equal(usdCost, 1);
@@ -654,6 +654,6 @@ describe('services/core-ocpp module', () => {
       txMod._transactionService,
       silentLogger,
     );
-    await assert.rejects(() => calcInr.calculateTotalCost(1, 201, 2), /Unsupported currency code: INR/);
+    assert.equal(await calcInr.calculateTotalCost(1, 201, 2), 30);
   });
 });

@@ -1,7 +1,7 @@
 import express from 'express';
 import crypto from 'node:crypto';
 import jsrsasign from 'jsrsasign';
-import { ConfigStoreFactory, OCPP_CallAction, OCPPVersion } from '../config/index.js';
+import { ConfigStoreFactory, OCPP_CallAction, OCPPVersion, systemConfigSchema } from '../config/index.js';
 import { query, queryAll } from '../db/index.js';
 import { CacheNamespace } from '../utils/cache.js';
 import { generatePassword, isValidPassword } from '../utils/crypto.js';
@@ -31,7 +31,19 @@ export function createOcppRouter(container) {
       `/data/${modPrefix}/systemConfig`,
       validateSchema({ body: { type: 'object' } }),
       asyncHandler(async (req, res) => {
-        const nextCfg = req.body;
+        const parsed = systemConfigSchema.safeParse(req.body);
+        if (!parsed.success) {
+          const message = parsed.error.issues
+            .map((issue) => `${issue.path.join('.') || 'body'}: ${issue.message}`)
+            .join('; ');
+          return res.status(400).json({
+            statusCode: 400,
+            error: 'Bad Request',
+            message: `Invalid systemConfig: ${message}`,
+            issues: parsed.error.issues,
+          });
+        }
+        const nextCfg = parsed.data;
         await ConfigStoreFactory.getInstance().saveConfig(nextCfg);
         if (modules[modPrefix]) {
           modules[modPrefix].config = nextCfg;

@@ -1109,14 +1109,14 @@ describe('parity-verification end-to-end suite', () => {
     assert.equal(wsAfter.json.length, 2);
   });
 
-  it('5. Documented Source Bugs behavioral parity (CostCalculator INR throw, CGST/SGST hardcoding, Expired-Booking Refund swallowed ReferenceError)', async () => {
-    // Source Bug #3: CostCalculator uses Currency which rejects 'INR'
+  it('5. Documented Source Bugs behavioral parity (CostCalculator INR support fix, CGST/SGST hardcoding, Expired-Booking Refund swallowed ReferenceError)', async () => {
+    // Step 1D fix: CostCalculator now accepts 'INR' in Currency
     const costCalc = new CostCalculator(
       { findByConnectorId: async () => ({ id: 1, pricePerKwh: 18, currency: 'INR' }) },
       null,
       silentLogger,
     );
-    await assert.rejects(() => costCalc.calculateTotalCost(1, 1, 10), /Unsupported currency code: INR/);
+    assert.equal(await costCalc.calculateTotalCost(1, 1, 10), 180);
 
     const usdCalc = new CostCalculator(
       { findByConnectorId: async () => ({ id: 2, pricePerKwh: 0.5, currency: 'USD' }) },

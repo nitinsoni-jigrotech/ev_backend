@@ -53,7 +53,8 @@ describe('utils module', () => {
     assert.equal(m.toNumber(), 24.69); // Big.js round(2, 0) truncates 24.690 -> 24.69
     const m2 = Money.of('10.009', Currency.of('USD')).roundToCurrencyScale();
     assert.equal(m2.toNumber(), 10); // RoundDown toward zero
-    assert.throws(() => Currency.of('INR'), /Unsupported currency code/);
+    assert.equal(Currency.of('INR').code, 'INR');
+    assert.throws(() => Currency.of('XYZ'), /Unsupported currency code/);
   });
 
   it('escapes HTML/XSS in templates and strings', () => {

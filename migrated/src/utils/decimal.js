@@ -15,7 +15,7 @@ export function round2(value) {
   return d.toDecimalPlaces(2, Decimal.ROUND_HALF_UP).toNumber();
 }
 
-export const CURRENCY_CODES = ['USD', 'EUR', 'CAD', 'GBP'];
+export const CURRENCY_CODES = ['USD', 'EUR', 'CAD', 'GBP', 'INR'];
 export const CURRENCY_SCALES = [2];
 
 const currencyCache = new Map();
