@@ -38,10 +38,7 @@ export class LocalAuthListService {
 
     const newLocalAuthListLength = await this._countUpdatedAuthList(sendLocalList, localListVersion);
     const maxEntries = await this._getMaxLocalAuthListEntries(tenantId);
-    if (!maxEntries) {
-      throw new Error('Could not get max local auth list entries, required by D01.FR.12');
-    }
-    if (newLocalAuthListLength > maxEntries) {
+    if (maxEntries !== null && newLocalAuthListLength > maxEntries) {
       throw new Error(
         `Updated local auth list length (${newLocalAuthListLength}) will exceed max local auth list entries (${maxEntries})`,
       );

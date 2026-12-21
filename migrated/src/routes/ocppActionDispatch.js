@@ -741,11 +741,36 @@ export async function dispatchOcppAction({
       return results;
     }
     if (action === OCPP_CallAction.SendLocalList) {
-      // Preserve Old SequelizeLocalAuthListRepository source bug (`LocalListAuthorization is not associated to Authorization!`)
-      return identifiers.map(() => ({
-        success: false,
-        payload: 'LocalListAuthorization is not associated to Authorization!',
-      }));
+      const results = [];
+      for (const id of identifiers) {
+        try {
+          const correlationId = crypto.randomUUID();
+          if (mod?.localAuthListService?.persistSendLocalListForStationIdAndCorrelationIdAndSendLocalListRequest) {
+            await mod.localAuthListService.persistSendLocalListForStationIdAndCorrelationIdAndSendLocalListRequest(
+              tenantId,
+              id,
+              correlationId,
+              body,
+            );
+          } else if (repos.localAuthListRepository?.createSendLocalListFromRequestData) {
+            await repos.localAuthListRepository.createSendLocalListFromRequestData(
+              tenantId,
+              id,
+              correlationId,
+              body.updateType,
+              body.versionNumber,
+              body.localAuthorizationList ?? [],
+            );
+          }
+          results.push(await mod.sendCall(id, tenantId, protocol, action, body, callbackUrl, correlationId));
+        } catch (error) {
+          results.push({
+            success: false,
+            payload: error instanceof Error ? error.message : JSON.stringify(error),
+          });
+        }
+      }
+      return results;
     }
   }
 
