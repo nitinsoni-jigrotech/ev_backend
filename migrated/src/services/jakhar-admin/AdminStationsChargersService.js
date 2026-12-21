@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
 import QRCode from 'qrcode';
-import { OCPP_CallAction, OCPPVersion } from '../../config/constants.js';
+import { getBrandConfig, OCPP_CallAction, OCPPVersion } from '../../config/index.js';
 import { Op, query, queryAll } from '../../db/index.js';
 import { createJakharModels, RepositoryStore } from '../../models/index.js';
 import { CacheNamespace, MemoryCache } from '../../utils/cache.js';
@@ -29,13 +29,14 @@ export class AdminStationsChargersService {
     );
     this.liveSessionEmitter = deps.liveSessionEmitter || null;
     this.sendPushNotificationFn = deps.sendPushNotification || sendPushNotification;
+    const brand = getBrandConfig();
     this.systemConfigState = {
-      platformName: "Jakhar's Power Point",
-      logoUrl: 'https://cdn.jakharpower.in/logo.svg',
+      platformName: brand.brandName,
+      logoUrl: brand.portalLogoUrl,
       currency: 'INR (₹)',
       timeZone: 'Asia/Kolkata (IST)',
       defaultLanguage: 'English (IN)',
-      supportEmail: 'support@jakharpower.in',
+      supportEmail: brand.portalSupportEmail,
       otpLength: '6',
       otpExpiry: '60',
       sessionTimeout: '30',
@@ -149,8 +150,8 @@ export class AdminStationsChargersService {
         iosLatestBuild: 0,
         iosMaintenanceMode: false,
         isForceUpdate: false,
-        playStoreUrl: 'https://play.google.com/store/apps/details?id=com.jigro.hrms',
-        appStoreUrl: 'https://apps.apple.com/app/id6470000000',
+        playStoreUrl: getBrandConfig().playStoreUrl,
+        appStoreUrl: getBrandConfig().appStoreUrl,
         updateMessage: 'Please update your app to the latest version to continue.',
         releaseNotes: 'Performance improvements and bug fixes.',
       });
@@ -183,8 +184,8 @@ export class AdminStationsChargersService {
         iosSoftMessage: body.iosSoftMessage || null,
         iosMaintenanceMode: typeof body.iosMaintenanceMode === 'boolean' ? body.iosMaintenanceMode : false,
         isForceUpdate: typeof body.isForceUpdate === 'boolean' ? body.isForceUpdate : false,
-        playStoreUrl: body.playStoreUrl || 'https://play.google.com/store/apps/details?id=com.jigro.hrms',
-        appStoreUrl: body.appStoreUrl || 'https://apps.apple.com/app/id6470000000',
+        playStoreUrl: body.playStoreUrl || getBrandConfig().playStoreUrl,
+        appStoreUrl: body.appStoreUrl || getBrandConfig().appStoreUrl,
         updateMessage: body.updateMessage || 'Please update your app to the latest version to continue.',
         releaseNotes: body.releaseNotes || null,
       });
@@ -490,7 +491,7 @@ export class AdminStationsChargersService {
     const stationOwnerType = String(flatBody.stationOwnerType || basic.stationOwnerType || 'JAKHAR').toUpperCase();
     const landOwnerType = String(flatBody.landOwnerType || basic.landOwnerType || 'JAKHAR').toUpperCase();
     let derivedModel = 'MODEL_C';
-    if (stationOwnerType === 'JAKHAR' && landOwnerType === 'JAKHAR') derivedModel = 'MODEL_A';
+    if (['JAKHAR', 'PLATFORM'].includes(stationOwnerType) && ['JAKHAR', 'PLATFORM'].includes(landOwnerType)) derivedModel = 'MODEL_A';
     else if (stationOwnerType === 'FRANCHISEE' && landOwnerType === 'FRANCHISEE') derivedModel = 'MODEL_B';
     flatBody.stationOwnerType = stationOwnerType;
     flatBody.landOwnerType = landOwnerType;
@@ -645,7 +646,7 @@ export class AdminStationsChargersService {
       const stationOwnerType = String(updateFields.stationOwnerType || station.stationOwnerType || 'JAKHAR').toUpperCase();
       const landOwnerType = String(updateFields.landOwnerType || station.landOwnerType || 'JAKHAR').toUpperCase();
       let derivedModel = 'MODEL_C';
-      if (stationOwnerType === 'JAKHAR' && landOwnerType === 'JAKHAR') derivedModel = 'MODEL_A';
+      if (['JAKHAR', 'PLATFORM'].includes(stationOwnerType) && ['JAKHAR', 'PLATFORM'].includes(landOwnerType)) derivedModel = 'MODEL_A';
       else if (stationOwnerType === 'FRANCHISEE' && landOwnerType === 'FRANCHISEE') derivedModel = 'MODEL_B';
       updateFields.stationOwnerType = stationOwnerType;
       updateFields.landOwnerType = landOwnerType;
@@ -788,7 +789,7 @@ export class AdminStationsChargersService {
       if (!loc && stAppId) loc = await Location.findOne({ where: { name: stAppId } });
       if (!loc) {
         loc = await Location.create({
-          name: stAppId || 'Renozix Hub',
+          name: stAppId || getBrandConfig().defaultStationHub,
           address: 'Cyber City',
           city: 'Gurugram',
           country: 'IN',
@@ -2144,8 +2145,8 @@ export class AdminStationsChargersService {
         || (plain.stationId && stationById.get(String(plain.stationId)));
       const loc = cs?.locationId ? locationById.get(Number(cs.locationId)) : null;
 
-      plain.stationId = matchedStation?.id || (loc ? `LOC-${loc.id}` : (plain.stationId ? String(plain.stationId) : 'ST-JAKHAR-HUB-01'));
-      plain.stationName = matchedStation?.name || loc?.name || (plain.stationName && plain.stationName.toLowerCase() !== 'unknown' ? plain.stationName : 'Jakhar EV Station');
+      plain.stationId = matchedStation?.id || (loc ? `LOC-${loc.id}` : (plain.stationId ? String(plain.stationId) : getBrandConfig().defaultStationCode));
+      plain.stationName = matchedStation?.name || loc?.name || (plain.stationName && plain.stationName.toLowerCase() !== 'unknown' ? plain.stationName : getBrandConfig().defaultStationName);
       plain.city = matchedStation?.city || loc?.city || (plain.city && plain.city.toLowerCase() !== 'unknown' ? plain.city : 'Jaipur');
       plain.charger = ocppName || plain.chargerId || 'CHG-01 (CCS2)';
       plain.ocppConnectionName = ocppName || plain.ocppConnectionName;
@@ -2448,7 +2449,7 @@ export class AdminStationsChargersService {
     return this.models.Vehicle.create({
       id,
       userId: body.userId || 'local-admin',
-      ownerName: body.ownerName || 'Chaudhary Jakhar',
+      ownerName: body.ownerName || getBrandConfig().shortName,
       vehicleNumber: body.vehicleNumber || 'HR26DQ0001',
       brand: body.brand || 'Tata Motors',
       model: body.model || 'Nexon EV Max',

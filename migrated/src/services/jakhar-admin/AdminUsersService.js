@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import bcrypt from 'bcryptjs';
+import { getBrandConfig } from '../../config/brandConfig.js';
 import { Op, query, queryOne } from '../../db/index.js';
 import { clearSessionCache } from '../../middleware/authMiddleware.js';
 import { createJakharModels, RepositoryStore } from '../../models/index.js';
@@ -118,7 +119,7 @@ export class AdminUsersService {
         name: newUser.name || 'User',
         actionUrl: process.env.PORTAL_LOGIN_URL || 'http://localhost:5173/login',
       });
-      this.sendEmailCustomFn(newUser.email, `Welcome to Jakhar's Power Point EV Portal`, htmlEmail).catch(() => {});
+      this.sendEmailCustomFn(newUser.email, `Welcome to ${getBrandConfig().brandName} EV Portal`, htmlEmail).catch(() => {});
     }
     return newUser;
   }
@@ -1517,7 +1518,7 @@ export class AdminUsersService {
         <p>Your account (Email: ${escapeHtml(user.email)}) status has been set to <strong>${escapeHtml(updateFields.status)}</strong>.</p>
         <p style="color: #dc2626; font-weight: bold; margin: 20px 0;">Please connect with the support team or admin for more details.</p>
       </div>`;
-      this.sendEmailCustomFn(user.email, `Account Deactivated - Jakhar's Power Point`, html).catch(() => {});
+      this.sendEmailCustomFn(user.email, `Account Deactivated - ${getBrandConfig().brandName}`, html).catch(() => {});
     }
     return updated;
   }
@@ -1653,7 +1654,7 @@ export class AdminUsersService {
         <p>Your account (Email: ${escapeHtml(user.email)}) status has been set to <strong>Deactivated</strong>.</p>
         <p style="color: #dc2626; font-weight: bold; margin: 20px 0;">Please connect with the support team for more details.</p>
       </div>`;
-      this.sendEmailCustomFn(user.email, `Account Deactivated - Jakhar's Power Point`, html).catch(() => {});
+      this.sendEmailCustomFn(user.email, `Account Deactivated - ${getBrandConfig().brandName}`, html).catch(() => {});
     }
     return { message: 'Station Owner suspended successfully', user: updated };
   }
@@ -1732,7 +1733,7 @@ export class AdminUsersService {
         <p>Hello <strong>${escapeHtml(user.name || 'User')}</strong>,</p>
         <p>Your account (Email: ${escapeHtml(user.email)}) status has been set to <strong>Deactivated</strong>.</p>
       </div>`;
-      this.sendEmailCustomFn(user.email, `Account Deactivated - Jakhar's Power Point`, html).catch(() => {});
+      this.sendEmailCustomFn(user.email, `Account Deactivated - ${getBrandConfig().brandName}`, html).catch(() => {});
     }
     return { message: `Admin status changed to ${nextStatus} successfully`, user: updated };
   }

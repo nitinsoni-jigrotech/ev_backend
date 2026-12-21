@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import { isElevatedRole, isOwnershipChecksEnabled } from '../../config/index.js';
 import { Op, query, queryAll, queryOne } from '../../db/index.js';
+import { getBrandConfig } from '../../config/brandConfig.js';
 import { createJakharModels } from '../../models/index.js';
 import { sendEmailCustom } from '../../utils/email.js';
 import { escapeHtml } from '../../utils/escape.js';
@@ -61,9 +62,9 @@ export function toReviewCard(r) {
 }
 
 export const SUPPORT_CONTACT = {
-  email: 'support@devcharge.in',
-  phone: '1000-123-4567',
-  hours: 'Mon-Sat, 9:00 AM - 7:00 PM',
+  email: getBrandConfig().evSupportEmail,
+  phone: getBrandConfig().evSupportPhone,
+  hours: getBrandConfig().supportHours,
 };
 
 export const TERMS_CONTENT = {
@@ -109,7 +110,7 @@ export const PRIVACY_CONTENT = {
     },
     {
       heading: 'Contact',
-      body: 'For privacy questions contact support@devcharge.in.',
+      body: `For privacy questions contact ${getBrandConfig().evSupportEmail}.`,
     },
   ],
 };

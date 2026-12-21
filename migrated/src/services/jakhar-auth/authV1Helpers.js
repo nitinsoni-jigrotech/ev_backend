@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import { AUTH_V1 } from '../../config/authV1Constants.js';
+import { formatSmsTemplate, getBrandConfig } from '../../config/brandConfig.js';
 import { query, queryAll, queryOne } from '../../db/index.js';
 import {
   canonicalJson,
@@ -207,10 +208,11 @@ export class GatewaySmsProvider {
   }
 
   async sendOtp(input) {
-    const message = `Dear customer, Your jakhars power point App login OTP is: ${input.code}  This OTP is valid for 5 minutes. Do not share it with anyone JIGROTECH SOLUTIONS`;
+    const brand = getBrandConfig();
+    const message = formatSmsTemplate(brand.smsOtpTemplateLogin, { otp: input.code, minutes: 5 });
     try {
       const response = await withTimeout(
-        sendSms(input.destination, message, AUTH_V1.SMS_TEMPLATE_ID),
+        sendSms(input.destination, message, brand.smsDltOtpTemplateId || AUTH_V1.SMS_TEMPLATE_ID),
         this.timeoutMs,
       );
       const accepted = !response.ErrorCode || response.ErrorCode === '000';

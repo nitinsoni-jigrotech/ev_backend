@@ -4,6 +4,7 @@ import jwt from 'jsonwebtoken';
 import { BLOCKED_STATUSES } from '../../config/authV1Constants.js';
 import { getJwtSecret, getSecurityFlags } from '../../config/index.js';
 import { query, queryOne, withTransaction } from '../../db/index.js';
+import { formatSmsTemplate, getBrandConfig } from '../../config/brandConfig.js';
 import { createJakharModels, RepositoryStore } from '../../models/index.js';
 import { clearSessionCache } from '../../middleware/authMiddleware.js';
 import { generateOtp, hmacHex, safeEqualHex, sha256Hex } from '../../utils/crypto.js';
@@ -214,7 +215,7 @@ export class OtpService {
           throw emailErr;
         }
       } else {
-        const msg = `${otp} is your OTP for Jakhar's Power Point verification. Valid for 5 minutes. Do not share it with anyone.`;
+        const msg = formatSmsTemplate(getBrandConfig().smsOtpTemplateGeneric, { otp, minutes: 5 });
         const smsRes = await this.sendSmsFn(identifier, msg);
         if (smsRes && smsRes.ErrorCode && smsRes.ErrorCode !== '000') {
           this.logger.error?.(`[OtpService] Failed to deliver SMS OTP to ${identifier}: code=${smsRes.ErrorCode} msg=${smsRes.ErrorMessage || 'unknown'}`);

@@ -32,10 +32,10 @@ nodeTest('Phase 1: getBrandConfig defaults reproduce exact current brand values 
   assert.equal(def.smsDltOtpTemplateId, '1777178592416379918');
   assert.deepEqual(def.legacyQrHosts, ['jakhar', 'jakharpowerpoint.com']);
 
-  const formatted = formatSmsTemplate(def.smsOtpTemplateLogin, { otp: '123456', minutes: 10 });
+  const formatted = formatSmsTemplate(def.smsOtpTemplateLogin, { otp: '123456', minutes: 5 });
   assert.equal(
     formatted,
-    'Dear customer, Your jakhars power point App login OTP is: 123456. This OTP is valid for 10 minutes. Do not share it with anyone. JIGROTECH SOLUTIONS',
+    'Dear customer, Your jakhars power point App login OTP is: 123456  This OTP is valid for 5 minutes. Do not share it with anyone JIGROTECH SOLUTIONS',
   );
 
   const custom = getBrandConfig({

@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import { getBrandConfig } from '../../config/brandConfig.js';
 import { Op, queryAll } from '../../db/index.js';
 import { verifyJwtToken } from '../../middleware/authMiddleware.js';
 import { createJakharModels, LocationRepository } from '../../models/index.js';
@@ -1027,7 +1028,7 @@ export class TechnicianService {
         model: c.type ? `${c.type} Fast Charger` : (c.power ? `${c.power} kW Charger` : 'Standard AC / DC'),
         power: c.power || null,
         connectorType: c.connectorType || null,
-        vendor: 'Jakhar Power',
+        vendor: getBrandConfig().shortName,
       };
     });
 
@@ -1329,7 +1330,7 @@ export class TechnicianService {
           stationContactNumber: sPhone,
           stationOwnerPhone: sPhone,
           stationOwnerName: sContactPerson,
-          email: sOwner?.email || s.email || 'support@jakhar.com',
+          email: sOwner?.email || s.email || getBrandConfig().supportEmail,
           contactPerson: sContactPerson,
           ownerName: sContactPerson,
         };
@@ -1357,7 +1358,7 @@ export class TechnicianService {
           stationContactNumber: sPhone,
           stationOwnerPhone: sPhone,
           stationOwnerName: sPerson,
-          email: matchedOwner?.email || loc.contactEmail || loc.email || 'support@jakhar.com',
+          email: matchedOwner?.email || loc.contactEmail || loc.email || getBrandConfig().supportEmail,
           contactPerson: sPerson,
           ownerName: sPerson,
         };
@@ -1430,7 +1431,7 @@ export class TechnicianService {
         const resolvedAddress = isAllStations ? 'Network-wide' : (stInfo?.address || f.stationAddress || 'Station Location');
         const resolvedCharger = isAllStations ? 'All Chargers' : resolveChargerNameOnly(f.chargerId, chgInfo, sId, resolvedName);
         const resolvedPhone = stInfo?.phone || f.contactPhone || 'N/A';
-        const resolvedEmail = stInfo?.email || f.contactEmail || 'support@jakhar.com';
+        const resolvedEmail = stInfo?.email || f.contactEmail || getBrandConfig().supportEmail;
         const resolvedPerson = stInfo?.contactPerson || 'Station Operator';
 
         const rawStatus = String(f.status || '').toLowerCase();
@@ -1520,7 +1521,7 @@ export class TechnicianService {
           status: f.status === 'open' ? 'Assigned' : (f.status === 'in_progress' ? 'In Progress' : (f.status || 'Assigned')),
           description: f.description || '--',
           attachment: null,
-          contactEmail: stInfo?.email || f.contactEmail || 'support@jakhar.com',
+          contactEmail: stInfo?.email || f.contactEmail || getBrandConfig().supportEmail,
           contactPhone: resolvedPhone,
           mobileNumber: resolvedPhone,
           stationContactNumber: resolvedPhone,
@@ -1529,7 +1530,7 @@ export class TechnicianService {
           stationContactPerson: stInfo?.contactPerson || 'Station Manager',
           raisedByName: 'System Alert',
           raisedByPhone: 'N/A',
-          raisedByEmail: 'support@jakhar.com',
+          raisedByEmail: getBrandConfig().supportEmail,
           raisedByRole: 'SYSTEM',
           createdAt: f.reportedAt || f.createdAt,
           reportedAt: f.reportedAt || f.createdAt,
@@ -1667,7 +1668,7 @@ export class TechnicianService {
           stationMobile: resolvedPhone,
           raisedByName: 'System Alert',
           raisedByPhone: 'N/A',
-          raisedByEmail: 'support@jakhar.com',
+          raisedByEmail: getBrandConfig().supportEmail,
           raisedByRole: 'SYSTEM',
           errorCode: f.errorCode || '--',
           priority: String(f.priority || 'MEDIUM').toUpperCase(),
@@ -1860,7 +1861,7 @@ export class TechnicianService {
       contactPhone: finalStationPhone,
       stationMobile: finalStationPhone,
       stationContactNumber: finalStationPhone,
-      stationEmail: stationOwner?.email || station?.email || 'support@jakhar.com',
+      stationEmail: stationOwner?.email || station?.email || getBrandConfig().supportEmail,
       raisedByName: raisedByName || 'EV User',
       raisedByPhone,
       raisedByEmail: raisedByEmail || 'N/A',
@@ -2590,7 +2591,7 @@ export class TechnicianService {
         stationMobile: resolvedPhone,
         raisedByName: 'System Alert',
         raisedByPhone: 'N/A',
-        raisedByEmail: 'support@jakhar.com',
+        raisedByEmail: getBrandConfig().supportEmail,
         raisedByRole: 'SYSTEM',
         errorCode: f.errorCode || '--',
         issue: report?.issue || f.description || 'Charger Fault',

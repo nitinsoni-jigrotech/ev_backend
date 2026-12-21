@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import { BLOCKED_STATUSES } from '../../config/authV1Constants.js';
-import { getJwtSecret, getSecurityFlags } from '../../config/index.js';
+import { getBrandConfig, getJwtSecret, getSecurityFlags } from '../../config/index.js';
 import { query, queryAll, queryOne, withTransaction } from '../../db/index.js';
 import { clearSessionCache } from '../../middleware/authMiddleware.js';
 import { createJakharModels } from '../../models/index.js';
@@ -1297,10 +1297,11 @@ export class LegacyEvAuthService {
       fullAvatar = `${proto}://${host}${String(rawAvatar).startsWith('/') ? '' : '/'}${rawAvatar}`;
     }
 
+    const brand = getBrandConfig();
     const support = {
-      email: 'support@devcharge.in',
-      phone: '1000-123-4567',
-      hours: 'Mon-Sat, 9:00 AM - 7:00 PM',
+      email: brand.evSupportEmail,
+      phone: brand.evSupportPhone,
+      hours: brand.supportHours,
     };
 
     return {

@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import { getBrandConfig } from '../../config/brandConfig.js';
 import { Op, query, withTransaction } from '../../db/index.js';
 import { createJakharModels, RepositoryStore } from '../../models/index.js';
 import { MemoryCache } from '../../utils/cache.js';
@@ -1194,7 +1195,7 @@ export class CronJobsService {
         const safeBody = escapeHtml(notif.message || '').replace(/\n/g, '<br/>');
         const html = `<div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 24px; border: 1px solid #e2e8f0; border-radius: 12px; background-color: #ffffff;">
           <div style="text-align: center; padding-bottom: 20px; border-bottom: 2px solid #1da039;">
-            <h1 style="color: #1da039; margin: 0; font-size: 24px; font-weight: 800; letter-spacing: 0.5px;">JAKHAR POWER POINT</h1>
+            <h1 style="color: #1da039; margin: 0; font-size: 24px; font-weight: 800; letter-spacing: 0.5px;">${escapeHtml(getBrandConfig().shortName.toUpperCase())}</h1>
             <p style="color: #64748b; margin: 4px 0 0 0; font-size: 13px; font-weight: 600;">OFFICIAL ANNOUNCEMENT</p>
           </div>
           <div style="padding: 24px 0;">
@@ -1202,7 +1203,7 @@ export class CronJobsService {
             <div style="color: #334155; font-size: 15px; line-height: 1.6; white-space: pre-wrap;">${safeBody}</div>
           </div>
           <div style="border-top: 1px solid #e2e8f0; padding-top: 16px; margin-top: 24px; text-align: center; color: #94a3b8; font-size: 12px;">
-            <p style="margin: 0;">&copy; 2026 Jakhar Power Point. All rights reserved.</p>
+            <p style="margin: 0;">&copy; 2026 ${escapeHtml(getBrandConfig().shortName)}. All rights reserved.</p>
           </div>
         </div>`;
         const emailUsers = targetUsers.filter((u) => Boolean(u.email));

@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import bcrypt from 'bcryptjs';
+import { getBrandConfig } from '../../config/brandConfig.js';
 import { Op, query, queryAll, queryOne, withTransaction } from '../../db/index.js';
 import { verifyJwtToken } from '../../middleware/authMiddleware.js';
 import { createJakharModels } from '../../models/index.js';
@@ -252,7 +253,7 @@ export class StationOwnerService {
       if (user) return user;
     }
 
-    const byEmail = await User.findOne({ where: { email: 'stationowner@jakhar.com' } }).catch(() => null);
+    const byEmail = await User.findOne({ where: { email: getBrandConfig().demoOwnerEmail } }).catch(() => null);
     if (byEmail) return byEmail;
 
     const byId = await User.findByPk('OWN_001').catch(() => null);
@@ -546,7 +547,7 @@ export class StationOwnerService {
 
   async getAuthProfile(req) {
     const { User } = this.models;
-    const email = req?.query?.email || 'stationowner@jakhar.com';
+    const email = req?.query?.email || getBrandConfig().demoOwnerEmail;
     const user = await User.findOne({ where: { email } });
     if (!user) throw createHttpError('User not found.', 404);
     return user;
@@ -5097,7 +5098,7 @@ export class StationOwnerService {
     });
     if (stationPerformance.length === 0) {
       stationPerformance = [
-        { name: 'Jakhar Station 1', commission: 12.4 },
+        { name: `${getBrandConfig().shortName.split(' ')[0]} Station 1`, commission: 12.4 },
         { name: 'Power Point Station 2', commission: 8.9 },
         { name: 'Metro EV Charging', commission: 15.1 },
       ];

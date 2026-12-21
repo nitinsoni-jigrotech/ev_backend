@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { getBrandConfig } from '../../config/brandConfig.js';
 import { Op, queryAll, queryOne } from '../../db/index.js';
 import { createJakharModels } from '../../models/index.js';
 import {
@@ -130,10 +131,11 @@ export function resolveImageUrl(rawImage, req = null) {
   let img = rawImage.trim();
   if (img.startsWith('//')) return `https:${img}`;
   if (img.startsWith('http://') || img.startsWith('https://') || img.startsWith('data:')) {
+    const publicBase = getBrandConfig().publicApiUrl.replace(/\/+$/, '');
     if (img.startsWith('http://dev-api.jakharspowerpoint.com')) {
-      img = img.replace('http://dev-api.jakharspowerpoint.com', 'https://api.jakharspowerpoint.com');
+      img = img.replace('http://dev-api.jakharspowerpoint.com', publicBase);
     } else if (img.startsWith('http://api.jakharspowerpoint.com')) {
-      img = img.replace('http://api.jakharspowerpoint.com', 'https://api.jakharspowerpoint.com');
+      img = img.replace('http://api.jakharspowerpoint.com', publicBase);
     }
     return img;
   }
@@ -170,7 +172,7 @@ export function resolveImageUrl(rawImage, req = null) {
       const proto = req.headers['x-forwarded-proto'] || req.protocol || (isLocal ? 'http' : 'https');
       baseUrl = `${proto}://${host}/`;
     } else {
-      baseUrl = 'https://api.jakharspowerpoint.com/';
+      baseUrl = `${getBrandConfig().publicApiUrl.replace(/\/+$/, '')}/`;
     }
   }
   if (!baseUrl.endsWith('/')) baseUrl += '/';
@@ -1267,7 +1269,7 @@ export class EvStationService {
       if (rawStr.startsWith('{') && rawStr.endsWith('}')) {
         try { data = JSON.parse(rawStr); } catch { data = null; }
       }
-      if (!data && (rawStr.startsWith('http://') || rawStr.startsWith('https://') || rawStr.includes('jakhar') || rawStr.includes('/stations/'))) {
+      if (!data && (rawStr.startsWith('http://') || rawStr.startsWith('https://') || getBrandConfig().legacyQrHosts.some((h) => rawStr.toLowerCase().includes(h)) || rawStr.includes('/stations/'))) {
         try {
           const urlObj = new URL(rawStr.startsWith('http') ? rawStr : `https://${rawStr}`);
           const queryStationId = urlObj.searchParams.get('id') || urlObj.searchParams.get('stationId');
@@ -1415,7 +1417,7 @@ export class EvStationService {
       id: card.id,
       name: card.name,
       address: card.fullAddress || s.address || '',
-      contactNumber: s.contactNumber || '+91 9216075705',
+      contactNumber: s.contactNumber || getBrandConfig().supportPhone,
       getDirectionUrl: card.getDirectionUrl,
       image: card.image,
       rating: card.rating,

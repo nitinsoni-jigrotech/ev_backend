@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import bcrypt from 'bcryptjs';
+import { getBrandConfig } from '../../config/brandConfig.js';
 import { Op, query, queryAll, queryOne } from '../../db/index.js';
 import { verifyJwtToken } from '../../middleware/authMiddleware.js';
 import { createJakharModels } from '../../models/index.js';
@@ -367,7 +368,7 @@ export class PortalCrmSupportService {
       const htmlContent = `
         <div style="font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; max-width: 600px; margin: 0 auto; padding: 24px; border: 1px solid #e2e8f0; border-radius: 12px; background-color: #ffffff;">
           <div style="background-color: #00521D; padding: 18px; border-radius: 8px; text-align: center; margin-bottom: 24px;">
-            <h2 style="color: #ffffff; margin: 0; font-size: 20px; font-weight: 700;">Jakhar's Power Point Support</h2>
+            <h2 style="color: #ffffff; margin: 0; font-size: 20px; font-weight: 700;">${escapeHtml(getBrandConfig().brandName)} Support</h2>
           </div>
           <p style="color: #1e293b; font-size: 15px; font-weight: 600; margin-bottom: 8px;">Hello,</p>
           <p style="color: #475569; font-size: 14px; line-height: 1.6; margin-bottom: 20px;">
@@ -383,7 +384,7 @@ export class PortalCrmSupportService {
           </div>
           <hr style="border: 0; border-top: 1px solid #e2e8f0; margin-bottom: 16px;" />
           <p style="color: #94a3b8; font-size: 12px; text-align: center; margin: 0;">
-            This is an automated support notification from Jakhar's Power Point EV Network.
+            This is an automated support notification from ${escapeHtml(getBrandConfig().brandName)} EV Network.
           </p>
         </div>
       `;
@@ -882,7 +883,7 @@ export class PortalCrmSupportService {
       const htmlContent = `
         <div style="font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; max-width: 600px; margin: 0 auto; padding: 24px; border: 1px solid #e2e8f0; border-radius: 12px; background-color: #ffffff;">
           <div style="background-color: #00521D; padding: 18px; border-radius: 8px; text-align: center; margin-bottom: 24px;">
-            <h2 style="color: #ffffff; margin: 0; font-size: 20px; font-weight: 700;">Jakhar's Power Point Support</h2>
+            <h2 style="color: #ffffff; margin: 0; font-size: 20px; font-weight: 700;">${escapeHtml(getBrandConfig().brandName)} Support</h2>
           </div>
           <p style="color: #1e293b; font-size: 15px; font-weight: 600; margin-bottom: 8px;">Hello,</p>
           <p style="color: #475569; font-size: 14px; line-height: 1.6; margin-bottom: 20px;">
@@ -898,7 +899,7 @@ export class PortalCrmSupportService {
           </div>
           <hr style="border: 0; border-top: 1px solid #e2e8f0; margin-bottom: 16px;" />
           <p style="color: #94a3b8; font-size: 12px; text-align: center; margin: 0;">
-            This is an automated support notification from Jakhar's Power Point EV Network.
+            This is an automated support notification from ${escapeHtml(getBrandConfig().brandName)} EV Network.
           </p>
         </div>
       `;
@@ -2573,7 +2574,7 @@ export class PortalCrmSupportService {
       profile: {
         id: user?.id || userId || 'SA_001',
         name: user?.name || reqUser?.preferred_username || reqUser?.name || 'Super Admin',
-        email: user?.email || userEmail || 'superadmin@jakhar.com',
+        email: user?.email || userEmail || getBrandConfig().demoSuperAdminEmail,
         phone: user?.mobile || user?.phone || '',
         city: user?.city || 'Jaipur',
         address: user?.address || '',
@@ -2838,7 +2839,7 @@ export class PortalCrmSupportService {
     const adminEmailHtml = `
       <div style="font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; max-width: 550px; margin: 30px auto; border: 1px solid #e2e8f0; border-radius: 12px; overflow: hidden; background-color: #ffffff;">
         <div style="background-color: #ffffff; padding: 30px 20px; text-align: center; border-bottom: 3px solid #f1f5f9;">
-          <p style="color: #64748b; margin: 15px 0 0 0; font-size: 11px; font-weight: 700; letter-spacing: 2px; text-transform: uppercase;">JAKHAR'S POWER POINT &middot; Admin Notification Portal</p>
+          <p style="color: #64748b; margin: 15px 0 0 0; font-size: 11px; font-weight: 700; letter-spacing: 2px; text-transform: uppercase;">${escapeHtml(getBrandConfig().legalName)} &middot; Admin Notification Portal</p>
         </div>
         <div style="padding: 40px 30px; color: #1e293b; line-height: 1.7; font-size: 15px;">
           <h2 style="color: #1c3d13; margin-top: 0; font-size: 20px; font-weight: 700; border-bottom: 2px solid #f1f5f9; padding-bottom: 15px;">New Website Query</h2>
@@ -2867,8 +2868,9 @@ export class PortalCrmSupportService {
       </div>
     `;
 
-    const websiteSenderEmail = process.env.WEBSITE_EMAIL_FROM || 'info@jakharspowerpoint.com';
-    const recipientEmail = process.env.ADMIN_RECEIVER_EMAIL || 'info@jakharspowerpoint.com';
+    const brand = getBrandConfig();
+    const websiteSenderEmail = process.env.WEBSITE_EMAIL_FROM || brand.supportEmail;
+    const recipientEmail = process.env.ADMIN_RECEIVER_EMAIL || brand.supportEmail;
     const emailPromises = [
       this.sendEmailCustomFn(recipientEmail, `New Website Query: ${subject || ''}`, adminEmailHtml, websiteSenderEmail).catch((err) => {
         this.logger.error('Failed to send admin notification email:', err);
@@ -2878,7 +2880,7 @@ export class PortalCrmSupportService {
     const cleanUserEmail = email && typeof email === 'string' ? email.trim() : '';
     if (cleanUserEmail) {
       emailPromises.push(
-        this.sendEmailCustomFn(cleanUserEmail, "We have received your query - Jakhar's Power Point", userEmailHtml, websiteSenderEmail).catch((err) => {
+        this.sendEmailCustomFn(cleanUserEmail, `We have received your query - ${brand.brandName}`, userEmailHtml, websiteSenderEmail).catch((err) => {
           this.logger.error('Failed to send user confirmation email:', err);
         }),
       );
@@ -6024,7 +6026,7 @@ export class PortalCrmSupportService {
 
     const effectiveId = user?.id || userId || 'SA_001';
     const effectiveName = user?.name || reqUser?.preferred_username || reqUser?.name || 'Super Admin';
-    const effectiveEmail = user?.email || userEmail || 'superadmin@jakhar.com';
+    const effectiveEmail = user?.email || userEmail || getBrandConfig().demoSuperAdminEmail;
 
     let avatarUrl = '';
     if (user?.avatar) {

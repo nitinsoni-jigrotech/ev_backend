@@ -15,9 +15,9 @@ export const BRAND_DEFAULTS = Object.freeze({
   smsSenderId: 'JIGTEC',
   smsDltOtpTemplateId: '1777178592416379918',
   smsOtpTemplateLogin:
-    'Dear customer, Your jakhars power point App login OTP is: {{otp}}. This OTP is valid for {{minutes}} minutes. Do not share it with anyone. JIGROTECH SOLUTIONS',
+    'Dear customer, Your jakhars power point App login OTP is: {{otp}}  This OTP is valid for {{minutes}} minutes. Do not share it with anyone JIGROTECH SOLUTIONS',
   smsOtpTemplateGeneric:
-    "{{otp}} is your OTP for Jakhar's Power Point verification. Valid for {{minutes}} minutes.",
+    "{{otp}} is your OTP for Jakhar's Power Point verification. Valid for {{minutes}} minutes. Do not share it with anyone.",
   appName: 'CitrineOS Central System API',
   loggerName: 'CitrineOS Logger',
   publicApiUrl: 'https://api.jakharspowerpoint.com',

@@ -223,7 +223,7 @@ export const calculateSessionFinancials = (session, options = {}) => {
     resolvedOwnership = options.ownershipModel;
   } else if (session.ownershipModel || session.model || stOverride?.ownershipModel) {
     resolvedOwnership = session.ownershipModel || session.model || stOverride?.ownershipModel;
-  } else if (loType === 'JAKHAR') {
+  } else if (loType === 'JAKHAR' || loType === 'PLATFORM') {
     resolvedOwnership = 'MODEL_A';
   } else if (loType === 'SELF' || loType === 'FRANCHISEE' || (soType === 'FRANCHISEE' && !session.landOwnerId && !stOverride?.landOwnerId && !loType)) {
     resolvedOwnership = 'MODEL_B';
