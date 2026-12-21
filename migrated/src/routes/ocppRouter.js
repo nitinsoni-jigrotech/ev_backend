@@ -627,19 +627,19 @@ export function createOcppRouter(container) {
     '/data/evdriver/localListVersion',
     asyncHandler(async (req, res) => {
       const { tenantId } = parseOcppIdentifiers(req.query);
-      const stationId = String(req.query?.ocppConnectionName || req.query?.stationId || '');
-      // Preserve source bug: Old SequelizeLocalAuthListRepository passes Authorization.MODEL_NAME
-      // to super(), and EVDriverDataApi omits `where` in readOnlyOneByQuery, querying Authorizations.
-      const repo = repos.authorizationRepository || repos.localAuthListRepository || repos.localListVersionRepository;
-      if (repo?.readAllByQuery) {
-        const rows = await repo.readAllByQuery(tenantId, {});
-        if (Array.isArray(rows) && rows.length > 1) {
-          const err = new Error(
-            `More than one value found for query: ${JSON.stringify({ tenantId, ocppConnectionName: stationId })}`,
-          );
-          err.statusCode = 500;
-          throw err;
+      const stationId = String(req.query?.ocppConnectionName || req.query?.stationId || '').trim();
+      const repo = repos.localAuthListRepository || repos.localListVersionRepository;
+      if (repo?.readOnlyOneByQuery) {
+        const where = stationId ? { ocppConnectionName: stationId } : {};
+        const row = await repo.readOnlyOneByQuery(tenantId, { where });
+        if (!row) {
+          return res.status(200).send();
         }
+        return res.json(row);
+      }
+      if (repo?.readAllByQuery) {
+        const where = stationId ? { ocppConnectionName: stationId } : {};
+        const rows = await repo.readAllByQuery(tenantId, { where });
         if (!rows || rows.length === 0) {
           return res.status(200).send();
         }
