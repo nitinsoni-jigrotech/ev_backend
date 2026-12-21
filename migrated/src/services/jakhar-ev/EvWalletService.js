@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import { isElevatedRole, isOwnershipChecksEnabled } from '../../config/index.js';
 import { Op, query, queryAll, queryOne, withTransaction } from '../../db/index.js';
 import { getBrandConfig } from '../../config/brandConfig.js';
-import { createJakharModels } from '../../models/index.js';
+import { createAppModels } from '../../models/index.js';
 import { sendEmailCustom } from '../../utils/email.js';
 import { escapeHtml } from '../../utils/escape.js';
 import { GlobalResponse } from '../../utils/validation.js';
@@ -89,7 +89,7 @@ export function toRefundDetail(refund, booking = null) {
 
 export class EvWalletService {
   constructor(deps = {}) {
-    this.models = deps.models || createJakharModels(deps.logger || console);
+    this.models = deps.models || createAppModels(deps.logger || console);
     this.sendEmailCustomFn = deps.sendEmailCustom || sendEmailCustom;
     this.logger = deps.logger || console;
   }

@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import { getBrandConfig } from '../../config/brandConfig.js';
 import { query, queryOne, withTransaction } from '../../db/index.js';
-import { createJakharModels } from '../../models/index.js';
+import { createAppModels } from '../../models/index.js';
 import { sendInvoiceEmail } from '../../utils/email.js';
 import { DEFAULT_BRAND_LOGO, renderInvoiceHtml } from './invoiceTemplate.js';
 import { generateInvoicePdf } from './pdfGenerator.js';
@@ -17,7 +17,7 @@ export class InvoiceError extends Error {
 
 export class InvoiceService {
   constructor(deps = {}) {
-    this.models = deps.models || createJakharModels(deps.logger || console);
+    this.models = deps.models || createAppModels(deps.logger || console);
     this.generatePdfFn = deps.generateInvoicePdf || generateInvoicePdf;
     this.sendInvoiceEmailFn = deps.sendInvoiceEmail || sendInvoiceEmail;
     this.logger = deps.logger || console;

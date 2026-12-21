@@ -4,7 +4,7 @@ import jwt from 'jsonwebtoken';
 import { getJwtSecret } from '../../config/index.js';
 import { Op, query, queryAll, queryOne } from '../../db/index.js';
 import { clearSessionCache, verifyJwtToken } from '../../middleware/authMiddleware.js';
-import { createJakharModels, RepositoryStore } from '../../models/index.js';
+import { createAppModels, RepositoryStore } from '../../models/index.js';
 import { LegacyPortalAuthService } from '../jakhar-auth/LegacyPortalAuthService.js';
 import { sendOtp as sendEmailOtp } from '../../utils/email.js';
 import { calculateSessionFinancials, parseEnergy } from '../jakhar-finance/financialUtils.js';
@@ -12,7 +12,7 @@ import { calculateSessionFinancials, parseEnergy } from '../jakhar-finance/finan
 export class AdminDashboardAuthService {
   constructor(deps = {}) {
     this.logger = deps.logger || console;
-    this.models = deps.models || createJakharModels(this.logger);
+    this.models = deps.models || createAppModels(this.logger);
     this.repos = deps.repos || new RepositoryStore(this.logger);
     this.portalAuth = deps.portalAuth || new LegacyPortalAuthService({ models: this.models, logger: this.logger });
     this.getOperationsTicketsFn = deps.getOperationsTickets || null;

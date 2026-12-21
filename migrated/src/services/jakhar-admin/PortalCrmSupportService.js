@@ -5,7 +5,7 @@ import bcrypt from 'bcryptjs';
 import { getBrandConfig } from '../../config/brandConfig.js';
 import { Op, query, queryAll, queryOne } from '../../db/index.js';
 import { verifyJwtToken } from '../../middleware/authMiddleware.js';
-import { createJakharModels } from '../../models/index.js';
+import { createAppModels } from '../../models/index.js';
 import { provisionOcppCoreForApprovedCharger } from '../../models/jakhar/JakharModels.js';
 import { sendEmailCustom, sendPasswordUpdateEmail } from '../../utils/email.js';
 import { escapeHtml } from '../../utils/escape.js';
@@ -58,7 +58,7 @@ const parseMaybeJson = (val) => {
 export class PortalCrmSupportService {
   constructor(deps = {}) {
     this.logger = deps.logger || console;
-    this.models = deps.models || createJakharModels(this.logger);
+    this.models = deps.models || createAppModels(this.logger);
     this.authService = deps.authService || new AdminDashboardAuthService({ models: this.models, logger: this.logger });
     this.cronService = deps.cronService || new CronJobsService({ models: this.models, logger: this.logger });
     this.portalAuth = deps.portalAuth || new LegacyPortalAuthService({ models: this.models, logger: this.logger });
@@ -157,7 +157,7 @@ export class PortalCrmSupportService {
   }
 
   _emitSocketNotification(notifPayload) {
-    const globalIo = globalThis.__jakharSocketIo;
+    const globalIo = globalThis.__appSocketIo || globalThis.__jakharSocketIo;
     if (globalIo) {
       try { globalIo.emit('new_notification', notifPayload); } catch { /* ignore */ }
       try { globalIo.to('role_SUPER_ADMIN').emit('new_notification', notifPayload); } catch { /* ignore */ }

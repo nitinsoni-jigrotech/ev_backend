@@ -1,8 +1,8 @@
 import fs from 'node:fs/promises';
 import { DEFAULT_TENANT_ID, getJwtSecret } from '../config/index.js';
-import { registerJakharHooks } from '../services/core-ocpp/base.js';
+import { registerAppHooks } from '../services/core-ocpp/base.js';
 import { verifyJwtToken } from '../middleware/authMiddleware.js';
-import { createJakharModels, RepositoryStore } from '../models/index.js';
+import { createAppModels, RepositoryStore } from '../models/index.js';
 import {
   AuthV1RateLimiter,
   AuthV1Service,
@@ -213,7 +213,7 @@ export function buildRouteContainer(deps = {}) {
   if (!deps.skipAuthEnvLog) {
     logAuthEnvDiagnostics({ logger });
   }
-  const models = deps.models || createJakharModels(logger);
+  const models = deps.models || createAppModels(logger);
   const repositories = deps.repositories || new RepositoryStore(logger);
   const cache = deps.cache || new MemoryCache();
   const isProd = process.env.NODE_ENV === 'production' || process.env.APP_ENV === 'production';
@@ -362,7 +362,7 @@ export function buildRouteContainer(deps = {}) {
   );
   const sampleAisModule = deps.sampleAisModule || new SampleAisModule();
 
-  registerJakharHooks({
+  registerAppHooks({
     recordMeterHeartbeat: (bookingId, energy) =>
       evBookingService.recordMeterHeartbeat(bookingId, energy),
     reconcileSessionWithConnectorStatus: (stationId, connectorId, connectorStatus) =>

@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { initConfig, DEFAULT_TENANT_ID, OCPPVersion } from './config/index.js';
 import { closeDbPool, getDbPool, hasDbPool, initDbPool } from './db/index.js';
 import { HealthCheckService } from './health/HealthCheckService.js';
-import { createJakharModels, RepositoryStore } from './models/index.js';
+import { createAppModels, RepositoryStore } from './models/index.js';
 import {
   buildRouteContainer,
 } from './routes/routeUtils.js';
@@ -53,7 +53,7 @@ import {
   reconcileOrphanedSessionsOnStartup,
 } from './app.js';
 
-export class CitrineExpressServer {
+export class EvCmsServer {
   constructor(options = {}) {
     this.options = options;
     this.logger = options.logger || null;
@@ -111,7 +111,7 @@ export class CitrineExpressServer {
       this.cache = new MemoryCache();
     }
 
-    this.models = this.options.models || createJakharModels(this.logger);
+    this.models = this.options.models || createAppModels(this.logger);
     this.repositories = this.options.repositories || new RepositoryStore(this.logger);
     const gatewayRows = await this.models?.PaymentGatewayConfig?.findAll?.().catch(() => []);
     const { allowProd } = validatePaymentEnvironmentOnStartup({ log: this.logger, env: process.env, dbConfigs: gatewayRows });
@@ -501,8 +501,10 @@ export class CitrineExpressServer {
   }
 }
 
+export { EvCmsServer as CitrineExpressServer };
+
 export async function main() {
-  const srv = new CitrineExpressServer();
+  const srv = new EvCmsServer();
   await srv.start();
   return srv;
 }

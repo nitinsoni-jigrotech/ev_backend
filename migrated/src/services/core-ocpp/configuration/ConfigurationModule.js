@@ -15,7 +15,7 @@ import {
   createIdentifier,
   ErrorCode,
   findOrCreateEvseAndComponent,
-  getJakharHooks,
+  getAppHooks,
   IdGenerator,
   MessageOrigin,
   MessageState,
@@ -328,7 +328,7 @@ export class ConfigurationModule extends AbstractModule {
         where: { status: 'active', chargerId: ocppConnectionName },
       });
       if (activeBooking) {
-        getJakharHooks().recordMeterHeartbeat?.(activeBooking.id);
+        getAppHooks().recordMeterHeartbeat?.(activeBooking.id);
       }
     } catch (e) {
       this._logger.error?.('Failed to update heartbeat (2.0.1):', e);
@@ -586,7 +586,7 @@ export class ConfigurationModule extends AbstractModule {
         where: { status: 'active', chargerId: ocppConnectionName },
       });
       if (activeBooking) {
-        getJakharHooks().recordMeterHeartbeat?.(activeBooking.id);
+        getAppHooks().recordMeterHeartbeat?.(activeBooking.id);
       }
     } catch (e) {
       this._logger.error?.('Failed to update heartbeat (1.6):', e);

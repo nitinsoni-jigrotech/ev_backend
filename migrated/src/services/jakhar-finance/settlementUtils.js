@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
 import { Op, query, queryOne } from '../../db/index.js';
-import { createJakharModels } from '../../models/index.js';
+import { createAppModels } from '../../models/index.js';
 import { getPayUPayoutConfig, isPayoutEnabled } from '../../utils/payu.js';
 import { isSafeTestMode, logSafeMode, maskEmail, maskPhone } from '../../utils/safeMode.js';
 import { calculateSessionFinancials } from './financialUtils.js';
@@ -206,7 +206,7 @@ const getPartnerSettlementWhere = (role, userId) => {
 
 export const computePartnerSettlementBalance = async (role, userId, options = {}) => {
   await ensureSettlementColumns();
-  const models = options.models || createJakharModels(options.logger || console);
+  const models = options.models || createAppModels(options.logger || console);
   const { transaction = null } = options;
   const cutoffDate = options.cutoffDate || getSevenDayCutoffDate();
   const idStr = String(userId);
@@ -484,7 +484,7 @@ export const executePayUSettlementPayout = async ({
   fetchFn = fetch,
 } = {}) => {
   await ensureSettlementColumns();
-  const models = providedModels || createJakharModels(log);
+  const models = providedModels || createAppModels(log);
   const payoutConfig = getPayUPayoutConfig();
   const isSimulatedMode =
     !isPayoutEnabled() ||

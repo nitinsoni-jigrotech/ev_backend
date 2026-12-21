@@ -6,7 +6,7 @@ import PDFDocument from 'pdfkit';
 import { Op, query, queryOne, withTransaction } from '../../db/index.js';
 import { verifyJwtToken } from '../../middleware/authMiddleware.js';
 import { getBrandConfig } from '../../config/brandConfig.js';
-import { createJakharModels } from '../../models/index.js';
+import { createAppModels } from '../../models/index.js';
 import { GlobalResponse } from '../../utils/validation.js';
 import { sendPushNotification } from '../../utils/firebase.js';
 import { getPayUConfig } from '../../utils/payu.js';
@@ -38,7 +38,7 @@ const toPlain = (row) => (row && typeof row.toJSON === 'function' ? row.toJSON()
 export class AdminFinanceService {
   constructor(deps = {}) {
     this.logger = deps.logger || console;
-    this.models = deps.models || createJakharModels(this.logger);
+    this.models = deps.models || createAppModels(this.logger);
     this.authService = deps.authService || new AdminDashboardAuthService({ models: this.models, logger: this.logger });
     this.invoiceService = deps.invoiceService || new InvoiceService({ models: this.models, logger: this.logger });
     this.sendPushNotificationFn = deps.sendPushNotification || sendPushNotification;

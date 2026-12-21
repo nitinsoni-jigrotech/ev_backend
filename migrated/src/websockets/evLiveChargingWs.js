@@ -1,6 +1,6 @@
 import { WebSocketServer } from 'ws';
 import { verifyJwtToken } from '../middleware/authMiddleware.js';
-import { createJakharModels } from '../models/index.js';
+import { createAppModels } from '../models/index.js';
 import { statusLabel } from '../services/jakhar-ev/EvBookingChargingService.js';
 import { calculateSessionMetrics } from '../services/jakhar-ev/EvStationService.js';
 import { liveSessionEmitter } from '../utils/validation.js';
@@ -63,7 +63,7 @@ const LIVE_SOCKET_PATH_RE = /^\/data\/ev\/charging\/([^/]+)\/socket$/;
 export class EvLiveChargingWsManager {
   constructor(deps = {}) {
     this.logger = deps.logger || console;
-    this.models = deps.models || createJakharModels(this.logger);
+    this.models = deps.models || createAppModels(this.logger);
     this.emitter = deps.liveSessionEmitter || liveSessionEmitter;
     this.activeConnections = new Map();
     this.wss = new WebSocketServer({ noServer: true });

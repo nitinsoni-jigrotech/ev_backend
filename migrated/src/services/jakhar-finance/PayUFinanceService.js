@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import { getBrandConfig } from '../../config/brandConfig.js';
 import { query, queryAll, queryOne, withTransaction } from '../../db/index.js';
-import { createJakharModels } from '../../models/index.js';
+import { createAppModels } from '../../models/index.js';
 import { escapeHtml } from '../../utils/escape.js';
 import {
   generatePayURequestHash,
@@ -70,7 +70,7 @@ export function parsePayUMethod(payuData) {
 
 export class PayUFinanceService {
   constructor(deps = {}) {
-    this.models = deps.models || createJakharModels(deps.logger || console);
+    this.models = deps.models || createAppModels(deps.logger || console);
     this.payuProvider = deps.payuProvider || new PayUProvider({ models: this.models, logger: deps.logger });
     this.jigroProvider = deps.jigroProvider || new JigroPayProvider({ models: this.models, logger: deps.logger, fetch: deps.fetch });
     this.registry = deps.registry || PaymentGatewayRegistry.getInstance();

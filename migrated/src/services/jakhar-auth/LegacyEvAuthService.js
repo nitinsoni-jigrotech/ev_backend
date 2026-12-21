@@ -5,7 +5,7 @@ import { BLOCKED_STATUSES } from '../../config/authV1Constants.js';
 import { getBrandConfig, getJwtSecret, getSecurityFlags } from '../../config/index.js';
 import { query, queryAll, queryOne, withTransaction } from '../../db/index.js';
 import { clearSessionCache } from '../../middleware/authMiddleware.js';
-import { createJakharModels } from '../../models/index.js';
+import { createAppModels } from '../../models/index.js';
 import { sha256Hex } from '../../utils/crypto.js';
 import { sendEmailCustom, sendPasswordUpdateEmail } from '../../utils/email.js';
 import {
@@ -97,7 +97,7 @@ async function verifyPassword(plain, storedHash) {
 
 export class LegacyEvAuthService {
   constructor(deps = {}) {
-    this.models = deps.models || createJakharModels(deps.logger || console);
+    this.models = deps.models || createAppModels(deps.logger || console);
     this.otpService = deps.otpService || new OtpService({ models: this.models, logger: deps.logger });
     this.verifyFirebaseTokenFn = deps.verifyFirebaseToken || null;
     this.verifyAppleTokenFn = deps.verifyAppleToken || null;

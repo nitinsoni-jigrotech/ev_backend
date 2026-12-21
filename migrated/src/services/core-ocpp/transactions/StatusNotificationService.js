@@ -4,7 +4,7 @@ import { liveSessionEmitter } from '../../../utils/validation.js';
 import {
   OcppCacheNamespace,
   createIdentifier,
-  getJakharHooks,
+  getAppHooks,
 } from '../base.js';
 import { OCPP1_6_Mapper, OCPP2_0_1_Mapper } from '../mappers.js';
 
@@ -117,7 +117,7 @@ export class StatusNotificationService {
     ).catch((e) => this._logger?.warn?.('Error in _syncChargerStatus (2.0.1):', e));
 
     try {
-      const hooks = getJakharHooks();
+      const hooks = getAppHooks();
       if (typeof hooks.reconcileSessionWithConnectorStatus === 'function') {
         hooks
           .reconcileSessionWithConnectorStatus(
@@ -302,7 +302,7 @@ export class StatusNotificationService {
       ).catch((e) => this._logger?.warn?.('Error in _syncChargerStatus (1.6 conn):', e));
 
       try {
-        const hooks = getJakharHooks();
+        const hooks = getAppHooks();
         if (typeof hooks.reconcileSessionWithConnectorStatus === 'function') {
           hooks
             .reconcileSessionWithConnectorStatus(

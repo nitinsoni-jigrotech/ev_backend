@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import { createJakharModels } from '../../models/index.js';
+import { createAppModels } from '../../models/index.js';
 import {
   generatePayURequestHash,
   getPayUConfig,
@@ -46,7 +46,7 @@ export class PayUProvider {
   constructor(deps = {}) {
     this.id = 'payu';
     this.displayName = 'PayU';
-    this.models = deps.models || createJakharModels(deps.logger || console);
+    this.models = deps.models || createAppModels(deps.logger || console);
   }
 
   async resolveConfig() {
@@ -184,7 +184,7 @@ export class JigroPayProvider {
   constructor(deps = {}) {
     this.id = 'jigropay';
     this.displayName = 'JigroPay';
-    this.models = deps.models || createJakharModels(deps.logger || console);
+    this.models = deps.models || createAppModels(deps.logger || console);
     this.fetchFn = deps.fetch || fetch;
   }
 

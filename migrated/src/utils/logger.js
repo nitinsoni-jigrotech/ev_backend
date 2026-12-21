@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { getBrandConfig } from '../config/brandConfig.js';
 
 const LEVELS = {
   silly: 0,
@@ -67,7 +68,7 @@ function classifyLog(loggerName, logArgs) {
 
 export class AppLogger {
   constructor(options = {}) {
-    this.name = options.name || 'CitrineOS Logger';
+    this.name = options.name || getBrandConfig().loggerName;
     const rawMin = options.minLevel ?? 3;
     this.minLevel = rawMin < 3 ? 3 : rawMin;
     this.type = options.type || (process.env.DEPLOYMENT_TARGET === 'cloud' ? 'json' : 'pretty');
@@ -146,7 +147,7 @@ export class AppLogger {
 
 export function createLogger(config = {}) {
   return new AppLogger({
-    name: config.name || 'CitrineOS Logger',
+    name: config.name || getBrandConfig().loggerName,
     minLevel: config.logLevel ?? 3,
     type: process.env.DEPLOYMENT_TARGET === 'cloud' ? 'json' : 'pretty',
     logDir: config.logDir || path.resolve(process.cwd(), 'logs'),

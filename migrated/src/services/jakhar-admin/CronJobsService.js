@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import { getBrandConfig } from '../../config/brandConfig.js';
 import { Op, query, withTransaction } from '../../db/index.js';
-import { createJakharModels, RepositoryStore } from '../../models/index.js';
+import { createAppModels, RepositoryStore } from '../../models/index.js';
 import { MemoryCache } from '../../utils/cache.js';
 import { sendEmailCustom } from '../../utils/email.js';
 import { escapeHtml } from '../../utils/escape.js';
@@ -23,7 +23,7 @@ import {
 export class CronJobsService {
   constructor(deps = {}) {
     this.logger = deps.logger || console;
-    this.models = deps.models || createJakharModels(this.logger);
+    this.models = deps.models || createAppModels(this.logger);
     this.repos = deps.repos || new RepositoryStore(this.logger);
     this.cache = deps.cache || new MemoryCache();
     this.liveSessionEmitter = deps.liveSessionEmitter || liveSessionEmitter;
@@ -1211,7 +1211,7 @@ export class CronJobsService {
       }
 
       try {
-        const globalIo = globalThis.__jakharSocketIo;
+        const globalIo = globalThis.__appSocketIo || globalThis.__jakharSocketIo;
         if (globalIo) {
           const notifPayload = {
             id: notif.id,

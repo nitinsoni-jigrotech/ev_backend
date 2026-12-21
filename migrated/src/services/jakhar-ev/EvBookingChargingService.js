@@ -3,7 +3,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { OCPP_CallAction, OCPPVersion } from '../../config/constants.js';
 import { isElevatedRole, isOwnershipChecksEnabled } from '../../config/index.js';
 import { query, queryAll, queryOne, withTransaction } from '../../db/index.js';
-import { createJakharModels } from '../../models/index.js';
+import { createAppModels } from '../../models/index.js';
 import { sendPushNotification } from '../../utils/firebase.js';
 import { GlobalResponse, liveSessionEmitter } from '../../utils/validation.js';
 import { CacheNamespace } from '../../utils/cache.js';
@@ -449,7 +449,7 @@ export function buildLegacySessionDetail(b, s = null, v = null, req = null) {
 
 export class EvBookingChargingService {
   constructor(deps = {}) {
-    this.models = deps.models || createJakharModels(deps.logger || console);
+    this.models = deps.models || createAppModels(deps.logger || console);
     this.invoiceService = deps.invoiceService || new InvoiceService({ models: this.models, logger: deps.logger });
     this.ocppSender = deps.ocppSender || deps.ocppModule || null;
     this.ocppRouter = deps.ocppRouter;

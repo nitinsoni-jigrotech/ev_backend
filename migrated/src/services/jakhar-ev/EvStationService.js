@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { getBrandConfig } from '../../config/brandConfig.js';
 import { Op, queryAll, queryOne } from '../../db/index.js';
-import { createJakharModels } from '../../models/index.js';
+import { createAppModels } from '../../models/index.js';
 import {
   CITY_COORDS,
   DEFAULT_AVG_SPEED_KMPH,
@@ -762,7 +762,7 @@ export function toStationCard(
 
 export class EvStationService {
   constructor(deps = {}) {
-    this.models = deps.models || createJakharModels(deps.logger || console);
+    this.models = deps.models || createAppModels(deps.logger || console);
     this.cache = deps.cache || null;
     this.fetchFn = deps.fetch || fetch;
     this.geocoder = deps.geocoder || new ReverseGeocoder({

@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
 import { query, queryAll, queryOne } from '../../db/index.js';
-import { createJakharModels } from '../../models/index.js';
+import { createAppModels } from '../../models/index.js';
 
 export const EV_NOTIFICATION_TYPES = [
   'booking_confirmation',
@@ -33,7 +33,7 @@ export class NotificationError extends Error {
 
 export class EvNotificationService {
   constructor(deps = {}) {
-    this.models = deps.models || createJakharModels(deps.logger || console);
+    this.models = deps.models || createAppModels(deps.logger || console);
     this.logger = deps.logger || console;
   }
 

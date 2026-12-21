@@ -1,7 +1,7 @@
 import { Server as SocketIOServer } from 'socket.io';
 import { Op } from '../db/index.js';
 import { verifyJwtToken } from '../middleware/authMiddleware.js';
-import { createJakharModels } from '../models/index.js';
+import { createAppModels } from '../models/index.js';
 import { statusLabel } from '../services/jakhar-ev/EvBookingChargingService.js';
 import { calculateSessionMetrics } from '../services/jakhar-ev/EvStationService.js';
 import { liveSessionEmitter } from '../utils/validation.js';
@@ -83,7 +83,7 @@ export function initStationScreenSocket(io, emitter = liveSessionEmitter, logger
 
 export function initSocketIO(httpServer, deps = {}) {
   const logger = deps.logger || console;
-  const models = deps.models || createJakharModels(logger);
+  const models = deps.models || createAppModels(logger);
   const emitter = deps.liveSessionEmitter || liveSessionEmitter;
 
   const io = new SocketIOServer(httpServer, {

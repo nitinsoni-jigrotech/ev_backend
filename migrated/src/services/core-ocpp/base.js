@@ -996,18 +996,21 @@ export async function updateDeviceModelResultByStationId(
   return attr;
 }
 
-// Jakhar cross-module runtime hooks (registered by services/jakhar-ev when loaded)
-const jakharHooks = {
+// Cross-module runtime hooks (registered by EV domain when loaded)
+const appHooks = {
   recordMeterHeartbeat: null,
   reconcileSessionWithConnectorStatus: null,
   handleStartRejectionStatic: null,
   ensureBookingInvoice: null,
 };
 
-export function registerJakharHooks(hooks = {}) {
-  Object.assign(jakharHooks, hooks);
+export function registerAppHooks(hooks = {}) {
+  Object.assign(appHooks, hooks);
 }
 
-export function getJakharHooks() {
-  return jakharHooks;
+export function getAppHooks() {
+  return appHooks;
 }
+
+export const registerJakharHooks = registerAppHooks;
+export const getJakharHooks = getAppHooks;

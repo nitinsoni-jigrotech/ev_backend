@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import QRCode from 'qrcode';
 import { getBrandConfig, OCPP_CallAction, OCPPVersion } from '../../config/index.js';
 import { Op, query, queryAll } from '../../db/index.js';
-import { createJakharModels, RepositoryStore } from '../../models/index.js';
+import { createAppModels, RepositoryStore } from '../../models/index.js';
 import { CacheNamespace, MemoryCache } from '../../utils/cache.js';
 import { createIdentifier } from '../core-ocpp/base.js';
 import { sendPushNotification } from '../../utils/firebase.js';
@@ -18,7 +18,7 @@ export const DEFAULT_STATION_IMAGE = 'https://images.unsplash.com/photo-15939417
 export class AdminStationsChargersService {
   constructor(deps = {}) {
     this.logger = deps.logger || console;
-    this.models = deps.models || createJakharModels(this.logger);
+    this.models = deps.models || createAppModels(this.logger);
     this.repos = deps.repos || new RepositoryStore(this.logger);
     this.scopeService = deps.scopeService;
     this.cache = deps.cache || new MemoryCache();

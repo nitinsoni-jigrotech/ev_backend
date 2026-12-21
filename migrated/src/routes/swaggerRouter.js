@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { getBrandConfig } from '../config/brandConfig.js';
 import { fileURLToPath } from 'node:url';
 import express from 'express';
 import swaggerUi from 'swagger-ui-express';
@@ -73,7 +74,7 @@ export function createSwaggerRouter({ swaggerConfig, specOverride = null, logger
   const uiOptions = {
     explorer: false,
     swaggerUrl: `${basePath}/json`,
-    customSiteTitle: spec.info?.title || 'CitrineOS Central System API',
+    customSiteTitle: spec.info?.title || getBrandConfig().appName,
     customCss:
       '.swagger-ui .topbar { background-color: #fafafa; } .swagger-ui .topbar .download-url-wrapper { display: none; }',
     swaggerOptions: {

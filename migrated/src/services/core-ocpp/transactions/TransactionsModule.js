@@ -10,7 +10,7 @@ import {
   MessageOrigin,
   OcppCacheNamespace,
   OcppError,
-  getJakharHooks,
+  getAppHooks,
 } from '../base.js';
 import { OCPP1_6_Mapper } from '../mappers.js';
 import { RealTimeAuthorizer } from '../evdriver/RealTimeAuthorizer.js';
@@ -925,7 +925,7 @@ export class TransactionsModule extends AbstractModule {
           await Booking.updateByPk(activeBooking.id, updatePayload);
 
           try {
-            const hooks = getJakharHooks();
+            const hooks = getAppHooks();
             hooks.recordMeterHeartbeat?.(activeBooking.id, currentEnergy);
           } catch (hbErr) {
             this._logger.error('Failed to record meter heartbeat (2.0.1):', hbErr);
@@ -1209,7 +1209,7 @@ export class TransactionsModule extends AbstractModule {
 
         if (hasUpdates) {
           try {
-            getJakharHooks().recordMeterHeartbeat?.(activeBooking.id, activeBooking.energy);
+            getAppHooks().recordMeterHeartbeat?.(activeBooking.id, activeBooking.energy);
           } catch (hbErr) {
             this._logger.warn(`Failed to record meter heartbeat (2.0.1)`, hbErr);
           }
@@ -1668,7 +1668,7 @@ export class TransactionsModule extends AbstractModule {
 
             if (hasUpdates) {
               try {
-                getJakharHooks().recordMeterHeartbeat?.(activeBooking.id, activeBooking.energy);
+                getAppHooks().recordMeterHeartbeat?.(activeBooking.id, activeBooking.energy);
               } catch (hbErr) {
                 this._logger.warn(`Failed to record meter heartbeat (1.6)`, hbErr);
               }
@@ -1844,7 +1844,7 @@ export class TransactionsModule extends AbstractModule {
           targetBooking &&
           ['starting', 'confirmed', 'upcoming', 'active'].includes(targetBooking.status)
         ) {
-          const hooks = getJakharHooks();
+          const hooks = getAppHooks();
           if (typeof hooks.handleStartRejectionStatic === 'function') {
             await hooks.handleStartRejectionStatic(
               targetBooking,
@@ -3248,7 +3248,7 @@ export class TransactionsModule extends AbstractModule {
       }
 
       try {
-        const hooks = getJakharHooks();
+        const hooks = getAppHooks();
         if (typeof hooks.ensureBookingInvoice === 'function') {
           await hooks.ensureBookingInvoice(latestBooking, true);
         }

@@ -1,11 +1,11 @@
 import QRCode from 'qrcode';
 import { Op } from '../../db/index.js';
-import { createJakharModels, RepositoryStore } from '../../models/index.js';
+import { createAppModels, RepositoryStore } from '../../models/index.js';
 
 export class StationScreenService {
   constructor(logger = console, repositoryStore = null, models = null) {
     this.logger = logger;
-    this.models = models || createJakharModels(logger);
+    this.models = models || createAppModels(logger);
     this.repos = repositoryStore || new RepositoryStore(logger);
   }
 

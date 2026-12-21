@@ -3,7 +3,7 @@ import bcrypt from 'bcryptjs';
 import { getBrandConfig } from '../../config/brandConfig.js';
 import { Op, query, queryOne } from '../../db/index.js';
 import { clearSessionCache } from '../../middleware/authMiddleware.js';
-import { createJakharModels, RepositoryStore } from '../../models/index.js';
+import { createAppModels, RepositoryStore } from '../../models/index.js';
 import { provisionOcppCoreForApprovedCharger } from '../../models/jakhar/JakharModels.js';
 import { sendEmailCustom, sendOtp as sendEmailOtp } from '../../utils/email.js';
 import { getWelcomeEmailTemplate } from '../../utils/emailTemplates.js';
@@ -13,7 +13,7 @@ import { validatePasswordPolicy } from '../jakhar-auth/passwordValidator.js';
 export class AdminUsersService {
   constructor(deps = {}) {
     this.logger = deps.logger || console;
-    this.models = deps.models || createJakharModels(this.logger);
+    this.models = deps.models || createAppModels(this.logger);
     this.repos = deps.repos || new RepositoryStore(this.logger);
     this.scopeService = deps.scopeService;
     this.sendEmailCustomFn = deps.sendEmailCustom || sendEmailCustom;

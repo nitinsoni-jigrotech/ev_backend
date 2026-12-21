@@ -3,7 +3,7 @@ import bcrypt from 'bcryptjs';
 import { getBrandConfig } from '../../config/brandConfig.js';
 import { Op, query, queryAll, queryOne, withTransaction } from '../../db/index.js';
 import { verifyJwtToken } from '../../middleware/authMiddleware.js';
-import { createJakharModels } from '../../models/index.js';
+import { createAppModels } from '../../models/index.js';
 import { sendPasswordUpdateEmail } from '../../utils/email.js';
 import { sendPushNotification } from '../../utils/firebase.js';
 import { liveSessionEmitter } from '../../utils/validation.js';
@@ -152,7 +152,7 @@ const extractGunNumber = (val) => {
 export class StationOwnerService {
   constructor(deps = {}) {
     this.logger = deps.logger || console;
-    this.models = deps.models || createJakharModels(this.logger);
+    this.models = deps.models || createAppModels(this.logger);
     this.portalAuth = deps.portalAuth || new LegacyPortalAuthService({ models: this.models, logger: this.logger });
     this.cronService = deps.cronService || new CronJobsService({ models: this.models, logger: this.logger });
     this.stationsChargersService = deps.stationsChargersService || new AdminStationsChargersService({ models: this.models, logger: this.logger });
@@ -165,7 +165,7 @@ export class StationOwnerService {
   }
 
   _getIo() {
-    return this.io || globalThis.__jakharSocketIo || null;
+    return this.io || globalThis.__appSocketIo || globalThis.__jakharSocketIo || null;
   }
 
   markSessionStopped(rawId) {

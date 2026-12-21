@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import { isElevatedRole, isOwnershipChecksEnabled } from '../../config/index.js';
 import { Op, query, queryAll, queryOne } from '../../db/index.js';
 import { getBrandConfig } from '../../config/brandConfig.js';
-import { createJakharModels } from '../../models/index.js';
+import { createAppModels } from '../../models/index.js';
 import { sendEmailCustom } from '../../utils/email.js';
 import { escapeHtml } from '../../utils/escape.js';
 import { sendPushNotification } from '../../utils/firebase.js';
@@ -117,7 +117,7 @@ export const PRIVACY_CONTENT = {
 
 export class EvConsumerService {
   constructor(deps = {}) {
-    this.models = deps.models || createJakharModels(deps.logger || console);
+    this.models = deps.models || createAppModels(deps.logger || console);
     this.sendEmailCustomFn = deps.sendEmailCustom || sendEmailCustom;
     this.sendPushNotificationFn = deps.sendPushNotification || sendPushNotification;
     this.logger = deps.logger || console;

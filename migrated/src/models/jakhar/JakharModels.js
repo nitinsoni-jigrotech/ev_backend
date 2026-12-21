@@ -209,7 +209,7 @@ const CHARGER_COLUMNS = [
   'numberOfConnectors', 'connectors', 'createdAt', 'updatedAt',
 ];
 
-export function createJakharModels(logger = console) {
+export function createAppModels(logger = console) {
   const models = {
     User: new BaseRepository({
       tableName: 'Users',
@@ -333,6 +333,8 @@ export function createJakharModels(logger = console) {
   models.ApprovalRequest = new ApprovalRequestRepository(models, logger);
   return models;
 }
+
+export const createJakharModels = createAppModels;
 
 export async function runRawQuery(sql, params = [], client = null) {
   return queryAll(sql, params, client);

@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import { getBrandConfig } from '../../config/brandConfig.js';
 import { Op, queryAll } from '../../db/index.js';
 import { verifyJwtToken } from '../../middleware/authMiddleware.js';
-import { createJakharModels, LocationRepository } from '../../models/index.js';
+import { createAppModels, LocationRepository } from '../../models/index.js';
 
 const createHttpError = (message, statusCode = 400) => {
   const err = new Error(message);
@@ -87,7 +87,7 @@ const isValidPhone = (p) => {
 export class TechnicianService {
   constructor(deps = {}) {
     this.logger = deps.logger || console;
-    this.models = deps.models || createJakharModels(this.logger);
+    this.models = deps.models || createAppModels(this.logger);
     this.Location = deps.Location || this.models.Location || new LocationRepository(this.logger);
   }
 

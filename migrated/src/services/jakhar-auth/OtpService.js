@@ -5,7 +5,7 @@ import { BLOCKED_STATUSES } from '../../config/authV1Constants.js';
 import { getJwtSecret, getSecurityFlags } from '../../config/index.js';
 import { query, queryOne, withTransaction } from '../../db/index.js';
 import { formatSmsTemplate, getBrandConfig } from '../../config/brandConfig.js';
-import { createJakharModels, RepositoryStore } from '../../models/index.js';
+import { createAppModels, RepositoryStore } from '../../models/index.js';
 import { clearSessionCache } from '../../middleware/authMiddleware.js';
 import { generateOtp, hmacHex, safeEqualHex, sha256Hex } from '../../utils/crypto.js';
 import { sendOtp as sendEmailOtp } from '../../utils/email.js';
@@ -77,7 +77,7 @@ export class OtpService {
   constructor(deps = {}) {
     this.repos = deps.repos || new RepositoryStore(deps.logger || console);
     this.otpRepo = deps.otpRepo || this.repos.otpVerificationRepository;
-    this.models = deps.models || createJakharModels(deps.logger || console);
+    this.models = deps.models || createAppModels(deps.logger || console);
     this.sendSmsFn = deps.sendSms || sendSms;
     this.sendEmailOtpFn = deps.sendEmailOtp || sendEmailOtp;
     this.logger = deps.logger || console;
