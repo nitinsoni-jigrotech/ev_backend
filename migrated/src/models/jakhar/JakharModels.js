@@ -1,5 +1,81 @@
 import { BaseRepository } from '../BaseRepository.js';
-import { Op, queryAll, queryOne } from '../../db/index.js';
+import { Op, query, queryAll, queryOne } from '../../db/index.js';
+
+export async function provisionOcppCoreForApprovedCharger({
+  chargerId,
+  connectorType = 'CCS2',
+  numGuns = 2,
+  tenantId = 1,
+  powerKw = 60,
+  logger = console,
+  queryFn = query,
+  tx = null,
+}) {
+  const ocppConnName = String(chargerId || '').trim();
+  if (!ocppConnName) return { success: false, reason: 'missing chargerId' };
+
+  const guns = Math.max(Number(numGuns) || 1, 1);
+  const tenantIdVal = Number(tenantId) || 1;
+  const maxPowerWatts = Math.round((Number(powerKw) || 60) * 1000);
+  const runSql = (sql, params) => queryFn(sql, params, tx);
+
+  const attemptProvision = async () => {
+    const csRes = await runSql(
+      `INSERT INTO "ChargingStations" ("ocppConnectionName", "isOnline", "protocol", "tenantId", "createdAt", "updatedAt")
+       VALUES ($1, true, 'ocpp1.6', $2, NOW(), NOW())
+       ON CONFLICT ("ocppConnectionName", "tenantId") DO UPDATE SET "isOnline" = true, "updatedAt" = NOW()
+       RETURNING id`,
+      [ocppConnName, tenantIdVal],
+    );
+    let csId = csRes?.rows?.[0]?.id ?? csRes?.rows?.[0]?.databaseId ?? null;
+    if (!csId) {
+      const existingCs = await runSql(
+        `SELECT id FROM "ChargingStations" WHERE "ocppConnectionName" = $1 AND "tenantId" = $2 LIMIT 1`,
+        [ocppConnName, tenantIdVal],
+      );
+      csId = existingCs?.rows?.[0]?.id ?? existingCs?.rows?.[0]?.databaseId ?? null;
+    }
+
+    for (let g = 1; g <= guns; g++) {
+      const evseRes = await runSql(
+        `INSERT INTO "Evses" ("tenantId", "stationId", "ocppConnectionName", "evseId", "evseTypeId", "createdAt", "updatedAt")
+         VALUES ($1, $2, $3, $4, $5, NOW(), NOW())
+         ON CONFLICT ("stationId", "evseTypeId") DO UPDATE SET "ocppConnectionName" = EXCLUDED."ocppConnectionName", "updatedAt" = NOW()
+         RETURNING id`,
+        [tenantIdVal, csId, ocppConnName, String(g), g],
+      );
+      let evsePk = evseRes?.rows?.[0]?.id ?? evseRes?.rows?.[0]?.databaseId ?? null;
+      if (!evsePk && csId) {
+        const existingEvse = await runSql(
+          `SELECT id FROM "Evses" WHERE "stationId" = $1 AND "evseTypeId" = $2 LIMIT 1`,
+          [csId, g],
+        );
+        evsePk = existingEvse?.rows?.[0]?.id ?? existingEvse?.rows?.[0]?.databaseId ?? null;
+      }
+
+      await runSql(
+        `INSERT INTO "Connectors" ("tenantId", "stationId", "ocppConnectionName", "connectorId", "evseId", "evseTypeConnectorId", "type", "format", "status", "maximumPowerWatts", "createdAt", "updatedAt")
+         VALUES ($1, $2, $3, $4, $5, $6, $7, 'Cable', 'Available', $8, NOW(), NOW())
+         ON CONFLICT ("stationId", "connectorId") DO UPDATE SET "evseId" = COALESCE("Connectors"."evseId", EXCLUDED."evseId"), "ocppConnectionName" = EXCLUDED."ocppConnectionName", "updatedAt" = NOW()`,
+        [tenantIdVal, csId, ocppConnName, g, evsePk || null, g, connectorType || 'CCS2', maxPowerWatts],
+      );
+    }
+
+    return { success: true, chargingStationId: csId, guns };
+  };
+
+  try {
+    return await attemptProvision();
+  } catch (err) {
+    logger.error?.(`[OCPP Provisioning] Failed for charger ${ocppConnName}; retrying once:`, err?.message || err);
+    try {
+      return await attemptProvision();
+    } catch (retryErr) {
+      logger.error?.(`[OCPP Provisioning] Retry failed for charger ${ocppConnName}:`, retryErr?.message || retryErr);
+      return { success: false, error: retryErr?.message || String(retryErr) };
+    }
+  }
+}
 
 const NON_DELETED_USER = {
   [Op.or]: [
@@ -38,64 +114,50 @@ class ApprovalRequestRepository extends BaseRepository {
           payload.serialNumber || payload.chargerId || `CHG-${Math.floor(1000 + Math.random() * 9000)}`;
         const targetStationId = payload.stationId || '1';
 
-        await this._models.Charger.create(
-          {
-            id: newChargerId,
-            ocppId: newChargerId,
-            stationId: targetStationId,
-            manufacturer: payload.manufacturer || 'Delta Electronics',
-            model: payload.modelName || 'DC Fast Charger',
-            serialNumber: payload.serialNumber || newChargerId,
-            connectorType: payload.connectorType || 'CCS2',
-            power: payload.capacity ? parseFloat(payload.capacity) : 60,
-            status: 'Online',
-            installationDate: payload.installationDate || new Date().toISOString(),
-          },
-          { transaction: tx },
-        ).catch(() => {});
+        try {
+          await this._models.Charger.create(
+            {
+              id: newChargerId,
+              ocppId: newChargerId,
+              stationId: targetStationId,
+              manufacturer: payload.manufacturer || 'Delta Electronics',
+              model: payload.modelName || 'DC Fast Charger',
+              serialNumber: payload.serialNumber || newChargerId,
+              connectorType: payload.connectorType || 'CCS2',
+              power: payload.capacity ? parseFloat(payload.capacity) : 60,
+              status: 'Online',
+              installationDate: payload.installationDate || new Date().toISOString(),
+            },
+            { transaction: tx },
+          );
+        } catch (chgErr) {
+          this.logger.error?.(`[NEW_CHARGER Approval] Failed to create Charger ${newChargerId}:`, chgErr?.message || chgErr);
+        }
 
         const numGuns = Number(payload.numGuns || payload.numberOfGuns || 2);
-        for (let g = 1; g <= numGuns; g++) {
-          const existingEvse = await queryOne(
-            'SELECT * FROM "Evses" WHERE "ocppConnectionName" = $1 AND "evseTypeId" = $2 LIMIT 1',
-            [newChargerId, g],
-            tx,
-          );
-          let evseId = existingEvse?.id;
-          if (!evseId) {
-            const ev = await this._models.Evse.create(
-              {
-                tenantId: 1,
-                ocppConnectionName: newChargerId,
-                evseTypeId: g,
-                evseId: String(g),
-              },
-              { transaction: tx },
-            ).catch(() => null);
-            evseId = ev?.id;
-          }
-          if (evseId) {
-            await this._models.Connector.create(
-              {
-                tenantId: 1,
-                ocppConnectionName: newChargerId,
-                connectorId: g,
-                evseId,
-                evseTypeConnectorId: g,
-                status: 'Available',
-              },
-              { transaction: tx },
-            ).catch(() => {});
-          }
-        }
+        await provisionOcppCoreForApprovedCharger({
+          chargerId: newChargerId,
+          connectorType: payload.connectorType || 'CCS2',
+          numGuns,
+          powerKw: payload.capacity ? parseFloat(payload.capacity) : 60,
+          logger: this.logger,
+          tx,
+        });
       }
 
       if (payload.requestId) {
-        await this._models.StationOwnerChargerRequest.updateByPk(
-          payload.requestId,
-          { status: newStatus },
-          { transaction: tx },
-        ).catch(() => {});
+        try {
+          await this._models.StationOwnerChargerRequest.updateByPk(
+            payload.requestId,
+            { status: newStatus },
+            { transaction: tx },
+          );
+        } catch (reqErr) {
+          this.logger.error?.(
+            `[NEW_CHARGER Approval] Failed to update StationOwnerChargerRequest ${payload.requestId}:`,
+            reqErr?.message || reqErr,
+          );
+        }
       }
     } catch (err) {
       this.logger.error?.('Error in ApprovalRequest NEW_CHARGER hook:', err?.message || err);

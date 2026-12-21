@@ -3,6 +3,7 @@ import bcrypt from 'bcryptjs';
 import { Op, query, queryOne } from '../../db/index.js';
 import { clearSessionCache } from '../../middleware/authMiddleware.js';
 import { createJakharModels, RepositoryStore } from '../../models/index.js';
+import { provisionOcppCoreForApprovedCharger } from '../../models/jakhar/JakharModels.js';
 import { sendEmailCustom, sendOtp as sendEmailOtp } from '../../utils/email.js';
 import { getWelcomeEmailTemplate } from '../../utils/emailTemplates.js';
 import { escapeHtml } from '../../utils/escape.js';
@@ -1855,25 +1856,16 @@ export class AdminUsersService {
     return { refunds, wallets, stations, genericApprovals };
   }
 
-  async _provisionOcppRecordsForCharger(chgId, stId, connType, numGuns) {
-    await query(
-      `INSERT INTO "ChargingStations" ("ocppConnectionName", "isOnline", "protocol", "tenantId", "createdAt", "updatedAt") VALUES ($1, true, 'ocpp1.6', 1, NOW(), NOW()) ON CONFLICT DO NOTHING`,
-      [chgId]
-    ).catch(() => {});
-    await query(
-      `INSERT INTO "Evses" ("tenantId", "ocppConnectionName", "evseId", "evseTypeId", "createdAt", "updatedAt") VALUES (1, $1, '1', 1, NOW(), NOW()) ON CONFLICT DO NOTHING`,
-      [chgId]
-    ).catch(() => {});
-    await query(
-      `INSERT INTO "Connectors" ("tenantId", "ocppConnectionName", "connectorId", "evseTypeConnectorId", "status", "createdAt", "updatedAt") VALUES (1, $1, 0, 0, 'Available', NOW(), NOW()) ON CONFLICT DO NOTHING`,
-      [chgId]
-    ).catch(() => {});
-    for (let g = 1; g <= numGuns; g++) {
-      await query(
-        `INSERT INTO "Connectors" ("stationId", "ocppConnectionName", "connectorId", "type", "format", "status", "createdAt", "updatedAt") VALUES ($1, $2, $3, $4, 'Cable', 'Available', NOW(), NOW()) ON CONFLICT DO NOTHING`,
-        [stId, chgId, g, connType]
-      ).catch(() => {});
-    }
+  async _provisionOcppRecordsForCharger(chgId, _stId, connType, numGuns, opts = {}) {
+    return provisionOcppCoreForApprovedCharger({
+      chargerId: chgId,
+      connectorType: connType || 'CCS2',
+      numGuns: Number(numGuns) || 2,
+      powerKw: opts.powerKw || 60,
+      logger: this.logger,
+      queryFn: opts.queryFn || query,
+      tx: opts.tx || null,
+    });
   }
 
   async actionAdminApproval(id, body = {}) {
@@ -1897,23 +1889,33 @@ export class AdminUsersService {
           const stId = details.stationId || 'STN-89012';
           const charger = await Charger.findByPk(chgId);
           if (!charger) {
-            await Charger.create({
-              id: chgId,
-              stationId: stId,
-              ocppId: chgId,
-              name: details.modelName || `Charger ${chgId}`,
-              modelName: details.modelName || 'Delta DC Fast',
-              type: details.chargerType || 'Fast DC',
-              connectorType: details.connectorType || 'CCS2',
-              power: Number(details.capacity || 60),
-              status: 'online',
-              isOnline: true,
-              totalGuns: Number(details.numGuns || 2),
-            }).catch(() => null);
+            try {
+              await Charger.create({
+                id: chgId,
+                stationId: stId,
+                ocppId: chgId,
+                name: details.modelName || `Charger ${chgId}`,
+                modelName: details.modelName || 'Delta DC Fast',
+                type: details.chargerType || 'Fast DC',
+                connectorType: details.connectorType || 'CCS2',
+                power: Number(details.capacity || 60),
+                status: 'online',
+                isOnline: true,
+                totalGuns: Number(details.numGuns || 2),
+              });
+            } catch (chgErr) {
+              this.logger.error?.(`[Charger Request Approval] Failed to create Charger ${chgId}:`, chgErr?.message || chgErr);
+            }
           } else {
             await Charger.updateByPk(chgId, { status: 'online', isOnline: true });
           }
-          await this._provisionOcppRecordsForCharger(chgId, stId, details.connectorType || 'CCS2', Number(details.numGuns || 2));
+          await this._provisionOcppRecordsForCharger(
+            chgId,
+            stId,
+            details.connectorType || 'CCS2',
+            Number(details.numGuns || 2),
+            { powerKw: Number(details.capacity || 60) },
+          );
         }
       }
       return updated;
@@ -1925,27 +1927,37 @@ export class AdminUsersService {
         status: action === 'approve' ? 'Approved' : action === 'reject' ? 'Rejected' : 'Pending',
       });
       if (action === 'approve') {
-        const chgId = chgReq.chargerId || `CHG-${Math.floor(1000 + Math.random() * 9000)}`;
+        const chgId = chgReq.chargerId || chgReq.serialNumber || `CHG-${Math.floor(1000 + Math.random() * 9000)}`;
         const stId = chgReq.stationId || 'STN-89012';
         const charger = await Charger.findByPk(chgId);
         if (!charger) {
-          await Charger.create({
-            id: chgId,
-            stationId: stId,
-            ocppId: chgId,
-            name: chgReq.modelName || `Charger ${chgId}`,
-            modelName: chgReq.modelName || 'Delta DC Fast',
-            type: chgReq.chargerType || 'Fast DC',
-            connectorType: chgReq.connectorType || 'CCS2',
-            power: Number(chgReq.capacity || 60),
-            status: 'online',
-            isOnline: true,
-            totalGuns: Number(chgReq.numGuns || 2),
-          }).catch(() => null);
+          try {
+            await Charger.create({
+              id: chgId,
+              stationId: stId,
+              ocppId: chgId,
+              name: chgReq.modelName || `Charger ${chgId}`,
+              modelName: chgReq.modelName || 'Delta DC Fast',
+              type: chgReq.chargerType || 'Fast DC',
+              connectorType: chgReq.connectorType || 'CCS2',
+              power: Number(chgReq.capacity || 60),
+              status: 'online',
+              isOnline: true,
+              totalGuns: Number(chgReq.numGuns || 2),
+            });
+          } catch (chgErr) {
+            this.logger.error?.(`[StationOwnerChargerRequest Approval] Failed to create Charger ${chgId}:`, chgErr?.message || chgErr);
+          }
         } else {
           await Charger.updateByPk(chgId, { status: 'online', isOnline: true });
         }
-        await this._provisionOcppRecordsForCharger(chgId, stId, chgReq.connectorType || 'CCS2', Number(chgReq.numGuns || 2));
+        await this._provisionOcppRecordsForCharger(
+          chgId,
+          stId,
+          chgReq.connectorType || 'CCS2',
+          Number(chgReq.numGuns || 2),
+          { powerKw: Number(chgReq.capacity || 60) },
+        );
       }
       return updated;
     }

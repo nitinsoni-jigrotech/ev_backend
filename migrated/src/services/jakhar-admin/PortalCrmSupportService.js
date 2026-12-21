@@ -5,6 +5,7 @@ import bcrypt from 'bcryptjs';
 import { Op, query, queryAll, queryOne } from '../../db/index.js';
 import { verifyJwtToken } from '../../middleware/authMiddleware.js';
 import { createJakharModels } from '../../models/index.js';
+import { provisionOcppCoreForApprovedCharger } from '../../models/jakhar/JakharModels.js';
 import { sendEmailCustom, sendPasswordUpdateEmail } from '../../utils/email.js';
 import { escapeHtml } from '../../utils/escape.js';
 import { liveSessionEmitter } from '../../utils/validation.js';
@@ -4940,46 +4941,64 @@ export class PortalCrmSupportService {
         newChargerId = await this._generateNextChargerId();
       }
       const connectors = chargerInfo.connectors || [];
-      const newCharger = await Charger.create({
-        id: newChargerId,
-        stationId: targetStation.id,
-        name: chargerInfo.chargerName || 'Charger 1',
-        manufacturer: chargerInfo.manufacturer || '',
-        model: chargerInfo.model || '',
-        serialNumber: chargerInfo.serialNumber || newChargerId,
-        status: chargerInfo.status || 'active',
-        installationDate: chargerInfo.installationDate || new Date().toISOString(),
-        description: chargerInfo.description || '',
-        outputType: chargerInfo.outputType || 'DC',
-        connectorStandard: chargerInfo.chargerStandard || 'CCS2',
-        power: chargerInfo.maxPowerOutput || 60,
-        ipRating: chargerInfo.ipRating || 'IP55',
-        ikRating: chargerInfo.ikRating || 'IK10',
-        minTemp: chargerInfo.minTemperature !== undefined ? chargerInfo.minTemperature : -20,
-        maxTemp: chargerInfo.maxTemperature !== undefined ? chargerInfo.maxTemperature : 55,
-        efficiency: chargerInfo.efficiency !== undefined ? chargerInfo.efficiency : 95,
-        coolingType: chargerInfo.coolingType || 'Liquid Cooled',
-        noiseLevel: chargerInfo.noiseLevel || '< 65 dB',
-        additionalFeatures: chargerInfo.additionalFeatures || '',
-        inputVoltage: chargerInfo.inputVoltage !== undefined ? chargerInfo.inputVoltage : 415,
-        frequency: chargerInfo.frequency !== undefined ? chargerInfo.frequency : 50,
-        phaseType: chargerInfo.phaseType || '3-Phase',
-        powerFactor: chargerInfo.powerFactor !== undefined ? chargerInfo.powerFactor : 0.99,
-        powerEfficiency: chargerInfo.powerEfficiency !== undefined ? chargerInfo.powerEfficiency : 96.0,
-        baySpot: chargerInfo.baySpot || '',
-        floorLevel: chargerInfo.floorLevel || '',
-        pricingModel: chargerInfo.pricingModel || 'Per kWh',
-        idleFee: chargerInfo.idleFee !== undefined ? chargerInfo.idleFee : 0,
-        gracePeriod: chargerInfo.gracePeriod !== undefined ? chargerInfo.gracePeriod : 15,
-        numberOfConnectors: connectors.length || 1,
-        connectors,
-        image: chargerInfo.chargerPhoto || '',
-        tenantId: '1',
-      }).catch(() => null);
+      let newCharger = null;
+      try {
+        newCharger = await Charger.create({
+          id: newChargerId,
+          ocppId: newChargerId,
+          stationId: targetStation.id,
+          name: chargerInfo.chargerName || 'Charger 1',
+          manufacturer: chargerInfo.manufacturer || '',
+          model: chargerInfo.model || '',
+          serialNumber: chargerInfo.serialNumber || newChargerId,
+          status: chargerInfo.status || 'active',
+          installationDate: chargerInfo.installationDate || new Date().toISOString(),
+          description: chargerInfo.description || '',
+          outputType: chargerInfo.outputType || 'DC',
+          connectorStandard: chargerInfo.chargerStandard || 'CCS2',
+          power: chargerInfo.maxPowerOutput || 60,
+          ipRating: chargerInfo.ipRating || 'IP55',
+          ikRating: chargerInfo.ikRating || 'IK10',
+          minTemp: chargerInfo.minTemperature !== undefined ? chargerInfo.minTemperature : -20,
+          maxTemp: chargerInfo.maxTemperature !== undefined ? chargerInfo.maxTemperature : 55,
+          efficiency: chargerInfo.efficiency !== undefined ? chargerInfo.efficiency : 95,
+          coolingType: chargerInfo.coolingType || 'Liquid Cooled',
+          noiseLevel: chargerInfo.noiseLevel || '< 65 dB',
+          additionalFeatures: chargerInfo.additionalFeatures || '',
+          inputVoltage: chargerInfo.inputVoltage !== undefined ? chargerInfo.inputVoltage : 415,
+          frequency: chargerInfo.frequency !== undefined ? chargerInfo.frequency : 50,
+          phaseType: chargerInfo.phaseType || '3-Phase',
+          powerFactor: chargerInfo.powerFactor !== undefined ? chargerInfo.powerFactor : 0.99,
+          powerEfficiency: chargerInfo.powerEfficiency !== undefined ? chargerInfo.powerEfficiency : 96.0,
+          baySpot: chargerInfo.baySpot || '',
+          floorLevel: chargerInfo.floorLevel || '',
+          pricingModel: chargerInfo.pricingModel || 'Per kWh',
+          idleFee: chargerInfo.idleFee !== undefined ? chargerInfo.idleFee : 0,
+          gracePeriod: chargerInfo.gracePeriod !== undefined ? chargerInfo.gracePeriod : 15,
+          numberOfConnectors: connectors.length || 1,
+          connectors,
+          image: chargerInfo.chargerPhoto || '',
+          tenantId: '1',
+        });
+      } catch (chgErr) {
+        this.logger.error?.(`[CRM Charger Approval] Failed to create Charger ${newChargerId}:`, chgErr?.message || chgErr);
+      }
 
-      await Station.updateByPk(targetStation.id, {
-        totalChargers: (Number(targetStation.totalChargers) || 0) + 1,
-      }).catch(() => null);
+      await provisionOcppCoreForApprovedCharger({
+        chargerId: newCharger ? newCharger.id : newChargerId,
+        connectorType: chargerInfo.chargerStandard || connectors[0]?.plugType || 'CCS2',
+        numGuns: connectors.length || chargerInfo.numGuns || 1,
+        powerKw: chargerInfo.maxPowerOutput || 60,
+        logger: this.logger,
+      });
+
+      try {
+        await Station.updateByPk(targetStation.id, {
+          totalChargers: (Number(targetStation.totalChargers) || 0) + 1,
+        });
+      } catch (stErr) {
+        this.logger.error?.(`[CRM Charger Approval] Failed to increment totalChargers for ${targetStation.id}:`, stErr?.message || stErr);
+      }
 
       await CrmOnboardingRequest.updateByPk(crmReq.id, {
         status: 'Approved',

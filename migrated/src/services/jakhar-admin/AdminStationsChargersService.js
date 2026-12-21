@@ -2386,9 +2386,20 @@ export class AdminStationsChargersService {
       cs = await ChargingStation.create({ ocppConnectionName: ocppName, locationId: loc.id, isOnline: true, protocol: 'ocpp2.0.1', tenantId: tenantIdVal });
     }
 
-    let evse = await Evse.findOne({ where: { stationId: cs.id, evseId: String(body.evseId || '1') } });
+    const rawEvseId = String(body.evseId || '1');
+    const requestedEvseTypeId = /^\d+$/.test(rawEvseId) ? Number(rawEvseId) : 1;
+    let evse = await Evse.findOne({ where: { stationId: cs.id, evseId: rawEvseId } });
     if (!evse) {
-      evse = await Evse.create({ tenantId: tenantIdVal, stationId: cs.id, ocppConnectionName: cs.ocppConnectionName, evseId: String(body.evseId || '1'), evseTypeId: 1 });
+      evse = await Evse.findOne({ where: { stationId: cs.id, evseTypeId: requestedEvseTypeId } });
+    }
+    if (!evse) {
+      evse = await Evse.create({
+        tenantId: tenantIdVal,
+        stationId: cs.id,
+        ocppConnectionName: cs.ocppConnectionName,
+        evseId: rawEvseId,
+        evseTypeId: requestedEvseTypeId,
+      });
     }
 
     const connId = Number(body.connectorId) || 1;
@@ -2400,6 +2411,7 @@ export class AdminStationsChargersService {
     let connector = await Connector.findOne({ where: { ocppConnectionName: cs.ocppConnectionName, connectorId: connId } });
     if (!connector) {
       connector = await Connector.create({
+        ...body,
         tenantId: tenantIdVal,
         ocppConnectionName: cs.ocppConnectionName,
         connectorId: connId,
@@ -2408,7 +2420,6 @@ export class AdminStationsChargersService {
         stationId: cs.id,
         format: body.format || 'Cable',
         type: body.type || 'CCS2',
-        ...body,
         status: connDbStatus,
       });
     } else {
