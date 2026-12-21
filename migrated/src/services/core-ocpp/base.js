@@ -165,6 +165,7 @@ const OCPP1_6_CALL_ACTIONS = new Set([
   OCPP_CallAction.GetDiagnostics,
   OCPP_CallAction.RemoteStartTransaction,
   OCPP_CallAction.RemoteStopTransaction,
+  OCPP_CallAction.SignedUpdateFirmware,
 ]);
 
 const OCPP2_0_1_CALL_ACTIONS = new Set([

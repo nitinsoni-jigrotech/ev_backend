@@ -55,6 +55,7 @@ export function createDefaultConfig(env = process.env) {
             OCPP_CallAction.TriggerMessage,
             OCPP_CallAction.UnpublishFirmware,
             OCPP_CallAction.UpdateFirmware,
+            OCPP_CallAction.SignedUpdateFirmware,
             OCPP_CallAction.ChangeConfiguration,
             OCPP_CallAction.GetConfiguration,
           ],

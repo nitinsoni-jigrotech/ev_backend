@@ -527,10 +527,6 @@ export async function dispatchOcppAction({
     if (action === OCPP_CallAction.GetConfiguration) {
       return handleOcpp16GetConfiguration(repos, mod, identifiers, tenantId, body, callbackUrl);
     }
-    if (action === OCPP_CallAction.SignedUpdateFirmware) {
-      // Preserve Old @citrineos/base OCPPValidator omission of SignedUpdateFirmware from OCPP1_6_CALL_SCHEMA_RECORD
-      throw new Error('Invalid message format');
-    }
   }
 
   if (isV2 && moduleKey === 'certificates') {
