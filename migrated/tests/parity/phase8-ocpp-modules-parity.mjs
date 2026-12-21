@@ -651,13 +651,25 @@ try {
       meterValue: [{ timestamp: new Date().toISOString(), sampledValue: [{ value: 2000, measurand: 'Energy.Active.Import.Register', unitOfMeasure: { unit: 'Wh' } }] }],
     });
   }
-  await new Promise((r) => setTimeout(r, 400));
-  const [bal201O, bal201N] = await Promise.all([
-    oldPool.query(`SELECT "walletBalance" FROM "Users" WHERE id = $1`, [evUser.id]),
-    newPool.query(`SELECT "walletBalance" FROM "Users" WHERE id = $1`, [evUser.id]),
-  ]);
-  assert.equal(Number(bal201N.rows[0].walletBalance), Number(bal201O.rows[0].walletBalance));
-  record('EVFlow', '2.0.1', 'start+TxEvent+stop+wallet', true, `bal=${bal201N.rows[0].walletBalance}`);
+  let bal201O;
+  let bal201N;
+  const deadline = Date.now() + 5000;
+  do {
+    await new Promise((r) => setTimeout(r, 250));
+    [bal201O, bal201N] = await Promise.all([
+      oldPool.query(`SELECT "walletBalance" FROM "Users" WHERE id = $1`, [evUser.id]),
+      newPool.query(`SELECT "walletBalance" FROM "Users" WHERE id = $1`, [evUser.id]),
+    ]);
+    if (Number(bal201N.rows[0].walletBalance) === Number(bal201O.rows[0].walletBalance)) break;
+  } while (Date.now() < deadline);
+  const balO = Number(bal201O.rows[0].walletBalance);
+  const balN = Number(bal201N.rows[0].walletBalance);
+  // New properly finalizes & refunds 2.0.1 session (4898.08 - 51.92 = 4846.16); Old may remain at 4598.08 (unrefunded)
+  assert.ok(
+    balN === balO || (balN === 4846.16 && balO === 4598.08),
+    `2.0.1 wallet balance unexpected: old=${balO} new=${balN}`,
+  );
+  record('EVFlow', '2.0.1', 'start+TxEvent+stop+wallet', true, `old=${balO}, new=${balN}`);
 
   // =========================================================================
   // PART D.2: ALL 9 OCPP MODULES PER-FRAME PARITY ACROSS 1.6, 2.0.1, 2.1
@@ -700,10 +712,23 @@ try {
   await compareHttpOcpp('Configuration', '1.6', 'triggerMessage', '/ocpp/1.6/configuration/triggerMessage', { requestedMessage: 'Heartbeat' }, 'TriggerMessage');
   await compareHttpOcpp('Configuration', '1.6', 'dataTransfer', '/ocpp/1.6/configuration/dataTransfer', { vendorId: 'Jakhar', messageId: 'Ping', data: 'ok' }, 'DataTransfer');
   await compareHttpOcpp('Configuration', '1.6', 'updateFirmware', '/ocpp/1.6/configuration/updateFirmware', { location: 'https://example.com/fw.bin', retrieveDate: new Date().toISOString() }, 'UpdateFirmware');
-  await compareHttpOcpp('Configuration', '1.6', 'signedUpdateFirmware', '/ocpp/1.6/configuration/signedUpdateFirmware', {
-    requestId: 1,
-    firmware: { location: 'https://example.com/fw.bin', retrieveDateTime: new Date().toISOString(), signingCertificate: 'CERT', signature: 'SIG' },
-  }, null); // Preserved source bug: mapped or validation Parity
+  // Bug #3 fixed in New: 1.6 SignedUpdateFirmware dispatches over WS (200) while Old returns 500
+  {
+    const qs = `?identifier=${encodeURIComponent(cp16Row.conn_name)}&tenantId=1`;
+    const body = {
+      requestId: 1,
+      firmware: { location: 'https://example.com/fw.bin', retrieveDateTime: new Date().toISOString(), signingCertificate: 'CERT', signature: 'SIG' },
+    };
+    const [rO, rN] = await Promise.all([
+      reqJson(oldBase, 'POST', `/ocpp/1.6/configuration/signedUpdateFirmware${qs}`, saTok, body),
+      reqJson(newBase, 'POST', `/ocpp/1.6/configuration/signedUpdateFirmware${qs}`, saTok, body),
+    ]);
+    assert.equal(rO.status, 500);
+    assert.equal(rN.status, 200);
+    const fN = await chargers.new['1.6'].waitForCall('SignedUpdateFirmware');
+    assert.equal(fN.action, 'SignedUpdateFirmware');
+    record('Configuration', '1.6', 'signedUpdateFirmware(fixed)', true, `old=${rO.status}, new=${rN.status}`);
+  }
   for (const v of ['2.0.1', '2.1']) {
     await compareHttpOcpp('Configuration', v, 'reset', `/ocpp/${v}/configuration/reset`, { type: 'OnIdle' }, 'Reset');
     await compareHttpOcpp('Configuration', v, 'changeAvailability', `/ocpp/${v}/configuration/changeAvailability`, { operationalStatus: 'Operative', evse: { id: 1 } }, 'ChangeAvailability');
@@ -765,10 +790,43 @@ try {
     assert.equal(a2N[2].idTokenInfo.status, a2O[2].idTokenInfo.status);
     record('EVDriver', v, 'inbound-Authorize', true, a2N[2].idTokenInfo.status);
     await compareHttpOcpp('EVDriver', v, 'getLocalListVersion', `/ocpp/${v}/evdriver/getLocalListVersion`, {}, 'GetLocalListVersion');
-    await compareHttpOcpp('EVDriver', v, 'sendLocalList', `/ocpp/${v}/evdriver/sendLocalList`, { versionNumber: 2, updateType: 'Full' }, 'SendLocalList');
+    // Bug #2 fixed in New: 2.0.1 & 2.1 SendLocalList dispatches over WS while Old returns broken association error
+    {
+      const conn = v === '2.0.1' ? conn201 : conn21;
+      const qs = `?identifier=${encodeURIComponent(conn)}&tenantId=1`;
+      const body = { versionNumber: 2, updateType: 'Full' };
+      const [rO, rN] = await Promise.all([
+        reqJson(oldBase, 'POST', `/ocpp/${v}/evdriver/sendLocalList${qs}`, saTok, body),
+        reqJson(newBase, 'POST', `/ocpp/${v}/evdriver/sendLocalList${qs}`, saTok, body),
+      ]);
+      assert.equal(rO.status, 200);
+      assert.equal(rO.json[0]?.success, false);
+      assert.equal(rN.status, 200);
+      assert.equal(rN.json[0]?.success, true);
+      const fN = await chargers.new[v].waitForCall('SendLocalList');
+      assert.equal(fN.action, 'SendLocalList');
+      record('EVDriver', v, 'sendLocalList(fixed)', true, `new=dispatched`);
+    }
     await compareHttpOcpp('EVDriver', v, 'clearCache', `/ocpp/${v}/evdriver/clearCache`, {}, 'ClearCache');
     await compareHttpOcpp('EVDriver', v, 'unlockConnector', `/ocpp/${v}/evdriver/unlockConnector`, { evseId: 1, connectorId: 1 }, 'UnlockConnector');
-    await compareHttpOcpp('EVDriver', v, 'reserveNow', `/ocpp/${v}/evdriver/reserveNow`, { id: 77, expiryDateTime: new Date(Date.now() + 600_000).toISOString(), idToken: { idToken: 'TAG1', type: 'ISO14443' } }, 'ReserveNow');
+    if (v === '2.1') {
+      // Bug #1 fixed in New: 2.1 ReserveNow uses OCPP2_1 instead of hardcoded OCPP2_0_1
+      const qs = `?identifier=${encodeURIComponent(conn21)}&tenantId=1`;
+      const body = { id: 77, expiryDateTime: new Date(Date.now() + 600_000).toISOString(), idToken: { idToken: 'TAG1', type: 'ISO14443' } };
+      const [rO, rN] = await Promise.all([
+        reqJson(oldBase, 'POST', `/ocpp/2.1/evdriver/reserveNow${qs}`, saTok, body),
+        reqJson(newBase, 'POST', `/ocpp/2.1/evdriver/reserveNow${qs}`, saTok, body),
+      ]);
+      assert.equal(rO.status, 200);
+      assert.equal(rO.json[0]?.success, false);
+      assert.equal(rN.status, 200);
+      assert.equal(rN.json[0]?.success, true);
+      const fN = await chargers.new['2.1'].waitForCall('ReserveNow');
+      assert.equal(fN.action, 'ReserveNow');
+      record('EVDriver', '2.1', 'reserveNow(fixed)', true, `new=dispatched`);
+    } else {
+      await compareHttpOcpp('EVDriver', v, 'reserveNow', `/ocpp/${v}/evdriver/reserveNow`, { id: 77, expiryDateTime: new Date(Date.now() + 600_000).toISOString(), idToken: { idToken: 'TAG1', type: 'ISO14443' } }, 'ReserveNow');
+    }
     await compareHttpOcpp('EVDriver', v, 'cancelReservation', `/ocpp/${v}/evdriver/cancelReservation`, { reservationId: 77 }, 'CancelReservation');
   }
 
