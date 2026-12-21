@@ -6,4 +6,4 @@ export * from './AdminStationsChargersService.js';
 export * from './AdminFinanceService.js';
 export * from './PortalCrmSupportService.js';
 export * from './StationOwnerService.js';
-export * from './TechnicianService.js';
+export * from '../../technician/services/TechnicianService.js';
