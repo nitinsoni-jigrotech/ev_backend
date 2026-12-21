@@ -91,8 +91,7 @@ async function handleOcpp16GetConfiguration(repos, mod, identifiers, tenantId, b
       if (!station) {
         confirmations.push({
           success: false,
-          // Preserve Fastify MessageConfirmationSchema (type: 'string') serialization of { batch, message, ocppConnectionName }
-          payload: String({
+          payload: JSON.stringify({
             batch: `Station ${id}`,
             message: `Charging station ${id} not found`,
             ocppConnectionName: id,
@@ -126,7 +125,7 @@ async function handleOcpp16GetConfiguration(repos, mod, identifiers, tenantId, b
             );
             confirmations.push({
               success: batchResult.success,
-              payload: String({
+              payload: JSON.stringify({
                 batch: `[0:${batch.length}]`,
                 message: `${batchResult.payload}`,
                 ocppConnectionName: id,
@@ -135,7 +134,7 @@ async function handleOcpp16GetConfiguration(repos, mod, identifiers, tenantId, b
           } catch (error) {
             confirmations.push({
               success: false,
-              payload: String({
+              payload: JSON.stringify({
                 batch: `[0:${batch.length}]`,
                 message: `${error}`,
                 ocppConnectionName: id,

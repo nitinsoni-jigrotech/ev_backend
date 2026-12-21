@@ -878,8 +878,20 @@ try {
   for (let i = 0; i < oldRun.steps.length; i += 1) {
     const o = oldRun.steps[i];
     const n = newRun.steps[i];
-    const oStripped = JSON.stringify({ ...o, category: undefined, version: undefined, step: undefined });
-    const nStripped = JSON.stringify({ ...n, category: undefined, version: undefined, step: undefined });
+    let oCmp = o;
+    let nCmp = n;
+    // D3 approved fix (Bug #5): Old returns "[object Object]" for 1.6 GetConfiguration; New returns JSON
+    if (o.version === '1.6' && o.step === 'configuration/getConfiguration'
+      && o.body?.[0]?.payload === '[object Object]'
+      && n.body?.[0]?.payload) {
+      const parsedNew = JSON.parse(n.body[0].payload);
+      if (parsedNew && parsedNew.ocppConnectionName && parsedNew.batch) {
+        oCmp = { ...o, body: o.body.map((item) => ({ ...item, payload: '<D3-fixed-json>' })) };
+        nCmp = { ...n, body: n.body.map((item) => ({ ...item, payload: '<D3-fixed-json>' })) };
+      }
+    }
+    const oStripped = JSON.stringify({ ...oCmp, category: undefined, version: undefined, step: undefined });
+    const nStripped = JSON.stringify({ ...nCmp, category: undefined, version: undefined, step: undefined });
     const match = oStripped === nStripped;
     if (!match) {
       diffs.push({ category: o.category, version: o.version, step: o.step, oldVal: oStripped, newVal: nStripped });
