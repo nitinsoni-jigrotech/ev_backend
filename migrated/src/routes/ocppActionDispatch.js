@@ -730,8 +730,7 @@ export async function dispatchOcppAction({
               continue;
             }
           }
-          // Preserve Old EVDriverOcpp2Api hardcoded OCPPVersion.OCPP2_0_1 in reserveNow
-          results.push(await mod.sendCall(id, tenantId, OCPPVersion.OCPP2_0_1, action, body, callbackUrl));
+          results.push(await mod.sendCall(id, tenantId, protocol, action, body, callbackUrl));
         } catch (error) {
           results.push({
             success: false,
