@@ -1,6 +1,6 @@
 import fs from 'node:fs/promises';
 import * as acme from 'acme-client';
-import { LocalStorage } from '../../../utils/storage.js';
+import { LocalStorage } from '../../../common/integrations/storage.js';
 import { createSignedCertificateFromCSR, parseCertificateChainPem } from './CertificateUtil.js';
 
 export class AcmeClient {

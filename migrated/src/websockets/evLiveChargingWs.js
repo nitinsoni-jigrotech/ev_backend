@@ -1,9 +1,9 @@
 import { WebSocketServer } from 'ws';
-import { verifyJwtToken } from '../middleware/authMiddleware.js';
-import { createAppModels } from '../models/index.js';
+import { verifyJwtToken } from '../common/middleware/authMiddleware.js';
+import { createAppModels } from '../common/models/index.js';
 import { statusLabel } from '../services/jakhar-ev/EvBookingChargingService.js';
 import { calculateSessionMetrics } from '../services/jakhar-ev/EvStationService.js';
-import { liveSessionEmitter } from '../utils/validation.js';
+import { liveSessionEmitter } from '../common/utils/validation.js';
 
 export function formatLiveTelemetryPayload(b, metrics, statusFn = statusLabel) {
   const chargingStatus = statusFn(b);

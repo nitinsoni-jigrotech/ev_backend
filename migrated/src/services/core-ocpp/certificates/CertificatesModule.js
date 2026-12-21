@@ -1,6 +1,6 @@
 import jsrsasign from 'jsrsasign';
-import { EventGroup, OCPPVersion, OCPP_2_VER_LIST, OCPP_CallAction } from '../../../config/constants.js';
-import { RepositoryStore } from '../../../models/index.js';
+import { EventGroup, OCPPVersion, OCPP_2_VER_LIST, OCPP_CallAction } from '../../../common/config/constants.js';
+import { RepositoryStore } from '../../../common/models/index.js';
 import { AbstractModule, ErrorCode, MessageOrigin, OcppError } from '../base.js';
 import { CertificateAuthorityService } from './CertificateAuthorityService.js';
 import { parseCSRForVerification, sendOCSPRequest, validatePEMEncodedCSR } from './CertificateUtil.js';

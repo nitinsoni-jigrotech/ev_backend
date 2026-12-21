@@ -1,6 +1,6 @@
 import { AbstractModule } from '../base.js';
-import { EventGroup } from '../../../config/constants.js';
-import { RepositoryStore } from '../../../models/index.js';
+import { EventGroup } from '../../../common/config/constants.js';
+import { RepositoryStore } from '../../../common/models/index.js';
 
 export class TenantModule extends AbstractModule {
   constructor(

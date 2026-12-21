@@ -1,19 +1,19 @@
 import express from 'express';
 import crypto from 'node:crypto';
 import jsrsasign from 'jsrsasign';
-import { ConfigStoreFactory, OCPP_CallAction, OCPPVersion, systemConfigSchema } from '../config/index.js';
-import { query, queryAll } from '../db/index.js';
-import { CacheNamespace } from '../utils/cache.js';
-import { generatePassword, isValidPassword } from '../utils/crypto.js';
-import { TotpUtil } from '../utils/validation.js';
+import { ConfigStoreFactory, OCPP_CallAction, OCPPVersion, systemConfigSchema } from '../common/config/index.js';
+import { query, queryAll } from '../common/db/index.js';
+import { CacheNamespace } from '../common/integrations/cache.js';
+import { generatePassword, isValidPassword } from '../common/utils/crypto.js';
+import { TotpUtil } from '../common/utils/validation.js';
 import {
   CountryNameEnumType,
   generateCertificate,
   SignatureAlgorithmEnumType,
 } from '../services/core-ocpp/certificates/CertificateUtil.js';
 import { PemType } from '../services/core-ocpp/certificates/InstallCertificateHelperService.js';
-import { asyncHandler, parseOcppIdentifiers } from './routeUtils.js';
-import { validateSchema } from '../middleware/validate.js';
+import { asyncHandler, parseOcppIdentifiers } from '../common/http/routeUtils.js';
+import { validateSchema } from '../common/middleware/validate.js';
 import { getOcppSchema } from '../utils/ocppValidator.js';
 import { dispatchOcppAction } from './ocppActionDispatch.js';
 

@@ -16,7 +16,7 @@ const migratedRoot = path.resolve(__dirname, '../..');
 
 const newInvPath = path.join(migratedRoot, 'tests/route-inventory-new.json');
 const oldDocsPath = path.join(migratedRoot, 'tests/route-inventory-old-docs.json');
-const outSpecPath = path.join(migratedRoot, 'src/config/swagger-spec.json');
+const outSpecPath = path.join(migratedRoot, 'src/common/docs/swagger-spec.json');
 
 const HTTP_METHODS = ['get', 'post', 'put', 'patch', 'delete', 'options', 'head', 'trace'];
 

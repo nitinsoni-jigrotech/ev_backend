@@ -1,13 +1,13 @@
 import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { initConfig, DEFAULT_TENANT_ID, OCPPVersion } from './config/index.js';
-import { closeDbPool, getDbPool, hasDbPool, initDbPool } from './db/index.js';
-import { HealthCheckService } from './health/HealthCheckService.js';
-import { createAppModels, RepositoryStore } from './models/index.js';
+import { initConfig, DEFAULT_TENANT_ID, OCPPVersion } from './common/config/index.js';
+import { closeDbPool, getDbPool, hasDbPool, initDbPool } from './common/db/index.js';
+import { HealthCheckService } from './common/docs/HealthCheckService.js';
+import { createAppModels, RepositoryStore } from './common/models/index.js';
 import {
   buildRouteContainer,
-} from './routes/routeUtils.js';
+} from './common/http/routeUtils.js';
 import {
   CertificateAuthorityService,
   CertificatesModule,
@@ -30,14 +30,14 @@ import {
   RabbitMQConnectionManager,
   RabbitMqReceiver,
   RabbitMqSender,
-} from './utils/queue.js';
-import { MemoryCache, RedisCache } from './utils/cache.js';
-import { createLogger } from './utils/logger.js';
+} from './common/integrations/queue.js';
+import { MemoryCache, RedisCache } from './common/integrations/cache.js';
+import { createLogger } from './common/utils/logger.js';
 import { OCPPValidator } from './utils/ocppValidator.js';
 import { logPayUConfigDiagnostics, validatePaymentEnvironmentOnStartup } from './utils/payu.js';
-import { isSafeTestMode } from './utils/safeMode.js';
-import { initFirebase } from './utils/firebase.js';
-import { LocalStorage } from './utils/storage.js';
+import { isSafeTestMode } from './common/utils/safeMode.js';
+import { initFirebase } from './common/integrations/firebase.js';
+import { LocalStorage } from './common/integrations/storage.js';
 import {
   Authenticator,
   BasicAuthenticationFilter,
@@ -46,7 +46,7 @@ import {
   UnknownStationFilter,
   WebsocketNetworkConnection,
   registerWebsockets,
-} from './websockets/index.js';
+} from './common/realtime/index.js';
 import {
   createExpressApp,
   ensureStartupSchemaAndCrons,

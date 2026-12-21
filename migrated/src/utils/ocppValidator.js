@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import Ajv from 'ajv';
 import addFormats from 'ajv-formats';
-import { OCPPVersion } from '../config/constants.js';
+import { OCPPVersion } from '../common/config/constants.js';
 
 const SCHEMAS_ROOT = path.resolve(import.meta.dirname, '../schemas/ocpp');
 

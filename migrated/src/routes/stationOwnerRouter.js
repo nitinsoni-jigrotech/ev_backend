@@ -1,6 +1,6 @@
 import express from 'express';
-import { validateSchema } from '../middleware/validate.js';
-import { asyncHandler } from './routeUtils.js';
+import { validateSchema } from '../common/middleware/validate.js';
+import { asyncHandler } from '../common/http/routeUtils.js';
 
 export function createStationOwnerRouter(container) {
   const router = express.Router();

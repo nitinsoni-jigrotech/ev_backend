@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import { AUTH_V1 } from '../../config/authV1Constants.js';
-import { formatSmsTemplate, getBrandConfig } from '../../config/brandConfig.js';
-import { query, queryAll, queryOne } from '../../db/index.js';
+import { formatSmsTemplate, getBrandConfig } from '../../common/config/brandConfig.js';
+import { query, queryAll, queryOne } from '../../common/db/index.js';
 import {
   canonicalJson,
   decryptPayload,
@@ -9,10 +9,10 @@ import {
   hmacHex,
   hashMpin,
   verifyMpinHash,
-} from '../../utils/crypto.js';
-import { sendSms } from '../../utils/sms.js';
-import { maskPhone } from '../../utils/safeMode.js';
-import { withTimeout } from '../../utils/rateLimiter.js';
+} from '../../common/utils/crypto.js';
+import { sendSms } from '../../common/integrations/sms.js';
+import { maskPhone } from '../../common/utils/safeMode.js';
+import { withTimeout } from '../../common/utils/rateLimiter.js';
 import { Errors } from './authV1Errors.js';
 
 export { hashMpin, verifyMpinHash };

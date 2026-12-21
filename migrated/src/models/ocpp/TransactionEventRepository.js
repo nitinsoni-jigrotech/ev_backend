@@ -1,5 +1,5 @@
-import { BaseRepository } from '../BaseRepository.js';
-import { Op, queryAll, queryOne, withTransaction } from '../../db/index.js';
+import { BaseRepository } from '../../common/models/BaseRepository.js';
+import { Op, queryAll, queryOne, withTransaction } from '../../common/db/index.js';
 import { MeterValueUtils } from '../../utils/meterValueUtils.js';
 
 export class TransactionEventRepository extends BaseRepository {

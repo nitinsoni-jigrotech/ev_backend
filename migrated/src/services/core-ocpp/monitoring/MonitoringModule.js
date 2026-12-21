@@ -1,5 +1,5 @@
-import { EventGroup, OCPPVersion, OCPP_CallAction } from '../../../config/constants.js';
-import { RepositoryStore } from '../../../models/index.js';
+import { EventGroup, OCPPVersion, OCPP_CallAction } from '../../../common/config/constants.js';
+import { RepositoryStore } from '../../../common/models/index.js';
 import {
   AbstractModule,
   ChargingStationSequenceTypeEnum,

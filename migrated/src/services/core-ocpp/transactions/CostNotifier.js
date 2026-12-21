@@ -1,4 +1,4 @@
-import { OCPPVersion, OCPP_CallAction } from '../../../config/constants.js';
+import { OCPPVersion, OCPP_CallAction } from '../../../common/config/constants.js';
 import { Scheduler } from './Scheduler.js';
 
 export class CostNotifier extends Scheduler {

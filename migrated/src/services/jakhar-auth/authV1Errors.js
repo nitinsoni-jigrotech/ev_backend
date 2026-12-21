@@ -1,4 +1,4 @@
-import { GlobalResponse } from '../../utils/validation.js';
+import { GlobalResponse } from '../../common/utils/validation.js';
 
 export class AuthError extends Error {
   constructor(code, statusCode, message, retryAfter) {

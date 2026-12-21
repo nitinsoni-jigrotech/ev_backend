@@ -1,4 +1,4 @@
-import { queryAll } from '../../../db/index.js';
+import { queryAll } from '../../../common/db/index.js';
 
 export class LocalAuthListService {
   constructor(localAuthListRepository, deviceModelRepository) {

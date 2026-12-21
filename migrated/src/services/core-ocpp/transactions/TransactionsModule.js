@@ -1,8 +1,8 @@
 import crypto from 'node:crypto';
-import { EventGroup, OCPPVersion, OCPP_CallAction } from '../../../config/constants.js';
-import { Op, queryAll, queryOne, withTransaction } from '../../../db/index.js';
-import { createAppModels, RepositoryStore } from '../../../models/index.js';
-import { liveSessionEmitter } from '../../../utils/validation.js';
+import { EventGroup, OCPPVersion, OCPP_CallAction } from '../../../common/config/constants.js';
+import { Op, queryAll, queryOne, withTransaction } from '../../../common/db/index.js';
+import { createAppModels, RepositoryStore } from '../../../common/models/index.js';
+import { liveSessionEmitter } from '../../../common/utils/validation.js';
 import {
   AbstractModule,
   AuthorizationStatusEnum,

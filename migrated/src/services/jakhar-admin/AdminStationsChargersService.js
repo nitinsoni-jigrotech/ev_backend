@@ -1,11 +1,11 @@
 import crypto from 'node:crypto';
 import QRCode from 'qrcode';
-import { getBrandConfig, OCPP_CallAction, OCPPVersion } from '../../config/index.js';
-import { Op, query, queryAll } from '../../db/index.js';
-import { createAppModels, RepositoryStore } from '../../models/index.js';
-import { CacheNamespace, MemoryCache } from '../../utils/cache.js';
+import { getBrandConfig, OCPP_CallAction, OCPPVersion } from '../../common/config/index.js';
+import { Op, query, queryAll } from '../../common/db/index.js';
+import { createAppModels, RepositoryStore } from '../../common/models/index.js';
+import { CacheNamespace, MemoryCache } from '../../common/integrations/cache.js';
 import { createIdentifier } from '../core-ocpp/base.js';
-import { sendPushNotification } from '../../utils/firebase.js';
+import { sendPushNotification } from '../../common/integrations/firebase.js';
 import {
   calculateSessionMetrics,
   getChargingStationsMap,

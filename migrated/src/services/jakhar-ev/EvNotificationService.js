@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
-import { query, queryAll, queryOne } from '../../db/index.js';
-import { createAppModels } from '../../models/index.js';
+import { query, queryAll, queryOne } from '../../common/db/index.js';
+import { createAppModels } from '../../common/models/index.js';
 
 export const EV_NOTIFICATION_TYPES = [
   'booking_confirmation',

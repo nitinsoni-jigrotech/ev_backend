@@ -1,4 +1,4 @@
-import { Money } from '../../../utils/decimal.js';
+import { Money } from '../../../common/utils/decimal.js';
 
 export class CostCalculator {
   constructor(tariffRepository, transactionService, logger) {

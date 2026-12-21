@@ -1,8 +1,8 @@
 import crypto from 'node:crypto';
-import { getBrandConfig } from '../../config/brandConfig.js';
-import { query, queryOne, withTransaction } from '../../db/index.js';
-import { createAppModels } from '../../models/index.js';
-import { sendInvoiceEmail } from '../../utils/email.js';
+import { getBrandConfig } from '../../common/config/brandConfig.js';
+import { query, queryOne, withTransaction } from '../../common/db/index.js';
+import { createAppModels } from '../../common/models/index.js';
+import { sendInvoiceEmail } from '../../common/integrations/email.js';
 import { DEFAULT_BRAND_LOGO, renderInvoiceHtml } from './invoiceTemplate.js';
 import { generateInvoicePdf } from './pdfGenerator.js';
 

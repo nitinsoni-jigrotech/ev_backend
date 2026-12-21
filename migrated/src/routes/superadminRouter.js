@@ -1,7 +1,7 @@
 import express from 'express';
-import { createUploadMiddleware } from '../middleware/upload.js';
-import { validateSchema } from '../middleware/validate.js';
-import { asyncHandler } from './routeUtils.js';
+import { createUploadMiddleware } from '../common/middleware/upload.js';
+import { validateSchema } from '../common/middleware/validate.js';
+import { asyncHandler } from '../common/http/routeUtils.js';
 
 export function createSuperadminRouter(container) {
   const router = express.Router();

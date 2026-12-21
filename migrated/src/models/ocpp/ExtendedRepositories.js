@@ -1,5 +1,5 @@
-import { BaseRepository } from '../BaseRepository.js';
-import { queryAll, queryOne, withTransaction } from '../../db/index.js';
+import { BaseRepository } from '../../common/models/BaseRepository.js';
+import { queryAll, queryOne, withTransaction } from '../../common/db/index.js';
 
 export class CertificateRepository extends BaseRepository {
   constructor(logger = console) {

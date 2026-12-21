@@ -1,5 +1,5 @@
 import express from 'express';
-import { asyncHandler } from './routeUtils.js';
+import { asyncHandler } from '../common/http/routeUtils.js';
 
 export function createStationScreenRouter(container) {
   const router = express.Router();

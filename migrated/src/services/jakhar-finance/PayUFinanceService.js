@@ -1,8 +1,8 @@
 import crypto from 'node:crypto';
-import { getBrandConfig } from '../../config/brandConfig.js';
-import { query, queryAll, queryOne, withTransaction } from '../../db/index.js';
-import { createAppModels } from '../../models/index.js';
-import { escapeHtml } from '../../utils/escape.js';
+import { getBrandConfig } from '../../common/config/brandConfig.js';
+import { query, queryAll, queryOne, withTransaction } from '../../common/db/index.js';
+import { createAppModels } from '../../common/models/index.js';
+import { escapeHtml } from '../../common/utils/escape.js';
 import {
   generatePayURequestHash,
   getPayUPayoutConfig,
@@ -10,7 +10,7 @@ import {
   mapPayUStatusToTopUp,
   verifyPayUResponseHash,
 } from '../../utils/payu.js';
-import { isSafeTestMode, logSafeMode, maskEmail, maskPhone, maskToken } from '../../utils/safeMode.js';
+import { isSafeTestMode, logSafeMode, maskEmail, maskPhone, maskToken } from '../../common/utils/safeMode.js';
 import { InvoiceService } from './InvoiceService.js';
 import { JigroPayProvider, PaymentGatewayRegistry, PayUProvider } from './paymentGateways.js';
 

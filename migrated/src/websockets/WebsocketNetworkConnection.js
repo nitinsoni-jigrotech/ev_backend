@@ -2,7 +2,7 @@ import http from 'node:http';
 import https from 'node:https';
 import tls from 'node:tls';
 import { WebSocket, WebSocketServer } from 'ws';
-import { CacheNamespace } from '../utils/cache.js';
+import { CacheNamespace } from '../common/integrations/cache.js';
 import {
   createIdentifier,
   getCacheTenantPathMappingKey,

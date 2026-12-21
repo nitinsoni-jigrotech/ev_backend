@@ -1,9 +1,9 @@
 import crypto from 'node:crypto';
-import { EventGroup, OCPPVersion, OCPP_2_VER_LIST, OCPP_CallAction } from '../../../config/constants.js';
-import { Op, query, withTransaction } from '../../../db/index.js';
-import { createAppModels, RepositoryStore } from '../../../models/index.js';
-import { sendPushNotification } from '../../../utils/firebase.js';
-import { liveSessionEmitter, ViesVatProvider } from '../../../utils/validation.js';
+import { EventGroup, OCPPVersion, OCPP_2_VER_LIST, OCPP_CallAction } from '../../../common/config/constants.js';
+import { Op, query, withTransaction } from '../../../common/db/index.js';
+import { createAppModels, RepositoryStore } from '../../../common/models/index.js';
+import { sendPushNotification } from '../../../common/integrations/firebase.js';
+import { liveSessionEmitter, ViesVatProvider } from '../../../common/utils/validation.js';
 import {
   AbstractModule,
   AuthorizationStatusEnum,

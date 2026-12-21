@@ -1,8 +1,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { getBrandConfig } from '../../config/brandConfig.js';
-import { Op, queryAll, queryOne } from '../../db/index.js';
-import { createAppModels } from '../../models/index.js';
+import { getBrandConfig } from '../../common/config/brandConfig.js';
+import { Op, queryAll, queryOne } from '../../common/db/index.js';
+import { createAppModels } from '../../common/models/index.js';
 import {
   CITY_COORDS,
   DEFAULT_AVG_SPEED_KMPH,
@@ -17,7 +17,7 @@ import {
 } from './referenceData.js';
 import { ReverseGeocoder } from './ReverseGeocoder.js';
 import { selectStationsPage } from './stationsV1.js';
-import { GlobalResponse } from '../../utils/validation.js';
+import { GlobalResponse } from '../../common/utils/validation.js';
 
 export const OCCUPYING_STATUSES = ['active', 'charging', 'Charging', 'in_progress', 'in-progress', 'ongoing', 'starting', 'stopping', 'confirmed', 'upcoming'];
 export const LIVE_SESSION_STATUSES = ['active', 'charging', 'Charging', 'in_progress', 'in-progress', 'ongoing', 'starting', 'stopping'];

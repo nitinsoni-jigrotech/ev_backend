@@ -1,6 +1,6 @@
 import path from 'node:path';
 import jsrsasign from 'jsrsasign';
-import { queryOne } from '../../../db/index.js';
+import { queryOne } from '../../../common/db/index.js';
 import { extractCertificateDetails, generateCSR } from './CertificateUtil.js';
 
 export const PemType = Object.freeze({

@@ -1,5 +1,5 @@
-import { buildRouteContainer } from './routeUtils.js';
-import { createHealthRouter } from './healthRouter.js';
+import { buildRouteContainer } from '../common/http/routeUtils.js';
+import { createHealthRouter } from '../common/docs/healthRouter.js';
 import { createOcppRouter } from './ocppRouter.js';
 import { createAuthRouter } from './authRouter.js';
 import { createEvRouter } from './evRouter.js';
@@ -10,7 +10,7 @@ import { createCrmRouter } from './crmRouter.js';
 import { createStationOwnerRouter } from './stationOwnerRouter.js';
 import { createTechnicianRouter } from './technicianRouter.js';
 import { createStationScreenRouter } from './stationScreenRouter.js';
-import { createSwaggerRouter } from './swaggerRouter.js';
+import { createSwaggerRouter } from '../common/docs/swaggerRouter.js';
 
 export function registerRoutes(app, deps = {}) {
   const container = deps.container || buildRouteContainer(deps);
@@ -57,8 +57,8 @@ export function registerRoutes(app, deps = {}) {
   return { container, routers };
 }
 
-export * from './routeUtils.js';
-export * from './healthRouter.js';
+export * from '../common/http/routeUtils.js';
+export * from '../common/docs/healthRouter.js';
 export * from './ocppRouter.js';
 export * from './authRouter.js';
 export * from './evRouter.js';
@@ -69,4 +69,4 @@ export * from './crmRouter.js';
 export * from './stationOwnerRouter.js';
 export * from './technicianRouter.js';
 export * from './stationScreenRouter.js';
-export * from './swaggerRouter.js';
+export * from '../common/docs/swaggerRouter.js';

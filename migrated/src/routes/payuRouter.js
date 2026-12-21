@@ -1,10 +1,10 @@
 import path from 'node:path';
-import { queryOne } from '../db/index.js';
+import { queryOne } from '../common/db/index.js';
 import express from 'express';
-import { isElevatedRole, isOwnershipChecksEnabled } from '../config/index.js';
-import { validateSchema } from '../middleware/validate.js';
-import { escapeHtml } from '../utils/escape.js';
-import { asyncHandler, resolveCallerUserId, sendFirstExistingHtml } from './routeUtils.js';
+import { isElevatedRole, isOwnershipChecksEnabled } from '../common/config/index.js';
+import { validateSchema } from '../common/middleware/validate.js';
+import { escapeHtml } from '../common/utils/escape.js';
+import { asyncHandler, resolveCallerUserId, sendFirstExistingHtml } from '../common/http/routeUtils.js';
 
 export function createPayuRouter(container) {
   const router = express.Router();

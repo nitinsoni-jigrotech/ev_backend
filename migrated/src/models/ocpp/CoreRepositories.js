@@ -1,5 +1,5 @@
-import { BaseRepository } from '../BaseRepository.js';
-import { Op, queryOne, withTransaction } from '../../db/index.js';
+import { BaseRepository } from '../../common/models/BaseRepository.js';
+import { Op, queryOne, withTransaction } from '../../common/db/index.js';
 
 export class AuthorizationRepository extends BaseRepository {
   constructor(logger = console) {

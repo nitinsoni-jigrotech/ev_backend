@@ -2,17 +2,17 @@ import crypto from 'node:crypto';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import { BLOCKED_STATUSES } from '../../config/authV1Constants.js';
-import { getBrandConfig, getJwtSecret, getSecurityFlags } from '../../config/index.js';
-import { query, queryAll, queryOne, withTransaction } from '../../db/index.js';
-import { clearSessionCache } from '../../middleware/authMiddleware.js';
-import { createAppModels } from '../../models/index.js';
-import { sha256Hex } from '../../utils/crypto.js';
-import { sendEmailCustom, sendPasswordUpdateEmail } from '../../utils/email.js';
+import { getBrandConfig, getJwtSecret, getSecurityFlags } from '../../common/config/index.js';
+import { query, queryAll, queryOne, withTransaction } from '../../common/db/index.js';
+import { clearSessionCache } from '../../common/middleware/authMiddleware.js';
+import { createAppModels } from '../../common/models/index.js';
+import { sha256Hex } from '../../common/utils/crypto.js';
+import { sendEmailCustom, sendPasswordUpdateEmail } from '../../common/integrations/email.js';
 import {
   getMpinResetSuccessfulTemplate,
   getMpinUpdatedTemplate,
-} from '../../utils/emailTemplates.js';
-import { initFirebase } from '../../utils/firebase.js';
+} from '../../common/integrations/emailTemplates.js';
+import { initFirebase } from '../../common/integrations/firebase.js';
 import { OtpService, normalizeOtpIdentifier } from './OtpService.js';
 import {
   assertAcceptableNewMpin,

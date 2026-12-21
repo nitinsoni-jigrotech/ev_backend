@@ -1,11 +1,11 @@
 import crypto from 'node:crypto';
 import express from 'express';
-import { OCPP_CallAction, OCPPVersion, isElevatedRole, isOwnershipChecksEnabled } from '../config/index.js';
-import { Op, queryAll } from '../db/index.js';
+import { OCPP_CallAction, OCPPVersion, isElevatedRole, isOwnershipChecksEnabled } from '../common/config/index.js';
+import { Op, queryAll } from '../common/db/index.js';
 import { ReverseGeocoder, OCCUPYING_STATUSES, getChargingStationsMap, selectStationsPage, toStationCard } from '../services/jakhar-ev/index.js';
-import { GlobalResponse } from '../utils/validation.js';
-import { asyncHandler, resolveCallerUserId } from './routeUtils.js';
-import { validateSchema } from '../middleware/validate.js';
+import { GlobalResponse } from '../common/utils/validation.js';
+import { asyncHandler, resolveCallerUserId } from '../common/http/routeUtils.js';
+import { validateSchema } from '../common/middleware/validate.js';
 
 export function createEvRouter(container) {
   const router = express.Router();

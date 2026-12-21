@@ -1,12 +1,12 @@
 import crypto from 'node:crypto';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
-import { getJwtSecret } from '../../config/index.js';
-import { Op, query, queryAll, queryOne } from '../../db/index.js';
-import { clearSessionCache, verifyJwtToken } from '../../middleware/authMiddleware.js';
-import { createAppModels, RepositoryStore } from '../../models/index.js';
+import { getJwtSecret } from '../../common/config/index.js';
+import { Op, query, queryAll, queryOne } from '../../common/db/index.js';
+import { clearSessionCache, verifyJwtToken } from '../../common/middleware/authMiddleware.js';
+import { createAppModels, RepositoryStore } from '../../common/models/index.js';
 import { LegacyPortalAuthService } from '../jakhar-auth/LegacyPortalAuthService.js';
-import { sendOtp as sendEmailOtp } from '../../utils/email.js';
+import { sendOtp as sendEmailOtp } from '../../common/integrations/email.js';
 import { calculateSessionFinancials, parseEnergy } from '../jakhar-finance/financialUtils.js';
 
 export class AdminDashboardAuthService {

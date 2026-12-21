@@ -1,7 +1,7 @@
-import { CacheNamespace } from '../utils/cache.js';
-import { queryOne, hasDbPool } from '../db/index.js';
+import { CacheNamespace } from '../common/integrations/cache.js';
+import { queryOne, hasDbPool } from '../common/db/index.js';
 import { createIdentifier } from '../services/core-ocpp/base.js';
-import { CryptoUtils } from '../utils/crypto.js';
+import { CryptoUtils } from '../common/utils/crypto.js';
 
 export function getClientIdFromUrl(url = '') {
   return String(url).split('?')[0].split('/').filter(Boolean).pop() || '';

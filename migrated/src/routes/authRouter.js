@@ -1,9 +1,9 @@
 import express from 'express';
-import { extractBearerToken, resolveVerifiedUserFromRequest } from '../middleware/authMiddleware.js';
-import { validateSchema } from '../middleware/validate.js';
+import { extractBearerToken, resolveVerifiedUserFromRequest } from '../common/middleware/authMiddleware.js';
+import { validateSchema } from '../common/middleware/validate.js';
 import { Errors, isAuthError, toGlobalResponse } from '../services/jakhar-auth/authV1Errors.js';
-import { GlobalResponse } from '../utils/validation.js';
-import { asyncHandler, resolveCallerUserId } from './routeUtils.js';
+import { GlobalResponse } from '../common/utils/validation.js';
+import { asyncHandler, resolveCallerUserId } from '../common/http/routeUtils.js';
 
 const IDEMPOTENCY_KEY_PATTERN = /^[A-Za-z0-9_-]{16,128}$/;
 const NOT_REPLAYABLE = new Set(['AUTH_OTP_RATE_LIMITED', 'AUTH_REQUEST_IN_PROGRESS']);

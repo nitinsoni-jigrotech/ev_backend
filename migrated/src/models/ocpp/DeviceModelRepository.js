@@ -1,6 +1,6 @@
-import { BaseRepository } from '../BaseRepository.js';
-import { Op, queryAll, queryOne, withTransaction } from '../../db/index.js';
-import { CryptoUtils } from '../../utils/crypto.js';
+import { BaseRepository } from '../../common/models/BaseRepository.js';
+import { Op, queryAll, queryOne, withTransaction } from '../../common/db/index.js';
+import { CryptoUtils } from '../../common/utils/crypto.js';
 
 export class DeviceModelRepository extends BaseRepository {
   constructor(logger = console) {

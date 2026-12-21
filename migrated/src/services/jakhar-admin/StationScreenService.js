@@ -1,6 +1,6 @@
 import QRCode from 'qrcode';
-import { Op } from '../../db/index.js';
-import { createAppModels, RepositoryStore } from '../../models/index.js';
+import { Op } from '../../common/db/index.js';
+import { createAppModels, RepositoryStore } from '../../common/models/index.js';
 
 export class StationScreenService {
   constructor(logger = console, repositoryStore = null, models = null) {

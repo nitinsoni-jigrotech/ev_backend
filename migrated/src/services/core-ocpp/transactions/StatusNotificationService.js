@@ -1,6 +1,6 @@
-import { Op, queryAll } from '../../../db/index.js';
-import { createJakharModels } from '../../../models/index.js';
-import { liveSessionEmitter } from '../../../utils/validation.js';
+import { Op, queryAll } from '../../../common/db/index.js';
+import { createJakharModels } from '../../../common/models/index.js';
+import { liveSessionEmitter } from '../../../common/utils/validation.js';
 import {
   OcppCacheNamespace,
   createIdentifier,

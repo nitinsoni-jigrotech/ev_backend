@@ -1,5 +1,5 @@
 export * from './StationScreenService.js';
-export * from './CronJobsService.js';
+export * from '../../common/cron/CronJobsService.js';
 export * from './AdminDashboardAuthService.js';
 export * from './AdminUsersService.js';
 export * from './AdminStationsChargersService.js';

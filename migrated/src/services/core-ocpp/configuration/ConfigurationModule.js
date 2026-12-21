@@ -5,9 +5,9 @@ import {
   OCPP_2_VER_LIST,
   OCPP_CallAction,
   RegistrationStatusEnum,
-} from '../../../config/constants.js';
-import { CacheNamespace } from '../../../utils/cache.js';
-import { BaseRepository, createAppModels, RepositoryStore } from '../../../models/index.js';
+} from '../../../common/config/constants.js';
+import { CacheNamespace } from '../../../common/integrations/cache.js';
+import { BaseRepository, createAppModels, RepositoryStore } from '../../../common/models/index.js';
 import {
   AbstractModule,
   BOOT_STATUS,

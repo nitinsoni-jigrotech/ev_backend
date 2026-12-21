@@ -1,8 +1,8 @@
-import { EventGroup, OCPPVersion, OCPP_CallAction, RegistrationStatusEnum } from '../../../config/constants.js';
-import { Op } from '../../../db/index.js';
-import { createAppModels, LocationRepository } from '../../../models/index.js';
-import { RetryMessageError } from '../../../utils/queue.js';
-import { liveSessionEmitter } from '../../../utils/validation.js';
+import { EventGroup, OCPPVersion, OCPP_CallAction, RegistrationStatusEnum } from '../../../common/config/constants.js';
+import { Op } from '../../../common/db/index.js';
+import { createAppModels, LocationRepository } from '../../../common/models/index.js';
+import { RetryMessageError } from '../../../common/integrations/queue.js';
+import { liveSessionEmitter } from '../../../common/utils/validation.js';
 import {
   AbstractMessageRouter,
   AbstractModule,

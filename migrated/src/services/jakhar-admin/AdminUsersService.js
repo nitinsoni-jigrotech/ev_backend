@@ -1,13 +1,13 @@
 import crypto from 'node:crypto';
 import bcrypt from 'bcryptjs';
-import { getBrandConfig } from '../../config/brandConfig.js';
-import { Op, query, queryOne } from '../../db/index.js';
-import { clearSessionCache } from '../../middleware/authMiddleware.js';
-import { createAppModels, RepositoryStore } from '../../models/index.js';
-import { provisionOcppCoreForApprovedCharger } from '../../models/jakhar/JakharModels.js';
-import { sendEmailCustom, sendOtp as sendEmailOtp } from '../../utils/email.js';
-import { getWelcomeEmailTemplate } from '../../utils/emailTemplates.js';
-import { escapeHtml } from '../../utils/escape.js';
+import { getBrandConfig } from '../../common/config/brandConfig.js';
+import { Op, query, queryOne } from '../../common/db/index.js';
+import { clearSessionCache } from '../../common/middleware/authMiddleware.js';
+import { createAppModels, RepositoryStore } from '../../common/models/index.js';
+import { provisionOcppCoreForApprovedCharger } from '../../common/models/appModels.js';
+import { sendEmailCustom, sendOtp as sendEmailOtp } from '../../common/integrations/email.js';
+import { getWelcomeEmailTemplate } from '../../common/integrations/emailTemplates.js';
+import { escapeHtml } from '../../common/utils/escape.js';
 import { validatePasswordPolicy } from '../jakhar-auth/passwordValidator.js';
 
 export class AdminUsersService {
@@ -986,7 +986,7 @@ export class AdminUsersService {
     const ownerIdsList = owners.map((u) => String(u.id)).filter(Boolean);
     const extraOwnerCols = new Map();
     if (ownerIdsList.length > 0) {
-      const { queryAll } = await import('../../db/index.js');
+      const { queryAll } = await import('../../common/db/index.js');
       const rawExtras = await queryAll(
         `SELECT "id", "adminId", "contactPersons", "designation", "language", "parentAdminId", "stationId", "timeZone", "userId" FROM "Users" WHERE "id" = ANY($1::text[])`,
         [ownerIdsList],

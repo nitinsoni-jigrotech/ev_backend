@@ -1,11 +1,11 @@
 import crypto from 'node:crypto';
-import { isElevatedRole, isOwnershipChecksEnabled } from '../../config/index.js';
-import { Op, query, queryAll, queryOne, withTransaction } from '../../db/index.js';
-import { getBrandConfig } from '../../config/brandConfig.js';
-import { createAppModels } from '../../models/index.js';
-import { sendEmailCustom } from '../../utils/email.js';
-import { escapeHtml } from '../../utils/escape.js';
-import { GlobalResponse } from '../../utils/validation.js';
+import { isElevatedRole, isOwnershipChecksEnabled } from '../../common/config/index.js';
+import { Op, query, queryAll, queryOne, withTransaction } from '../../common/db/index.js';
+import { getBrandConfig } from '../../common/config/brandConfig.js';
+import { createAppModels } from '../../common/models/index.js';
+import { sendEmailCustom } from '../../common/integrations/email.js';
+import { escapeHtml } from '../../common/utils/escape.js';
+import { GlobalResponse } from '../../common/utils/validation.js';
 
 export const WalletTopUpStatus = {
   Pending: 'pending',

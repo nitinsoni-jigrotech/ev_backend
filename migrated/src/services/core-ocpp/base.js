@@ -1,9 +1,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import { queryOne } from '../../db/index.js';
-import { CacheNamespace } from '../../utils/cache.js';
-import { OCPPVersion, OCPP_CallAction, DEFAULT_TENANT_ID } from '../../config/constants.js';
+import { queryOne } from '../../common/db/index.js';
+import { CacheNamespace } from '../../common/integrations/cache.js';
+import { OCPPVersion, OCPP_CallAction, DEFAULT_TENANT_ID } from '../../common/config/constants.js';
 import { OCPPValidator } from '../../utils/ocppValidator.js';
 
 export const BOOT_STATUS = 'boot_status';

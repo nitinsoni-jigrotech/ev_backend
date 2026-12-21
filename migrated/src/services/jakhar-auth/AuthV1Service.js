@@ -1,9 +1,9 @@
 import crypto from 'node:crypto';
 import jwt from 'jsonwebtoken';
 import { AUTH_V1, BLOCKED_STATUSES } from '../../config/authV1Constants.js';
-import { getJwtSecret } from '../../config/index.js';
-import { query, queryAll, withTransaction } from '../../db/index.js';
-import { clearSessionCache } from '../../middleware/authMiddleware.js';
+import { getJwtSecret } from '../../common/config/index.js';
+import { query, queryAll, withTransaction } from '../../common/db/index.js';
+import { clearSessionCache } from '../../common/middleware/authMiddleware.js';
 import {
   generateOpaqueToken,
   generateOtp,
@@ -11,9 +11,9 @@ import {
   pseudonymize,
   safeEqualHex,
   sha256Hex,
-} from '../../utils/crypto.js';
-import { sendOtp } from '../../utils/email.js';
-import { initFirebase, verifyGoogleTokenInfo, verifyOidcJwtViaJwks } from '../../utils/firebase.js';
+} from '../../common/utils/crypto.js';
+import { sendOtp } from '../../common/integrations/email.js';
+import { initFirebase, verifyGoogleTokenInfo, verifyOidcJwtViaJwks } from '../../common/integrations/firebase.js';
 import { AuthError, Errors } from './authV1Errors.js';
 import {
   assertAcceptableNewMpin,

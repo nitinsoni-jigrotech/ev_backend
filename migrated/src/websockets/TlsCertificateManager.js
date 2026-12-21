@@ -1,4 +1,4 @@
-import { LocalStorage } from '../utils/storage.js';
+import { LocalStorage } from '../common/integrations/storage.js';
 
 export class TlsCredentialManager {
   constructor(config, fileStorage, logger = console) {

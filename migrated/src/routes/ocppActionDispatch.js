@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
-import { OCPP_CallAction, OCPPVersion } from '../config/constants.js';
-import { CacheNamespace } from '../utils/cache.js';
+import { OCPP_CallAction, OCPPVersion } from '../common/config/constants.js';
+import { CacheNamespace } from '../common/integrations/cache.js';
 import {
   validateChargingProfileType,
   validateLanguageTag,

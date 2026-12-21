@@ -1,8 +1,8 @@
 import path from 'node:path';
 import express from 'express';
 import cors from 'cors';
-import { getSecurityFlags, RbacRulesLoader } from './config/index.js';
-import { Op, query, runAutoHeal } from './db/index.js';
+import { getSecurityFlags, RbacRulesLoader } from './common/config/index.js';
+import { Op, query, runAutoHeal } from './common/db/index.js';
 import {
   botShieldMiddleware,
   createAuthMiddleware,
@@ -13,7 +13,7 @@ import {
   notFoundHandler,
   requestRewriteMiddleware,
   uploadsFallbackMiddleware,
-} from './middleware/index.js';
+} from './common/middleware/index.js';
 import { buildRouteContainer, registerRoutes } from './routes/index.js';
 
 export async function reconcileOrphanedSessionsOnStartup({ models, logger = console, container = null } = {}) {

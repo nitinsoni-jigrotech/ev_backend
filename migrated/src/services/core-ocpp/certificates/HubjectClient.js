@@ -3,7 +3,7 @@ import {
   HUBJECT_DEFAULT_CLIENTID,
   HUBJECT_DEFAULT_CLIENTSECRET,
   HUBJECT_DEFAULT_TOKENURL,
-} from '../../../config/constants.js';
+} from '../../../common/config/constants.js';
 import { createPemBlock } from './CertificateUtil.js';
 
 export class HubjectClient {

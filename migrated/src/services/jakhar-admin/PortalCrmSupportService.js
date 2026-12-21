@@ -2,18 +2,18 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import bcrypt from 'bcryptjs';
-import { getBrandConfig } from '../../config/brandConfig.js';
-import { Op, query, queryAll, queryOne } from '../../db/index.js';
-import { verifyJwtToken } from '../../middleware/authMiddleware.js';
-import { createAppModels } from '../../models/index.js';
-import { provisionOcppCoreForApprovedCharger } from '../../models/jakhar/JakharModels.js';
-import { sendEmailCustom, sendPasswordUpdateEmail } from '../../utils/email.js';
-import { escapeHtml } from '../../utils/escape.js';
-import { liveSessionEmitter } from '../../utils/validation.js';
+import { getBrandConfig } from '../../common/config/brandConfig.js';
+import { Op, query, queryAll, queryOne } from '../../common/db/index.js';
+import { verifyJwtToken } from '../../common/middleware/authMiddleware.js';
+import { createAppModels } from '../../common/models/index.js';
+import { provisionOcppCoreForApprovedCharger } from '../../common/models/appModels.js';
+import { sendEmailCustom, sendPasswordUpdateEmail } from '../../common/integrations/email.js';
+import { escapeHtml } from '../../common/utils/escape.js';
+import { liveSessionEmitter } from '../../common/utils/validation.js';
 import { LegacyPortalAuthService } from '../jakhar-auth/LegacyPortalAuthService.js';
 import { calculateSessionFinancials, parseEnergy } from '../jakhar-finance/financialUtils.js';
 import { AdminDashboardAuthService } from './AdminDashboardAuthService.js';
-import { CronJobsService } from './CronJobsService.js';
+import { CronJobsService } from '../../common/cron/CronJobsService.js';
 
 const createHttpError = (message, statusCode = 400) => {
   const err = new Error(message);

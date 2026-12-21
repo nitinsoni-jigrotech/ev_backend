@@ -1,12 +1,12 @@
 import crypto from 'node:crypto';
 import bcrypt from 'bcryptjs';
-import { getBrandConfig } from '../../config/brandConfig.js';
-import { Op, query, queryAll, queryOne, withTransaction } from '../../db/index.js';
-import { verifyJwtToken } from '../../middleware/authMiddleware.js';
-import { createAppModels } from '../../models/index.js';
-import { sendPasswordUpdateEmail } from '../../utils/email.js';
-import { sendPushNotification } from '../../utils/firebase.js';
-import { liveSessionEmitter } from '../../utils/validation.js';
+import { getBrandConfig } from '../../common/config/brandConfig.js';
+import { Op, query, queryAll, queryOne, withTransaction } from '../../common/db/index.js';
+import { verifyJwtToken } from '../../common/middleware/authMiddleware.js';
+import { createAppModels } from '../../common/models/index.js';
+import { sendPasswordUpdateEmail } from '../../common/integrations/email.js';
+import { sendPushNotification } from '../../common/integrations/firebase.js';
+import { liveSessionEmitter } from '../../common/utils/validation.js';
 import { LegacyPortalAuthService } from '../jakhar-auth/LegacyPortalAuthService.js';
 import { calculateSessionMetrics } from '../jakhar-ev/EvStationService.js';
 import { calculateSessionFinancials } from '../jakhar-finance/financialUtils.js';
@@ -19,7 +19,7 @@ import {
   roundCurrency,
 } from '../jakhar-finance/settlementUtils.js';
 import { AdminStationsChargersService } from './AdminStationsChargersService.js';
-import { CronJobsService } from './CronJobsService.js';
+import { CronJobsService } from '../../common/cron/CronJobsService.js';
 
 const createHttpError = (message, statusCode = 400) => {
   const err = new Error(message);

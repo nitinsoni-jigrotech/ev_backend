@@ -1,6 +1,6 @@
 import jsrsasign from 'jsrsasign';
 import * as pkijs from 'pkijs';
-import { LocalStorage } from '../../../utils/storage.js';
+import { LocalStorage } from '../../../common/integrations/storage.js';
 import { AcmeClient } from './AcmeClient.js';
 import { HubjectClient } from './HubjectClient.js';
 import {

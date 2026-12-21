@@ -1,4 +1,4 @@
-import { BaseRepository } from '../BaseRepository.js';
+import { BaseRepository } from '../../common/models/BaseRepository.js';
 import {
   AuthorizationRepository,
   BootRepository,

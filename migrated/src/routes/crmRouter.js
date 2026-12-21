@@ -1,6 +1,6 @@
 import express from 'express';
-import { createUploadMiddleware } from '../middleware/upload.js';
-import { asyncHandler, createPortalUploadHandler } from './routeUtils.js';
+import { createUploadMiddleware } from '../common/middleware/upload.js';
+import { asyncHandler, createPortalUploadHandler } from '../common/http/routeUtils.js';
 
 export function createCrmRouter(container) {
   const router = express.Router();

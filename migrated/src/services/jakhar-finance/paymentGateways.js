@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import { createAppModels } from '../../models/index.js';
+import { createAppModels } from '../../common/models/index.js';
 import {
   generatePayURequestHash,
   getPayUConfig,

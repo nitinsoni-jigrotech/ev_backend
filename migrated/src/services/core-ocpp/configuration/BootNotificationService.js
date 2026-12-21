@@ -1,4 +1,4 @@
-import { OCPP_CallAction, RegistrationStatusEnum } from '../../../config/constants.js';
+import { OCPP_CallAction, RegistrationStatusEnum } from '../../../common/config/constants.js';
 import { BOOT_STATUS, listSchemaActions } from '../base.js';
 import { OCPP1_6_Mapper, OCPP2_0_1_Mapper } from '../mappers.js';
 
