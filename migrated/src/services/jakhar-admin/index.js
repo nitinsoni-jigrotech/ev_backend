@@ -1,4 +1,4 @@
-export * from './StationScreenService.js';
+export * from '../../station-screen/StationScreenService.js';
 export * from '../../common/cron/CronJobsService.js';
 export * from './AdminDashboardAuthService.js';
 export * from './AdminUsersService.js';

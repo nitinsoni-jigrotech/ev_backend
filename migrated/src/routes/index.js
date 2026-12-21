@@ -9,7 +9,7 @@ import { createSuperadminRouter } from './superadminRouter.js';
 import { createCrmRouter } from '../crm/index.js';
 import { createStationOwnerRouter } from './stationOwnerRouter.js';
 import { createTechnicianRouter } from './technicianRouter.js';
-import { createStationScreenRouter } from './stationScreenRouter.js';
+import { createStationScreenRouter } from '../station-screen/routes/stationScreen.routes.js';
 import { createSwaggerRouter } from '../common/docs/swaggerRouter.js';
 
 export function registerRoutes(app, deps = {}) {
@@ -68,5 +68,5 @@ export * from './superadminRouter.js';
 export * from '../crm/routes/crm.routes.js';
 export * from './stationOwnerRouter.js';
 export * from './technicianRouter.js';
-export * from './stationScreenRouter.js';
+export * from '../station-screen/routes/stationScreen.routes.js';
 export * from '../common/docs/swaggerRouter.js';
