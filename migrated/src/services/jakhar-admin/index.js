@@ -5,5 +5,5 @@ export * from './AdminUsersService.js';
 export * from './AdminStationsChargersService.js';
 export * from './AdminFinanceService.js';
 export * from './PortalCrmSupportService.js';
-export * from './StationOwnerService.js';
+export * from '../../station-owner/services/StationOwnerService.js';
 export * from '../../technician/services/TechnicianService.js';
