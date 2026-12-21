@@ -7,7 +7,7 @@ import {
   RegistrationStatusEnum,
 } from '../../../config/constants.js';
 import { CacheNamespace } from '../../../utils/cache.js';
-import { BaseRepository, createJakharModels, RepositoryStore } from '../../../models/index.js';
+import { BaseRepository, createAppModels, RepositoryStore } from '../../../models/index.js';
 import {
   AbstractModule,
   BOOT_STATUS,
@@ -36,7 +36,7 @@ export class ConfigurationModule extends AbstractModule {
     ocppValidator = null,
     repos = null,
     idGenerator = null,
-    jakharModels = null,
+    appModels = null,
   ) {
     super(config, cache, handler, sender, EventGroup.Configuration, logger, ocppValidator);
     const store = repos || new RepositoryStore(this._logger);
@@ -50,7 +50,7 @@ export class ConfigurationModule extends AbstractModule {
     this._changeConfigurationRepository = store.changeConfigurationRepository;
     this._ocppMessageRepository = store.ocppMessageRepository;
     this._tenantRepository = store.tenantRepository;
-    this._jakharModels = jakharModels;
+    this._appModels = jakharModels;
 
     this._setNetworkProfileRepo = new BaseRepository({
       tableName: 'SetNetworkProfiles',
@@ -116,11 +116,11 @@ export class ConfigurationModule extends AbstractModule {
   get changeConfigurationRepository() { return this._changeConfigurationRepository; }
   get ocppMessageRepository() { return this._ocppMessageRepository; }
 
-  _getJakharModels() {
-    if (!this._jakharModels) {
-      this._jakharModels = createJakharModels(this._logger);
+  _getAppModels() {
+    if (!this._appModels) {
+      this._appModels = createAppModels(this._logger);
     }
-    return this._jakharModels;
+    return this._appModels;
   }
 
   async _handleBootNotification(message) {
@@ -323,7 +323,7 @@ export class ConfigurationModule extends AbstractModule {
   async _handleHeartbeat(message) {
     const ocppConnectionName = message.context.ocppConnectionName;
     try {
-      const { Booking } = this._getJakharModels();
+      const { Booking } = this._getAppModels();
       const activeBooking = await Booking.findOne({
         where: { status: 'active', chargerId: ocppConnectionName },
       });
@@ -581,7 +581,7 @@ export class ConfigurationModule extends AbstractModule {
   async _handle16Heartbeat(message) {
     const ocppConnectionName = message.context.ocppConnectionName;
     try {
-      const { Booking } = this._getJakharModels();
+      const { Booking } = this._getAppModels();
       const activeBooking = await Booking.findOne({
         where: { status: 'active', chargerId: ocppConnectionName },
       });

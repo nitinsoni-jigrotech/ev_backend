@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import { EventGroup, OCPPVersion, OCPP_2_VER_LIST, OCPP_CallAction } from '../../../config/constants.js';
 import { Op, query, withTransaction } from '../../../db/index.js';
-import { createJakharModels, RepositoryStore } from '../../../models/index.js';
+import { createAppModels, RepositoryStore } from '../../../models/index.js';
 import { sendPushNotification } from '../../../utils/firebase.js';
 import { liveSessionEmitter, ViesVatProvider } from '../../../utils/validation.js';
 import {
@@ -34,7 +34,7 @@ export class EVDriverModule extends AbstractModule {
     authorizers = null,
     idGenerator = null,
     vatProvider = null,
-    jakharModels = null,
+    appModels = null,
   ) {
     super(config, cache, handler, sender, EventGroup.EVDriver, logger, ocppValidator);
     const store = repos || new RepositoryStore(this._logger);
@@ -50,7 +50,7 @@ export class EVDriverModule extends AbstractModule {
     this._reservationRepository = store.reservationRepository;
     this._ocppMessageRepository = store.ocppMessageRepository;
     this._locationRepository = store.locationRepository;
-    this._jakharModels = jakharModels;
+    this._appModels = jakharModels;
 
     this._certificateAuthorityService =
       certificateAuthorityService || new CertificateAuthorityService(config, cache, this._logger);
@@ -107,11 +107,11 @@ export class EVDriverModule extends AbstractModule {
   get ocppMessageRepository() { return this._ocppMessageRepository; }
   get localAuthListService() { return this._localAuthListService; }
 
-  _getJakharModels() {
-    if (!this._jakharModels) {
-      this._jakharModels = createJakharModels(this._logger);
+  _getAppModels() {
+    if (!this._appModels) {
+      this._appModels = createAppModels(this._logger);
     }
-    return this._jakharModels;
+    return this._appModels;
   }
 
   async _handleAuthorize(message) {
@@ -794,7 +794,7 @@ export class EVDriverModule extends AbstractModule {
 
   async _handleStartRejectionResponse(ocppConnectionName, reason) {
     try {
-      const { Charger, Booking, WalletTransaction, Refund, EvNotification } = this._getJakharModels();
+      const { Charger, Booking, WalletTransaction, Refund, EvNotification } = this._getAppModels();
       const charger = await Charger.findOne({
         where: {
           [Op.or]: [
@@ -897,7 +897,7 @@ export class EVDriverModule extends AbstractModule {
 
   async _handleStopRejectionResponse(ocppConnectionName, reason) {
     try {
-      const { Charger, Booking, EvNotification } = this._getJakharModels();
+      const { Charger, Booking, EvNotification } = this._getAppModels();
       const charger = await Charger.findOne({
         where: {
           [Op.or]: [

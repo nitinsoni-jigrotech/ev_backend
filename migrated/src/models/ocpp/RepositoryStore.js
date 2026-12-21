@@ -92,7 +92,7 @@ export class RepositoryStore {
       logger,
     });
 
-    // Convenience uppercase aliases expected by legacy CitrineOS/Jakhar admin services
+    // Convenience uppercase aliases expected by legacy admin services
     this.Authorization = this.authorizationRepository;
     this.Connector = this.locationRepository.connector;
     this.ChargingStation = this.locationRepository.chargingStation;

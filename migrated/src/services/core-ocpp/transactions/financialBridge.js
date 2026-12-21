@@ -1,6 +1,6 @@
 /**
  * Financial calculations bridge for core-ocpp TransactionsModule.
- * 1:1 translation of financialUtils.ts (will be unified with services/jakhar-finance in Phase 4).
+ * 1:1 translation of financialUtils.ts (will be unified with payments/financialUtils in Phase 4).
  */
 
 export const DEFAULT_GOVT_RATE = 0.00;
@@ -355,7 +355,7 @@ export const calculateSessionFinancials = (session, options = {}) => {
     resolvedOwnership = options.ownershipModel;
   } else if (session.ownershipModel || session.model || stOverride?.ownershipModel) {
     resolvedOwnership = session.ownershipModel || session.model || stOverride?.ownershipModel;
-  } else if (loType === 'JAKHAR') {
+  } else if (loType === 'JAKHAR' || loType === 'PLATFORM') {
     resolvedOwnership = 'MODEL_A';
   } else if (
     loType === 'SELF' ||

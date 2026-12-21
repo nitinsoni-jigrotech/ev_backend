@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import { EventGroup, OCPPVersion, OCPP_CallAction } from '../../../config/constants.js';
 import { Op, queryAll, queryOne, withTransaction } from '../../../db/index.js';
-import { createJakharModels, RepositoryStore } from '../../../models/index.js';
+import { createAppModels, RepositoryStore } from '../../../models/index.js';
 import { liveSessionEmitter } from '../../../utils/validation.js';
 import {
   AbstractModule,
@@ -58,7 +58,7 @@ export class TransactionsModule extends AbstractModule {
     repositories = null,
     realTimeAuthorizer = null,
     authorizers = [],
-    jakharModels = null,
+    appModels = null,
   ) {
     super(
       config,
@@ -71,7 +71,7 @@ export class TransactionsModule extends AbstractModule {
     );
 
     const store = repositories || new RepositoryStore(this._logger);
-    this._jakharModels = jakharModels;
+    this._appModels = appModels;
     this._requests = config.modules?.transactions?.requests ?? [];
     this._responses = config.modules?.transactions?.responses ?? [];
     this._fileStorage = fileStorage;
@@ -244,7 +244,7 @@ export class TransactionsModule extends AbstractModule {
       return n > 0 ? n : null;
     }
     try {
-      const { ConnectorType } = createJakharModels(this._logger);
+      const { ConnectorType } = createAppModels(this._logger);
       if (booking.chargerId) {
         const recs = await ConnectorType.findAll({
           where: { chargerId: booking.chargerId },
@@ -285,7 +285,7 @@ export class TransactionsModule extends AbstractModule {
     allowCompleted = false,
   ) {
     try {
-      const { Booking, Charger, Station } = createJakharModels(this._logger);
+      const { Booking, Charger, Station } = createAppModels(this._logger);
       const txStr = transactionId != null ? transactionId.toString() : null;
       const ACTIVE = ['active', 'stopping', 'starting'];
 
@@ -474,7 +474,7 @@ export class TransactionsModule extends AbstractModule {
         activeBooking &&
         (!activeBooking.transactionId || String(activeBooking.transactionId).startsWith('T-'))
       ) {
-        const { Booking } = createJakharModels(this._logger);
+        const { Booking } = createAppModels(this._logger);
         await Booking.updateByPk(activeBooking.id, {
           transactionId: transactionId.toString(),
           status: 'active',
@@ -872,7 +872,7 @@ export class TransactionsModule extends AbstractModule {
 
     if (message.payload.eventType === 'Updated' && transaction && transaction.isActive) {
       try {
-        const { Booking, Station } = createJakharModels(this._logger);
+        const { Booking, Station } = createAppModels(this._logger);
         const activeBooking = await this._findActiveBookingForStationOrTx(
           ocppConnectionName,
           transaction.transactionId,
@@ -1064,7 +1064,7 @@ export class TransactionsModule extends AbstractModule {
     const tenantId = message.context.tenantId;
     const ocppConnectionName = message.context.ocppConnectionName;
     const evseId = message.payload.evseId;
-    const { OrphanedTelemetry, Booking } = createJakharModels(this._logger);
+    const { OrphanedTelemetry, Booking } = createAppModels(this._logger);
 
     if (evseId === 0) {
       await OrphanedTelemetry.create({
@@ -1488,7 +1488,7 @@ export class TransactionsModule extends AbstractModule {
     const connectorId = message.payload.connectorId;
     const transactionId = message.payload.transactionId;
     const meterValues = message.payload.meterValue;
-    const { OrphanedTelemetry, Booking, Station } = createJakharModels(this._logger);
+    const { OrphanedTelemetry, Booking, Station } = createAppModels(this._logger);
 
     if (transactionId == null) {
       await OrphanedTelemetry.create({
@@ -1812,7 +1812,7 @@ export class TransactionsModule extends AbstractModule {
     const tenantId = message.context.tenantId;
     const ocppConnectionName = message.context.ocppConnectionName;
     const request = message.payload;
-    const { Booking } = createJakharModels(this._logger);
+    const { Booking } = createAppModels(this._logger);
 
     const response = await this._transactionService.authorizeOcpp16IdToken(
       message.context,
@@ -2425,7 +2425,7 @@ export class TransactionsModule extends AbstractModule {
     txDbId = null,
   ) {
     try {
-      const { Booking, User, Station, Charger } = createJakharModels(this._logger);
+      const { Booking, User, Station, Charger } = createAppModels(this._logger);
       let booking = await this._findActiveBookingForStationOrTx(
         ocppConnectionName,
         transactionId,
@@ -2597,7 +2597,7 @@ export class TransactionsModule extends AbstractModule {
         Tenant,
         Charger,
         Transaction,
-      } = createJakharModels(this._logger);
+      } = createAppModels(this._logger);
 
       let booking = await this._findActiveBookingForStationOrTx(
         ocppConnectionName,
@@ -3311,7 +3311,7 @@ export class TransactionsModule extends AbstractModule {
 
       const bufferSecs = 0.2;
       const delayMs = Math.max(50, Math.floor((remSecs - bufferSecs) * 1000));
-      const { Booking } = createJakharModels(this._logger);
+      const { Booking } = createAppModels(this._logger);
 
       const timerHandle = setTimeout(async () => {
         predictiveAutoStopTimers.delete(bookingId);

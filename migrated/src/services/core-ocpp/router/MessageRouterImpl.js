@@ -1,6 +1,6 @@
 import { EventGroup, OCPPVersion, OCPP_CallAction, RegistrationStatusEnum } from '../../../config/constants.js';
 import { Op } from '../../../db/index.js';
-import { createJakharModels, LocationRepository } from '../../../models/index.js';
+import { createAppModels, LocationRepository } from '../../../models/index.js';
 import { RetryMessageError } from '../../../utils/queue.js';
 import { liveSessionEmitter } from '../../../utils/validation.js';
 import {
@@ -33,23 +33,23 @@ export class MessageRouterImpl extends AbstractMessageRouter {
     logger = console,
     ocppValidator = null,
     locationRepository = null,
-    jakharModels = null,
+    appModels = null,
   ) {
     super(config, cache, handler, sender, networkHook, logger, ocppValidator);
     this._webhookDispatcher = dispatcher;
     this._locationRepository = locationRepository || new LocationRepository(this._logger);
-    this._jakharModels = jakharModels;
+    this._appModels = jakharModels;
     this._connectionLocks = new Map();
     if (this._config?.oidcClient) {
       this._oidcTokenProvider = new OidcTokenProvider(this._config.oidcClient, this._logger);
     }
   }
 
-  _getJakharModels() {
-    if (!this._jakharModels) {
-      this._jakharModels = createJakharModels(this._logger);
+  _getAppModels() {
+    if (!this._appModels) {
+      this._appModels = createAppModels(this._logger);
     }
-    return this._jakharModels;
+    return this._appModels;
   }
 
   async doesChargingStationExistByStationId(tenantId, ocppConnectionName) {
@@ -105,7 +105,7 @@ export class MessageRouterImpl extends AbstractMessageRouter {
     }
 
     try {
-      const { Charger } = this._getJakharModels();
+      const { Charger } = this._getAppModels();
       const chargerRows = await Charger.findAll({
         unscoped: true,
         where: {
@@ -178,7 +178,7 @@ export class MessageRouterImpl extends AbstractMessageRouter {
     }
 
     try {
-      const { Charger, Connector } = this._getJakharModels();
+      const { Charger, Connector } = this._getAppModels();
       const chargerRows = await Charger.findAll({
         unscoped: true,
         where: {
