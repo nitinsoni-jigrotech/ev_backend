@@ -18,7 +18,7 @@ import {
   normalizeUserBankDetails,
   roundCurrency,
 } from '../../services/jakhar-finance/settlementUtils.js';
-import { AdminStationsChargersService } from '../../services/jakhar-admin/AdminStationsChargersService.js';
+import { AdminStationsChargersService } from '../../admin/services/AdminStationsChargersService.js';
 import { CronJobsService } from '../../common/cron/CronJobsService.js';
 
 const createHttpError = (message, statusCode = 400) => {
