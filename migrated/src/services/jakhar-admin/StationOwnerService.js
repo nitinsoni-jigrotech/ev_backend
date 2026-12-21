@@ -2728,28 +2728,40 @@ export class StationOwnerService {
     return { success: true, status, ocppSync };
   }
 
+  _buildChargerRequestRow(data = {}, ownerId, status = 'Pending') {
+    const rawId = data.id !== undefined && data.id !== null ? String(data.id).trim() : '';
+    const numericId = /^\d+$/.test(rawId) ? Number(rawId) : undefined;
+    const rawStationId = data.stationId !== undefined && data.stationId !== null ? String(data.stationId).trim() : '';
+    const numericStationId = /^\d+$/.test(rawStationId) ? Number(rawStationId) : null;
+
+    const row = {
+      ownerId,
+      stationId: numericStationId,
+      chargerType: data.chargerType || 'DC Fast',
+      connectorType: data.connectorType || 'CCS2',
+      manufacturer: data.manufacturer || 'Unknown',
+      modelName: data.modelName || 'EV Charger',
+      serialNumber: data.serialNumber || `SN-${Date.now()}`,
+      numGuns: Number(data.numGuns || data.numberOfGuns || 1) || 1,
+      installationDate: data.installationDate ? String(data.installationDate) : undefined,
+      capacity: data.capacity ? String(data.capacity) : '60 kW',
+      maxCurrent: data.maxCurrent ? String(data.maxCurrent) : '100 A',
+      firmwareVersion: data.firmwareVersion,
+      connectivityType: data.connectivityType || '4G/OCPP',
+      additionalNotes: data.additionalNotes,
+      status,
+    };
+    if (numericId !== undefined) row.id = numericId;
+    return row;
+  }
+
   async createChargerDirect(body = {}) {
     const { StationOwnerChargerRequest } = this.models;
     const data = body || {};
     const ownerId = data.ownerId || 'OWN_001';
-    return StationOwnerChargerRequest.create({
-      id: data.id || `CHG-REQ-${Date.now()}-${Math.floor(100 + Math.random() * 900)}`,
-      ownerId,
-      stationId: data.stationId,
-      chargerType: data.chargerType,
-      connectorType: data.connectorType,
-      manufacturer: data.manufacturer,
-      modelName: data.modelName,
-      serialNumber: data.serialNumber,
-      numGuns: data.numGuns,
-      installationDate: data.installationDate ? new Date(data.installationDate) : undefined,
-      capacity: data.capacity,
-      maxCurrent: data.maxCurrent,
-      firmwareVersion: data.firmwareVersion,
-      connectivityType: data.connectivityType,
-      additionalNotes: data.additionalNotes,
-      status: 'pending',
-    });
+    return StationOwnerChargerRequest.create(
+      this._buildChargerRequestRow(data, ownerId, data.status || 'pending')
+    );
   }
 
   async requestCharger(req) {
@@ -2758,24 +2770,9 @@ export class StationOwnerService {
     const data = req?.body || {};
     const ownerId = user?.id || data.ownerId || 'OWN_001';
 
-    const chargerReq = await StationOwnerChargerRequest.create({
-      id: `CHG-REQ-${Date.now()}-${Math.floor(100 + Math.random() * 900)}`,
-      ownerId,
-      stationId: data.stationId,
-      chargerType: data.chargerType,
-      connectorType: data.connectorType,
-      manufacturer: data.manufacturer,
-      modelName: data.modelName,
-      serialNumber: data.serialNumber,
-      numGuns: data.numGuns || 1,
-      installationDate: data.installationDate,
-      capacity: data.capacity,
-      maxCurrent: data.maxCurrent,
-      firmwareVersion: data.firmwareVersion,
-      connectivityType: data.connectivityType,
-      additionalNotes: data.additionalNotes,
-      status: 'Pending',
-    });
+    const chargerReq = await StationOwnerChargerRequest.create(
+      this._buildChargerRequestRow(data, ownerId, 'Pending')
+    );
 
     await ApprovalRequest.create({
       id: `APR-${Math.floor(100000 + Math.random() * 900000)}`,
@@ -3182,15 +3179,21 @@ export class StationOwnerService {
     try {
       const csUpdatePayload = {};
       if (!Number.isNaN(powerNum)) csUpdatePayload.power = powerNum;
-      if (data.model) csUpdatePayload.type = data.model;
+      if (data.model) {
+        csUpdatePayload.type = data.model;
+        csUpdatePayload.chargePointModel = data.model;
+      }
       if (data.status) csUpdatePayload.isOnline = data.status === 'Online';
       if (Object.keys(csUpdatePayload).length > 0) {
+        const csOr = [
+          { ocppConnectionName: String(charger.id) },
+          { ocppConnectionName: String(charger.ocppId || id) },
+        ];
+        if (/^\d+$/.test(String(charger.id))) {
+          csOr.unshift({ id: Number(charger.id) });
+        }
         await ChargingStation.updateAll(csUpdatePayload, {
-          [Op.or]: [
-            { id: charger.id },
-            { ocppConnectionName: charger.id },
-            { ocppConnectionName: charger.ocppId || id },
-          ],
+          [Op.or]: csOr,
         });
       }
     } catch (csErr) {
