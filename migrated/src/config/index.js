@@ -96,3 +96,4 @@ export * from './defineConfig.js';
 export * from './defaultConfig.js';
 export * from './configStore.js';
 export * from './rbacRules.js';
+export * from './brandConfig.js';
