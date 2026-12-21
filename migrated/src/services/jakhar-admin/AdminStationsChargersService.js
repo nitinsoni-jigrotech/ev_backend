@@ -22,7 +22,11 @@ export class AdminStationsChargersService {
     this.repos = deps.repos || new RepositoryStore(this.logger);
     this.scopeService = deps.scopeService;
     this.cache = deps.cache || new MemoryCache();
-    this.ocppSendCall = deps.ocppSendCall || null;
+    this.ocppSendCall = deps.ocppSendCall || (
+      deps.ocppModules?.configuration?.sendCall
+        ? (...args) => deps.ocppModules.configuration.sendCall(...args)
+        : null
+    );
     this.liveSessionEmitter = deps.liveSessionEmitter || null;
     this.sendPushNotificationFn = deps.sendPushNotification || sendPushNotification;
     this.systemConfigState = {
@@ -1680,11 +1684,51 @@ export class AdminStationsChargersService {
       : targetConnId > 0 ? { operationalStatus, evse: { id: targetConnId } } : { operationalStatus };
 
     const correlationId = crypto.randomUUID();
-    const confirmation = await this.ocppSendCall(matchedName, 1, protocol, OCPP_CallAction.ChangeAvailability, payload, undefined, correlationId);
-    if (!confirmation || confirmation.success === false) {
-      return { dispatched: false, protocol, connectionName: matchedName, reason: String(confirmation?.payload || 'Failed to send ChangeAvailability command') };
+    try {
+      const confirmation = await this.ocppSendCall(matchedName, 1, protocol, OCPP_CallAction.ChangeAvailability, payload, undefined, correlationId);
+      if (!confirmation || confirmation.success === false) {
+        return { dispatched: false, protocol, connectionName: matchedName, reason: String(confirmation?.payload || 'Failed to send ChangeAvailability command') };
+      }
+
+      for (let attempt = 0; attempt < 12; attempt++) {
+        await new Promise((r) => setTimeout(r, 200));
+        const cachedResp =
+          (await this.cache?.get(`change_avail:${correlationId}`, CacheNamespace.Other).catch(() => null)) ||
+          (await this.cache?.get(correlationId, matchedName).catch(() => null));
+        if (cachedResp) {
+          try {
+            const parsedResp = JSON.parse(cachedResp);
+            const respStatus = String(parsedResp?.status || 'Accepted');
+            return {
+              dispatched: true,
+              accepted: respStatus === 'Accepted' || respStatus === 'Scheduled',
+              chargerResponse: respStatus,
+              protocol,
+              connectionName: matchedName,
+              statusInfo: parsedResp?.statusInfo,
+            };
+          } catch {
+            return { dispatched: true, accepted: true, chargerResponse: 'Dispatched', protocol, connectionName: matchedName };
+          }
+        }
+      }
+
+      return {
+        dispatched: true,
+        accepted: true,
+        chargerResponse: 'Dispatched',
+        protocol,
+        connectionName: matchedName,
+        reason: 'Command sent to charger; awaiting response',
+      };
+    } catch (err) {
+      return {
+        dispatched: false,
+        protocol,
+        connectionName: matchedName,
+        reason: String(err?.message || err || 'OCPP ChangeAvailability dispatch failed'),
+      };
     }
-    return { dispatched: true, accepted: true, chargerResponse: 'Dispatched', protocol, connectionName: matchedName };
   }
 
   async updateSuperadminChargerStatus(chargerId, body = {}) {

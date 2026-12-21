@@ -42,6 +42,7 @@ import { SampleAisModule } from '../services/core-ocpp/index.js';
 import { MemoryCache } from '../utils/cache.js';
 import { initFirebase } from '../utils/firebase.js';
 import { isSafeTestMode } from '../utils/safeMode.js';
+import { liveSessionEmitter } from '../utils/validation.js';
 
 export function logAuthEnvDiagnostics({ logger = console, env = process.env } = {}) {
   const safeMode = isSafeTestMode(env);
@@ -302,12 +303,19 @@ export function buildRouteContainer(deps = {}) {
     authService: adminDashboardAuthService,
     logger,
   });
+  const ocppSendCall = deps.ocppSendCall || (
+    deps.ocppModules?.configuration?.sendCall
+      ? (...args) => deps.ocppModules.configuration.sendCall(...args)
+      : null
+  );
   const adminStationsChargersService = deps.adminStationsChargersService || new AdminStationsChargersService({
     models,
     repositories,
     authService: adminDashboardAuthService,
     cache,
     ocppModules: deps.ocppModules,
+    ocppSendCall,
+    liveSessionEmitter,
     logger,
   });
   const adminUsersService = deps.adminUsersService || new AdminUsersService({
@@ -336,6 +344,9 @@ export function buildRouteContainer(deps = {}) {
     repositories,
     io: deps.io,
     ocppModules: deps.ocppModules,
+    stationsChargersService: adminStationsChargersService,
+    portalAuth: legacyPortalAuthService,
+    cronService: cronJobsService,
     logger,
   });
   cronJobsService.stationOwnerService = stationOwnerService;
