@@ -38,7 +38,7 @@ export class MessageRouterImpl extends AbstractMessageRouter {
     super(config, cache, handler, sender, networkHook, logger, ocppValidator);
     this._webhookDispatcher = dispatcher;
     this._locationRepository = locationRepository || new LocationRepository(this._logger);
-    this._appModels = jakharModels;
+    this._appModels = appModels;
     this._connectionLocks = new Map();
     if (this._config?.oidcClient) {
       this._oidcTokenProvider = new OidcTokenProvider(this._config.oidcClient, this._logger);

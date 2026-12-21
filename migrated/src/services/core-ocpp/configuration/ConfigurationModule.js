@@ -50,7 +50,7 @@ export class ConfigurationModule extends AbstractModule {
     this._changeConfigurationRepository = store.changeConfigurationRepository;
     this._ocppMessageRepository = store.ocppMessageRepository;
     this._tenantRepository = store.tenantRepository;
-    this._appModels = jakharModels;
+    this._appModels = appModels;
 
     this._setNetworkProfileRepo = new BaseRepository({
       tableName: 'SetNetworkProfiles',

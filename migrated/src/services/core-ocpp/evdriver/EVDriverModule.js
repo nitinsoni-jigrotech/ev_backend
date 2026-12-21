@@ -50,7 +50,7 @@ export class EVDriverModule extends AbstractModule {
     this._reservationRepository = store.reservationRepository;
     this._ocppMessageRepository = store.ocppMessageRepository;
     this._locationRepository = store.locationRepository;
-    this._appModels = jakharModels;
+    this._appModels = appModels;
 
     this._certificateAuthorityService =
       certificateAuthorityService || new CertificateAuthorityService(config, cache, this._logger);
