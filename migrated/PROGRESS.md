@@ -2,6 +2,18 @@
 
 Branch: `migration/nodejs-express`
 
+## Phase 9 Refactor Execution (Phases 0–5 Complete)
+
+| Phase | Scope | Key Commits | Status |
+|---|---|---|---|
+| **Part 1** | OCPP/charger fixes (`1A–1D`), 7 preserved OCPP bug fixes, safety-net baseline & characterization tests | `d96d88f` .. `b9fbd7b` | Done (CI green) |
+| **Phase 0** | Re-baseline `phase8-ocpp-modules-parity.mjs`, fix `clear-cache` route, `INTENTIONAL_DEVIATIONS.md` | `fc0a0ea`, `06eb5c3`, `e8fe8f4` | Done (CI green) |
+| **Phase 1** | `brandConfig.js` (env + DB fallback, parity defaults) + byte-for-byte snapshot tests | `6241d2e` | Done (CI green) |
+| **Phase 2** | Brand parameterization (Groups 2.1–2.4), neutral identifiers (`createAppModels`, `__appSocketIo`, `appHooks`, `EvCmsServer`), `PHASE2_BRAND_SCAN_REPORT.md` | `4135a61`, `d824c21`, `4d29b51`, `07a406a`, `ee4de48`, `b51d849` | Done (CI green) |
+| **Phase 3** | Domain-by-domain restructure (`common`, `crm`, `station-screen`, `technician`, `station-owner`, `admin`, `superadmin`, `payments`, `auth`, `ev-app`, `ocpp`) | `2d42d5a`, `95bc196`, `dfab851`, `bead97a`, `54b099d`, `0dedbd0`, `5b4cf89`, `622afc4`, `d4a76c3`, `f86e4c9`, `f21c374`, `aecac7a` | Done (CI green) |
+| **Phase 4** | Neutral env-driven DB/user/vhost/bucket/PM2 defaults (`4a`) + removal of 140 transition shims & canonical test/tool imports (`4b`) | `59b1356`, `2e90757` | Done (CI green) |
+| **Phase 5** | Final docs (`README.md`, `RUN_GUIDE.md`, `INTENTIONAL_DEVIATIONS.md`, `PROGRESS.md`, `FINAL_REPORT.md`), final gate, secret scan, `git ls-files` audit | *(this commit)* | Done |
+
 ## Module Status
 
 | Module | Status | Notes |

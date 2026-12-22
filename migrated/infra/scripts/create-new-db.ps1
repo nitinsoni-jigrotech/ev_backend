@@ -1,4 +1,4 @@
-﻿<#
+<#
 .SYNOPSIS
   Provisions the NEW Jakhar EV PostgreSQL database (jakhar_ev_new) with PostGIS.
   Never touches or modifies the original legacy database.

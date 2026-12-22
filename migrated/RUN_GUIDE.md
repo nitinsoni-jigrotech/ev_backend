@@ -1,8 +1,9 @@
-# Jakhar EV Backend — Local Run Guide (`migrated/`)
+# EV Charging Backend — Local Run Guide (`migrated/`)
 
 Is guide mein simple Hinglish mein step-by-step bataya gaya hai ki naye migrated backend (`Node.js ESM + Express 4 + PostgreSQL`) ko bina Docker ke apne Windows/Linux machine par kaise setup, start, verify, aur cleanly stop karna hai.
 
-> **Important:** Yeh setup sirf naye database (`jakhar_ev_new`) aur Isolated RabbitMQ vhost (`/jakhar_ev_new`) par chalta hai. Purana `citrine` DB aur `apps/Server/` code kabhi touch nahi hota.
+> **Important:** Yeh setup env-configured database (`DB_NAME`, default `ev_cms`, current local `.env` mein `jakhar_ev_new`) aur Isolated RabbitMQ vhost (`AMQP_URL`) par chalta hai. Purana `citrine` DB aur `apps/Server/` code kabhi touch nahi hota.
+> **Domain Layout:** Code `src/` ke andar domain folders mein organized hai (`common`, `ocpp`, `auth`, `ev-app`, `payments`, `admin`, `superadmin`, `station-owner`, `technician`, `station-screen`, `crm`), aur `src/common/config/brandConfig.js` saari brand settings (`BRAND_*` env + DB `SystemSettings` fallback) manage karta hai.
 
 ---
 

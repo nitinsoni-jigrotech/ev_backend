@@ -1,6 +1,6 @@
-# CitrineOS + Jakhar EV Backend (Migrated Node.js ESM + Express 4 + pg)
+# CitrineOS + EV Charging Backend (Node.js ESM + Express 4 + pg)
 
-Pure JavaScript (ESM) migration of the CitrineOS + Jakhar EV backend targeting native OS execution without Docker or ORMs.
+Pure JavaScript (ESM) migration of the CitrineOS + EV Charging backend targeting native OS execution without Docker or ORMs, organized by domain under `migrated/src/`.
 
 ---
 
@@ -36,20 +36,23 @@ Pure JavaScript (ESM) migration of the CitrineOS + Jakhar EV backend targeting n
 
 ---
 
-## Architecture
-- `src/config/`: Zod-validated bootstrap & system configuration, RBAC rules loader (`rbac-rules.json`)
-- `src/db/`: Pooled `pg` query/transaction helpers, `pg_advisory_xact_lock`, deterministic SQL builder, startup auto-heal
-- `src/models/`: `BaseRepository` and OCPP/Jakhar SQL repositories (`RepositoryStore`, `createJakharModels`)
-- `src/middleware/`: Bot shield, path rewrites, strict JWT/session/RBAC guard, Multer uploads, `/data/ev/*` `GlobalResponse` wrapper, global error handler
-- `src/services/`:
-  - `core-ocpp/`: OCPP 1.6 / 2.0.1 / 2.1 modules, router, validators, cost calculator, transaction engine
-  - `jakhar-auth/`: `/v1/auth` OTP/MPIN/Refresh core, legacy portal & EV auth
-  - `jakhar-finance/`: GST/commission calculators, settlements, PayU & JigroPay gateways, HTML/PDF invoices
-  - `jakhar-ev/`: Station discovery, geospatial search, booking concurrency/wallet guards, live charging, refunds, notifications
-  - `jakhar-admin/`: SuperAdmin/Admin/CRM portals, cron automation, StationOwner & Technician portals, StationScreen kiosk API
-- `src/routes/`: Modular Express routers covering all CitrineOS + Jakhar REST APIs
-- `src/websockets/`: OCPP `ws` server (`WebsocketNetworkConnection`), Socket.IO namespaces (`/`, `/live-sessions`, `/overview`, `/station-screen`), EV Live Charging WS
-- `src/app.js` & `src/server.js`: Express assembly, startup self-healing, health probes, graceful signal shutdown
+## Architecture (Domain-Modular Layout)
+- `src/common/`: Cross-cutting infrastructure — `config/` (`brandConfig.js`, `bootstrapConfig.js`, `defaultConfig.js`, `rbac-rules.json`), `db/` (`pg` pool, `sqlBuilder`, `autoHeal`), `models/` (`BaseRepository`, `appModels.js`), `middleware/` (`botShield`, `requestRewrite`, `authMiddleware`, `upload`, `responseWrapper`, `errorHandler`, `validate`), `http/` (`routeUtils`, `HealthCheckService`), `docs/` (`swaggerRouter.js`, `swagger-spec.json`), `integrations/` (`cache`, `queue`, `storage`, `email`, `sms`, `firebase`), `realtime/` (`socketIoServer.js`), `cron/` (`CronJobsService.js`), `utils/` (`logger`, `decimal`, `crypto`, `escape`, `rateLimiter`, `safeMode`, `trafficRecorder`, `validation`)
+- `src/ocpp/`: OCPP 1.6 / 2.0.1 / 2.1 modules (`certificates`, `configuration`, `evdriver`, `monitoring`, `reporting`, `smartcharging`, `tenant`, `transactions`, `router`), `routes/` (`ocpp.routes.js`, `ocppActionDispatch.js`), `transport/` (`WebsocketNetworkConnection`, `authenticator`, `TlsCertificateManager`), `repositories/`, `schemas/`, `validation/` (`ocppValidator.js`), `utils/` (`meterValueUtils.js`)
+- `src/auth/`: `/v1/auth` OTP/MPIN/Refresh (`AuthV1Service`), `OtpService`, `LegacyPortalAuthService`, `LegacyEvAuthService`, `auth.routes.js`
+- `src/ev-app/`: Station discovery (`EvStationService`, `stationsV1`, `ReverseGeocoder`), bookings & live charging (`EvBookingChargingService`, `evLiveChargingWs`), wallet (`EvWalletService`), consumer (`EvConsumerService`), notifications (`EvNotificationService`), `ev.routes.js`
+- `src/payments/`: `PayUFinanceService`, `paymentGateways` (PayU & JigroPay), `payuCrypto`, `settlement/` (`financialUtils`, `settlementUtils`), `invoices/` (`InvoiceService`, `invoiceTemplate`, `pdfGenerator`), `payments.routes.js`
+- `src/admin/`: `AdminDashboardAuthService`, `AdminStationsChargersService`, `AdminUsersService`, `AdminFinanceService`, `PortalCrmSupportService`, `admin.routes.js`
+- `src/superadmin/`: `superadmin.routes.js` (SuperAdmin masters, approvals, finance, roles)
+- `src/station-owner/`: `StationOwnerService`, `stationOwner.routes.js`
+- `src/technician/`: `TechnicianService`, `technician.routes.js`
+- `src/station-screen/`: `StationScreenService`, `stationScreen.routes.js`
+- `src/crm/`: `crm.routes.js`
+- `src/routes/index.js`, `src/app.js`, `src/server.js`: Central route registry (preserving exact mount order), Express assembly, startup self-healing, health probes, and graceful shutdown
+
+### Brand Configuration (`BRAND_*`) & Neutral Infra Defaults
+- Non-secret brand identity (`BRAND_NAME`, `BRAND_LEGAL_NAME`, `BRAND_SHORT_NAME`, `BRAND_TAGLINE`, `BRAND_FOOTER_TEXT`, `SUPPORT_EMAIL`, `SUPPORT_PHONE`, `WEBSITE_URL`, `PUBLIC_API_URL`, `COMPANY_ADDRESS`, `COMPANY_GSTIN`, `COMPANY_PAN`, `INVOICE_PREFIX`, `EMAIL_FROM`, `EMAIL_FROM_NAME`, `PAYU_MERCHANT_NAME`, `APP_NAME_DISPLAY`, `DEFAULT_STATION_LABEL`, etc.) is loaded via `src/common/config/brandConfig.js` (`getBrandConfig()` / `resolveRuntimeBrandConfig()`), with optional runtime DB `SystemSettings` overrides and env fallback.
+- Database (`DB_NAME`, `DB_USER`), RabbitMQ (`AMQP_URL`, `AMQP_EXCHANGE`), S3 bucket (`BOOTSTRAP_CITRINEOS_FILE_ACCESS_S3_DEFAULT_BUCKET_NAME`), and PM2 process name (`PM2_APP_NAME`) all resolve from environment variables with neutral defaults (`ev_cms`, `ev_cms_user`, `ev-cms-bucket`, `ev-cms-server`).
 
 ---
 
