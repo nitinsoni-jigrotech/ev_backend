@@ -15,8 +15,8 @@ import {
 describe('config module', () => {
   it('loads bootstrap config with new DB defaults and no old DB name', () => {
     const boot = loadBootstrapConfig({});
-    assert.equal(boot.database.database, 'jakhar_ev_new');
-    assert.equal(boot.database.username, 'jakhar_ev_user');
+    assert.equal(boot.database.database, 'ev_cms');
+    assert.equal(boot.database.username, 'ev_cms_user');
     assert.equal(boot.database.host, 'localhost');
     assert.equal(boot.database.port, 5432);
     assert.equal(boot.fileAccess.type, 'local');
@@ -49,8 +49,8 @@ describe('config module', () => {
       OCPPVersion.OCPP2_0_1,
       OCPPVersion.OCPP1_6,
     ]);
-    assert.equal(sys.util.messageBroker.amqp.exchange, 'jakhar_ev_new');
-    assert.match(sys.util.messageBroker.amqp.url, /\/jakhar_ev_new$/);
+    assert.equal(sys.util.messageBroker.amqp.exchange, 'ev_cms');
+    assert.match(sys.util.messageBroker.amqp.url, /\/ev_cms$/);
   });
 
   it('merges CITRINEOS_* env overrides into SystemConfig', () => {

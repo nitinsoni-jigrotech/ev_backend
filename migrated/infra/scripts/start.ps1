@@ -20,8 +20,9 @@ $migratedRoot = (Resolve-Path (Join-Path $scriptDir "..\..")).Path
 Push-Location $migratedRoot
 try {
   $envFile = Join-Path $migratedRoot ".env"
+  $pm2Name = if ($env:PM2_APP_NAME) { $env:PM2_APP_NAME } else { "ev-cms-server" }
   if (-not (Test-Path $envFile)) {
-    throw "Missing .env file at $envFile. Copy .env.example to .env and configure DB_NAME=jakhar_ev_new and JWT_SECRET first."
+    throw "Missing .env file at $envFile. Copy .env.example to .env and configure DB_NAME and JWT_SECRET first."
   }
 
   foreach ($dir in @("logs", "uploads", "data")) {
@@ -36,10 +37,10 @@ try {
   if ($Mode -eq "node") {
     $env:NODE_ENV = $Env
     if ($Env -eq "development") {
-      Write-Host "Starting jakhar-ev-server in direct Node watch mode (APP_NAME=all)..."
+      Write-Host "Starting $pm2Name in direct Node watch mode (APP_NAME=all)..."
       node --watch src/server.js
     } else {
-      Write-Host "Starting jakhar-ev-server in direct Node mode (APP_NAME=all)..."
+      Write-Host "Starting $pm2Name in direct Node mode (APP_NAME=all)..."
       node src/server.js
     }
     exit $LASTEXITCODE
@@ -50,7 +51,7 @@ try {
     throw "PM2 is not installed globally. Install with 'npm install -g pm2' or run with '-Mode node'."
   }
 
-  Write-Host "Starting jakhar-ev-server via PM2 (env=$Env, APP_NAME=all, single process)..."
+  Write-Host "Starting $pm2Name via PM2 (env=$Env, APP_NAME=all, single process)..."
   if ($Env -eq "production") {
     pm2 startOrReload ecosystem.config.js --env production --update-env
   } else {
@@ -58,7 +59,7 @@ try {
   }
   if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-  pm2 status jakhar-ev-server
+  pm2 status $pm2Name
 } finally {
   Pop-Location
 }

@@ -1,7 +1,7 @@
 export default {
   apps: [
     {
-      name: 'jakhar-ev-server',
+      name: process.env.PM2_APP_NAME || 'ev-cms-server',
       script: './src/server.js',
       cwd: '.',
       instances: 1,

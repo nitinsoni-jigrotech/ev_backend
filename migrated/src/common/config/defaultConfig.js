@@ -17,8 +17,8 @@ const __dirname = path.dirname(__filename);
 
 export function createDefaultConfig(env = process.env) {
   const isProd = env.NODE_ENV === 'production' || env.APP_ENV === 'production';
-  const amqpUrl = env.AMQP_URL || 'amqp://guest:guest@localhost:5672/jakhar_ev_new';
-  const amqpExchange = env.AMQP_EXCHANGE || 'jakhar_ev_new';
+  const amqpUrl = env.AMQP_URL || 'amqp://guest:guest@localhost:5672/ev_cms';
+  const amqpExchange = env.AMQP_EXCHANGE || 'ev_cms';
 
   return defineConfig(
     {

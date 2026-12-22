@@ -24,16 +24,17 @@ if ! command -v pm2 >/dev/null 2>&1; then
   exit 0
 fi
 
-if ! pm2 describe jakhar-ev-server >/dev/null 2>&1; then
-  echo "PM2 process 'jakhar-ev-server' is not currently registered."
+PM2_APP_NAME="${PM2_APP_NAME:-ev-cms-server}"
+if ! pm2 describe "$PM2_APP_NAME" >/dev/null 2>&1; then
+  echo "PM2 process '$PM2_APP_NAME' is not currently registered."
   exit 0
 fi
 
-echo "Sending graceful stop (SIGINT) to 'jakhar-ev-server'..."
-pm2 stop jakhar-ev-server
+echo "Sending graceful stop (SIGINT) to '$PM2_APP_NAME'..."
+pm2 stop "$PM2_APP_NAME"
 
 if [[ "$DELETE_PROC" == "true" ]]; then
-  pm2 delete jakhar-ev-server
+  pm2 delete "$PM2_APP_NAME"
 fi
 
-pm2 status jakhar-ev-server || true
+pm2 status "$PM2_APP_NAME" || true

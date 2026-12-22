@@ -21,27 +21,28 @@ try {
     exit 0
   }
 
+  $pm2Name = if ($env:PM2_APP_NAME) { $env:PM2_APP_NAME } else { "ev-cms-server" }
   $previousPref = $ErrorActionPreference
   $ErrorActionPreference = "Continue"
-  pm2 describe jakhar-ev-server *> $null
+  pm2 describe $pm2Name *> $null
   $exists = ($LASTEXITCODE -eq 0)
   $ErrorActionPreference = $previousPref
 
   if (-not $exists) {
-    Write-Host "PM2 process 'jakhar-ev-server' is not currently registered."
+    Write-Host "PM2 process '$pm2Name' is not currently registered."
     exit 0
   }
 
-  Write-Host "Sending graceful stop to 'jakhar-ev-server'..."
-  pm2 stop jakhar-ev-server
+  Write-Host "Sending graceful stop to '$pm2Name'..."
+  pm2 stop $pm2Name
   if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
   if ($Delete) {
-    pm2 delete jakhar-ev-server
+    pm2 delete $pm2Name
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
   }
 
-  pm2 status jakhar-ev-server
+  pm2 status $pm2Name
 } finally {
   Pop-Location
 }

@@ -21,7 +21,7 @@ const __dirname = path.dirname(__filename);
 const migratedRoot = path.resolve(__dirname, '..');
 
 describe('infra-native module', () => {
-  it('validates .env.example targets jakhar_ev_new, APP_NAME=all, all ports, and avoids legacy citrine DB', () => {
+  it('validates .env.example targets ev_cms, APP_NAME=all, all ports, and avoids legacy citrine DB', () => {
     const envExample = fs.readFileSync(path.join(migratedRoot, '.env.example'), 'utf8');
     assert.match(envExample, /^APP_NAME=all$/m);
     assert.match(envExample, /^PORT=9080$/m);
@@ -29,11 +29,11 @@ describe('infra-native module', () => {
     assert.match(envExample, /^WS_PORT_1=9082$/m);
     assert.match(envExample, /^WS_PORT_2=9443$/m);
     assert.match(envExample, /^WS_PORT_3=9444$/m);
-    assert.match(envExample, /^DB_NAME=jakhar_ev_new$/m);
-    assert.match(envExample, /^DB_USER=jakhar_ev_user$/m);
+    assert.match(envExample, /^DB_NAME=ev_cms$/m);
+    assert.match(envExample, /^DB_USER=ev_cms_user$/m);
     assert.match(envExample, /^JWT_SECRET=CHANGE_ME_/m);
-    assert.match(envExample, /^AMQP_URL=amqp:\/\/guest:guest@127\.0\.0\.1:5672\/jakhar_ev_new$/m);
-    assert.match(envExample, /^AMQP_EXCHANGE=jakhar_ev_new$/m);
+    assert.match(envExample, /^AMQP_URL=amqp:\/\/guest:guest@127\.0\.0\.1:5672\/ev_cms$/m);
+    assert.match(envExample, /^AMQP_EXCHANGE=ev_cms$/m);
     assert.match(envExample, /^MANUAL_DATA_COPY_CONFIRM=NO$/m);
     assert.doesNotMatch(envExample, /^DB_NAME=citrine$/m);
     assert.doesNotMatch(envExample, /^BOOTSTRAP_CITRINEOS_DATABASE_NAME=citrine$/m);
@@ -43,7 +43,7 @@ describe('infra-native module', () => {
     assert.ok(Array.isArray(ecosystemConfig.apps));
     assert.equal(ecosystemConfig.apps.length, 1);
     const app = ecosystemConfig.apps[0];
-    assert.equal(app.name, 'jakhar-ev-server');
+    assert.equal(app.name, 'ev-cms-server');
     assert.equal(app.script, './src/server.js');
     assert.equal(app.instances, 1);
     assert.equal(app.exec_mode, 'fork');

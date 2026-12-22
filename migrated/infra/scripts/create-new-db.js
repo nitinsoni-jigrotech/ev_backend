@@ -15,12 +15,12 @@ const SAFE_PG_IDENTIFIER = /^[a-zA-Z_][a-zA-Z0-9_]*$/;
 const FORBIDDEN_LEGACY_DBS = new Set(['citrine', 'citrine_prod', 'citrine_old']);
 
 export function validateTargetDatabaseConfig(env = process.env) {
-  const targetDb = env.DB_NAME || env.DB_DATABASE || env.BOOTSTRAP_CITRINEOS_DATABASE_NAME || 'jakhar_ev_new';
-  const targetUser = env.DB_USER || env.DB_USERNAME || env.BOOTSTRAP_CITRINEOS_DATABASE_USERNAME || 'jakhar_ev_user';
+  const targetDb = env.DB_NAME || env.DB_DATABASE || env.BOOTSTRAP_CITRINEOS_DATABASE_NAME || 'ev_cms';
+  const targetUser = env.DB_USER || env.DB_USERNAME || env.BOOTSTRAP_CITRINEOS_DATABASE_USERNAME || 'ev_cms_user';
   const targetPass = env.DB_PASS || env.DB_PASSWORD || env.BOOTSTRAP_CITRINEOS_DATABASE_PASSWORD || '';
 
   if (FORBIDDEN_LEGACY_DBS.has(String(targetDb).toLowerCase())) {
-    throw new Error(`Refusing to touch forbidden legacy database "${targetDb}". Point DB_NAME to a new DB such as jakhar_ev_new.`);
+    throw new Error(`Refusing to touch forbidden legacy database "${targetDb}". Point DB_NAME to a new DB such as ev_cms.`);
   }
   if (!SAFE_PG_IDENTIFIER.test(targetDb)) {
     throw new Error(`Invalid DB identifier "${targetDb}"`);

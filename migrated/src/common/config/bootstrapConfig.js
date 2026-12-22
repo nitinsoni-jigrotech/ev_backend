@@ -7,9 +7,9 @@ export const bootstrapConfigSchema = z.object({
   database: z.object({
     host: z.string().default('localhost'),
     port: z.number().int().positive().default(5432),
-    database: z.string().default('jakhar_ev_new'),
+    database: z.string().default('ev_cms'),
     dialect: z.string().default('postgres'),
-    username: z.string().default('jakhar_ev_user'),
+    username: z.string().default('ev_cms_user'),
     password: z.string().default(''),
     pool: z
       .object({
@@ -44,7 +44,7 @@ export const bootstrapConfigSchema = z.object({
         .object({
           region: z.string().optional(),
           endpoint: z.string().optional(),
-          defaultBucketName: z.string().default('jakhar-ev-bucket'),
+          defaultBucketName: z.string().default('ev-cms-bucket'),
           s3ForcePathStyle: z.boolean().default(true),
           accessKeyId: z.string().optional(),
           secretAccessKey: z.string().optional(),

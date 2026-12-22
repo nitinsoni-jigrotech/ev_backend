@@ -40,15 +40,15 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 
-TARGET_DB="${DB_NAME:-jakhar_ev_new}"
-TARGET_USER="${DB_USER:-jakhar_ev_user}"
+TARGET_DB="${DB_NAME:-ev_cms}"
+TARGET_USER="${DB_USER:-ev_cms_user}"
 TARGET_HOST="${DB_HOST:-127.0.0.1}"
 TARGET_PORT="${DB_PORT:-5432}"
 ADMIN_USER="${PG_ADMIN_USER:-postgres}"
 
 case "${TARGET_DB,,}" in
   citrine|citrine_prod|citrine_old)
-    echo "SAFETY ABORT: Refusing to target legacy database '$TARGET_DB'. Set DB_NAME=jakhar_ev_new." >&2
+    echo "SAFETY ABORT: Refusing to target legacy database '$TARGET_DB'. Set DB_NAME=ev_cms." >&2
     exit 1
     ;;
 esac

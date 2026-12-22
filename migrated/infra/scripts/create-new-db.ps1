@@ -40,14 +40,14 @@ Push-Location $migratedRoot
 try {
   Load-DotEnv (Join-Path $migratedRoot ".env")
 
-  $targetDb = if ($env:DB_NAME) { $env:DB_NAME } else { "jakhar_ev_new" }
-  $targetUser = if ($env:DB_USER) { $env:DB_USER } else { "jakhar_ev_user" }
+  $targetDb = if ($env:DB_NAME) { $env:DB_NAME } else { "ev_cms" }
+  $targetUser = if ($env:DB_USER) { $env:DB_USER } else { "ev_cms_user" }
   $targetHost = if ($env:DB_HOST) { $env:DB_HOST } else { "127.0.0.1" }
   $targetPort = if ($env:DB_PORT) { $env:DB_PORT } else { "5432" }
   $adminUser = if ($env:PG_ADMIN_USER) { $env:PG_ADMIN_USER } else { "postgres" }
 
   if (@("citrine", "citrine_prod", "citrine_old") -contains $targetDb.ToLower()) {
-    throw "SAFETY ABORT: Refusing to target legacy database '$targetDb'. Set DB_NAME=jakhar_ev_new."
+    throw "SAFETY ABORT: Refusing to target legacy database '$targetDb'. Set DB_NAME=ev_cms."
   }
 
   $usePgDump = $FromPgDump -or ($env:USE_PG_DUMP_SCHEMA -eq "true")

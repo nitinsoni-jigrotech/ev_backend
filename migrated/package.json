@@ -1,7 +1,7 @@
 {
-  "name": "jakhar-ev-server",
+  "name": "ev-cms-server",
   "version": "2.0.0",
-  "description": "Migrated CitrineOS + Jakhar EV Charging Backend (Node.js 24 ESM + Express 4 + pg)",
+  "description": "Migrated CitrineOS + EV Charging Backend (Node.js 24 ESM + Express 4 + pg)",
   "type": "module",
   "main": "src/server.js",
   "engines": {

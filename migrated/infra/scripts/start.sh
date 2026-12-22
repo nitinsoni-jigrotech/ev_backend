@@ -25,8 +25,9 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 
+PM2_APP_NAME="${PM2_APP_NAME:-ev-cms-server}"
 if [[ ! -f "$MIGRATED_ROOT/.env" ]]; then
-  echo "ERROR: Missing $MIGRATED_ROOT/.env. Copy .env.example to .env and configure DB_NAME=jakhar_ev_new and JWT_SECRET first." >&2
+  echo "ERROR: Missing $MIGRATED_ROOT/.env. Copy .env.example to .env and configure DB_NAME and JWT_SECRET first." >&2
   exit 1
 fi
 
@@ -36,10 +37,10 @@ export APP_NAME="all"
 if [[ "$MODE" == "node" ]]; then
   export NODE_ENV="$ENV_NAME"
   if [[ "$ENV_NAME" == "development" ]]; then
-    echo "Starting jakhar-ev-server in direct Node watch mode (APP_NAME=all)..."
+    echo "Starting $PM2_APP_NAME in direct Node watch mode (APP_NAME=all)..."
     exec node --watch src/server.js
   else
-    echo "Starting jakhar-ev-server in direct Node mode (APP_NAME=all)..."
+    echo "Starting $PM2_APP_NAME in direct Node mode (APP_NAME=all)..."
     exec node src/server.js
   fi
 fi
@@ -49,11 +50,11 @@ if ! command -v pm2 >/dev/null 2>&1; then
   exit 1
 fi
 
-echo "Starting jakhar-ev-server via PM2 (env=$ENV_NAME, APP_NAME=all, single process)..."
+echo "Starting $PM2_APP_NAME via PM2 (env=$ENV_NAME, APP_NAME=all, single process)..."
 if [[ "$ENV_NAME" == "production" ]]; then
   pm2 startOrReload ecosystem.config.js --env production --update-env
 else
   pm2 startOrReload ecosystem.config.js --update-env
 fi
 
-pm2 status jakhar-ev-server
+pm2 status "$PM2_APP_NAME"
