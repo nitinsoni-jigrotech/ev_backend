@@ -43,7 +43,11 @@ export function createPoolConfig(dbConfig) {
 export function createDbPool(dbConfig, logger = console) {
   const pool = new Pool(createPoolConfig(dbConfig));
   pool.on('error', (err) => {
-    logger.error?.('[DB Pool Error]', err?.message || err);
+    if (typeof logger?.logTo === 'function') {
+      logger.logTo('system', 'error', `[DB Pool Error] ${err?.message || err}`, { error: err });
+    } else {
+      logger.error?.('[DB Pool Error]', err?.message || err);
+    }
   });
   return pool;
 }
@@ -75,13 +79,21 @@ export async function initDbPool(dbConfig, logger = console) {
       await client.query('SELECT 1');
       client.release();
       defaultPool = pool;
-      logger.info?.(`PostgreSQL pool connected to "${dbConfig.database}" at ${dbConfig.host}:${dbConfig.port}`);
+      if (typeof logger?.logTo === 'function') {
+        logger.logTo('system', 'info', `PostgreSQL pool connected to "${dbConfig.database}" at ${dbConfig.host}:${dbConfig.port}`);
+      } else {
+        logger.info?.(`PostgreSQL pool connected to "${dbConfig.database}" at ${dbConfig.host}:${dbConfig.port}`);
+      }
       return pool;
     } catch (err) {
       attempt++;
-      logger.error?.(
-        `Failed to connect to PostgreSQL (attempt ${attempt}/${maxRetries}): ${err?.message || err}`,
-      );
+      if (typeof logger?.logTo === 'function') {
+        logger.logTo('system', 'error', `Failed to connect to PostgreSQL (attempt ${attempt}/${maxRetries}): ${err?.message || err}`);
+      } else {
+        logger.error?.(
+          `Failed to connect to PostgreSQL (attempt ${attempt}/${maxRetries}): ${err?.message || err}`,
+        );
+      }
       if (attempt >= maxRetries) {
         await pool.end().catch(() => {});
         throw err;

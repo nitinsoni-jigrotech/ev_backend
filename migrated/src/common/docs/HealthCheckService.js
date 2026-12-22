@@ -19,10 +19,15 @@ export class HealthCheckService {
     this._dbPoolGetter = dbPoolGetter;
     this._isShuttingDown = false;
     this._notReadyAt = null;
+    this._lastReadyState = null;
+    this._lastLiveState = null;
   }
 
   shutdown() {
     this._isShuttingDown = true;
+    const msg = '[HEALTH] Shutdown flag set; readiness transitioning to fail';
+    if (typeof this._logger?.logTo === 'function') this._logger.logTo('system', 'info', msg);
+    else this._logger?.info?.(msg);
   }
 
   async checkReadiness() {
@@ -42,6 +47,15 @@ export class HealthCheckService {
       this._notReadyAt = null;
     }
 
+    if (this._lastReadyState !== pass) {
+      this._lastReadyState = pass;
+      const lvl = pass ? 'info' : 'warn';
+      const failed = Object.entries(checks).filter(([, v]) => v?.status !== 'pass').map(([k]) => k).join(',') || 'none';
+      const msg = `[HEALTH] readiness state changed -> ${pass ? 'pass' : `fail (${failed})`}`;
+      if (typeof this._logger?.logTo === 'function') this._logger.logTo('system', lvl, msg);
+      else this._logger?.[lvl]?.(msg);
+    }
+
     return { status: pass ? 'pass' : 'fail', checks };
   }
 
@@ -51,6 +65,12 @@ export class HealthCheckService {
       if (durationMs > this._notReadyThresholdMs) {
         const durationSec = Math.round(durationMs / 1000);
         const thresholdSec = this._notReadyThresholdMs / 1000;
+        if (this._lastLiveState !== false) {
+          this._lastLiveState = false;
+          const msg = `[HEALTH] liveness transitioned -> fail (not ready for ${durationSec}s)`;
+          if (typeof this._logger?.logTo === 'function') this._logger.logTo('system', 'error', msg);
+          else this._logger?.error?.(msg);
+        }
         return {
           status: 'fail',
           checks: {
@@ -62,6 +82,7 @@ export class HealthCheckService {
         };
       }
     }
+    this._lastLiveState = true;
     return { status: 'pass', checks: {} };
   }
 
@@ -107,7 +128,13 @@ export class HealthCheckService {
       await this._cache.ping();
       return { status: 'pass' };
     } catch (error) {
-      this._logger?.error?.('Cache health check failed', { error: error?.message || error });
+      if (this._lastReadyState !== false) {
+        if (typeof this._logger?.logTo === 'function') {
+          this._logger.logTo('system', 'error', `Cache health check failed: ${error?.message || error}`);
+        } else {
+          this._logger?.error?.('Cache health check failed', { error: error?.message || error });
+        }
+      }
       return { status: 'fail', error: 'cache unavailable' };
     }
   }
@@ -123,7 +150,13 @@ export class HealthCheckService {
       }
       return { status: 'pass' };
     } catch (error) {
-      this._logger?.error?.('Database health check failed', { error: error?.message || error });
+      if (this._lastReadyState !== false) {
+        if (typeof this._logger?.logTo === 'function') {
+          this._logger.logTo('system', 'error', `Database health check failed: ${error?.message || error}`);
+        } else {
+          this._logger?.error?.('Database health check failed', { error: error?.message || error });
+        }
+      }
       return { status: 'fail', error: 'database unavailable' };
     }
   }

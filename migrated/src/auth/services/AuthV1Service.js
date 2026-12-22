@@ -1949,11 +1949,16 @@ export class AuthV1Service {
           reasonCode: fields.reasonCode ?? null,
         },
       );
+      this.deps.logger?.logTo?.(
+        'auth',
+        eventType.includes('FAIL') || eventType.includes('DENY') || eventType.includes('LOCK') || eventType.includes('RATE') ? 'warn' : 'info',
+        `[AUTH] event=${eventType}${fields.reasonCode ? ` reason=${fields.reasonCode}` : ''}`,
+        { userId: fields.userId || undefined, requestId: fields.requestId || undefined },
+      );
     } catch (error) {
-      this.deps.logger?.warn?.('auth-v1: audit write failed', {
-        eventType,
-        reason: error?.name,
-      });
+      const msg = `auth-v1: audit write failed event=${eventType} reason=${error?.name || error?.message}`;
+      if (typeof this.deps.logger?.logTo === 'function') this.deps.logger.logTo('auth', 'warn', msg);
+      else this.deps.logger?.warn?.('auth-v1: audit write failed', { eventType, reason: error?.name });
     }
   }
 }

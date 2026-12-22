@@ -589,7 +589,9 @@ export function createAuthRouter(container) {
       } catch (err) {
         const sc = err?.statusCode || 500;
         if (sc === 401 || sc === 403 || sc === 400) {
-          logger?.warn?.(`[AUTH FAILURE] POST /data/auth/login status=${sc} reason=${err.message}`);
+          const authMsg = `[AUTH FAILURE] POST /data/auth/login status=${sc} reason=${err.message}`;
+          if (typeof logger?.logTo === 'function') logger.logTo('auth', 'warn', authMsg);
+          else logger?.warn?.(authMsg);
           return res.status(sc).json({
             ...(sc === 403 ? { status: false, success: false, statusCode: 403, error: 'Forbidden' } : { error: sc === 401 ? 'Unauthorized' : 'Bad Request' }),
             message: err.message,

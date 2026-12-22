@@ -1,4 +1,5 @@
 import { z } from 'zod/v3';
+import { getRootLogger, redactString } from '../utils/logger.js';
 import { systemConfigSchema } from './systemConfigSchema.js';
 
 function resolveEnvPrefix(argv = process.argv.slice(2)) {
@@ -95,7 +96,7 @@ export function mergeConfigFromEnvVars(defaultConfig, envVars, configKeyMap) {
   }
 
   for (const err of errors) {
-    console.error(err);
+    getRootLogger().logTo('system', 'error', `[Config] ${redactString(err?.message || String(err))}`);
   }
   return config;
 }

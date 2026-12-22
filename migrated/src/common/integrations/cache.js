@@ -135,9 +135,13 @@ export class RedisCache {
     this._logger = logger;
     this._clientOptions = clientOptions;
     this._client = createClient(clientOptions);
-    this._client.on('error', (err) => this._logger.error?.('Redis client error', err));
+    this._client.on('error', (err) => {
+      if (typeof this._logger?.logTo === 'function') this._logger.logTo('system', 'error', `Redis client error: ${err?.message || err}`, { error: err });
+      else this._logger.error?.('Redis client error', err);
+    });
     this._ready = this._client.connect().catch((err) => {
-      this._logger.error?.('Redis initial connect failed', err);
+      if (typeof this._logger?.logTo === 'function') this._logger.logTo('system', 'error', `Redis initial connect failed: ${err?.message || err}`, { error: err });
+      else this._logger.error?.('Redis initial connect failed', err);
     });
   }
 

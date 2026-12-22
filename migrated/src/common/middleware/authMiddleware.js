@@ -2,6 +2,15 @@ import jwt from 'jsonwebtoken';
 import { getJwtSecret, getSecurityFlags } from '../config/index.js';
 import { AUTH_V1, BLOCKED_STATUSES } from '../../auth/authV1Constants.js';
 import { queryOne } from '../db/index.js';
+import { sanitizeUrlPathAndQuery, updateLogContext } from '../utils/logger.js';
+
+function logAuthEvent(logger, level, msg, extraCtx = {}) {
+  if (typeof logger?.logTo === 'function') {
+    logger.logTo('auth', level, msg, extraCtx);
+  } else {
+    logger?.[level]?.(msg);
+  }
+}
 
 const SESSION_CACHE_TTL_MS = 30_000;
 const sessionCache = new Map();
@@ -225,7 +234,8 @@ export function createAuthMiddleware({
         };
         return next();
       }
-      logger.warn?.(`[AUTH FAILURE] ${req.method} ${rawUrl} status=401 reason=Missing authorization header ip=${req.ip}`);
+      const cleanPath = sanitizeUrlPathAndQuery(rawUrl).split('?')[0];
+      logAuthEvent(logger, 'warn', `[AUTH FAILURE] ${req.method} ${cleanPath} status=401 reason=Missing authorization header ip=${req.ip}`);
       return res.status(401).json({
         error: 'Unauthorized',
         message: 'Missing or invalid authorization header',
@@ -236,7 +246,8 @@ export function createAuthMiddleware({
     try {
       decoded = verifyJwtToken(token);
     } catch (err) {
-      logger.warn?.(`[AUTH FAILURE] ${req.method} ${rawUrl} status=401 reason=${err?.message || 'Invalid token'} ip=${req.ip}`);
+      const cleanPath = sanitizeUrlPathAndQuery(rawUrl).split('?')[0];
+      logAuthEvent(logger, 'warn', `[AUTH FAILURE] ${req.method} ${cleanPath} status=401 reason=${err?.message || 'Invalid token'} ip=${req.ip}`);
       return res.status(401).json({
         success: false,
         statusCode: 401,
@@ -247,11 +258,13 @@ export function createAuthMiddleware({
 
     const userId = decoded.sub || decoded.id || decoded.userId || decoded.user_id;
     const tokenTenantId = decoded.tenantId || decoded.tenant_id;
+    if (userId) updateLogContext({ userId: String(userId) });
     if (userId && !String(userId).startsWith('local-')) {
       try {
         const sessionCheck = await checkUserSessionAndStatus(userId, decoded.sid || decoded.sessionId);
         if (!sessionCheck.valid) {
-          logger.warn?.(`[AUTH FAILURE] ${req.method} ${rawUrl} status=401 userId=${userId} reason=${sessionCheck.reason} ip=${req.ip}`);
+          const cleanPath = sanitizeUrlPathAndQuery(rawUrl).split('?')[0];
+          logAuthEvent(logger, 'warn', `[AUTH FAILURE] ${req.method} ${cleanPath} status=401 userId=${userId} reason=${sessionCheck.reason} ip=${req.ip}`, { userId: String(userId) });
           return res.status(401).json({
             success: false,
             statusCode: 401,
@@ -270,7 +283,8 @@ export function createAuthMiddleware({
           tenantId: tokenTenantId || sessionCheck.dbUser.tenantId || 1,
         };
       } catch (dbErr) {
-        logger.error?.(`[AUTH FAILURE] ${req.method} ${rawUrl} status=500 userId=${userId} reason=${dbErr?.message}`);
+        const cleanPath = sanitizeUrlPathAndQuery(rawUrl).split('?')[0];
+        logAuthEvent(logger, 'error', `[AUTH FAILURE] ${req.method} ${cleanPath} status=500 userId=${userId} reason=${dbErr?.message}`, { userId: String(userId) });
         return res.status(500).json({
           success: false,
           statusCode: 500,
@@ -308,7 +322,8 @@ export function createAuthMiddleware({
         const reqSet = new Set(required.map((r) => String(r).toUpperCase()));
         const allowed = rolesUpper.some((r) => reqSet.has(r));
         if (!allowed) {
-          logger.warn?.(`[AUTH FAILURE] ${req.method} ${rawUrl} status=403 userId=${req.user.id} reason=Insufficient permissions (required=${required.join(',')})`);
+          const cleanPath = sanitizeUrlPathAndQuery(rawUrl).split('?')[0];
+          logAuthEvent(logger, 'warn', `[AUTH FAILURE] ${req.method} ${cleanPath} status=403 userId=${req.user.id} reason=Insufficient permissions (required=${required.join(',')})`, { userId: String(req.user.id) });
           return res.status(403).json({
             success: false,
             statusCode: 403,

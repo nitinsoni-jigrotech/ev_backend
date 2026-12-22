@@ -1,4 +1,5 @@
 import { GlobalResponse } from '../utils/validation.js';
+import { sanitizeUrlPathAndQuery } from '../utils/logger.js';
 
 export function notFoundHandler(req, res) {
   res.removeHeader('Cache-Control');
@@ -12,22 +13,30 @@ export function notFoundHandler(req, res) {
 export function createErrorHandler(logger = console) {
   return function globalErrorHandler(err, req, res, _next) {
     const url = req.originalUrl || req.url || '';
+    const cleanUrl = sanitizeUrlPathAndQuery(url).split('?')[0];
     const statusCode =
       err?.code === 'LIMIT_FILE_SIZE' ? 413 : err?.statusCode || err?.status || 500;
     const isProd = process.env.NODE_ENV === 'production' || process.env.APP_ENV === 'production';
 
     if (statusCode >= 500) {
-      logger.error?.(`Unhandled error on ${req.method} ${url}:`, err?.message || err);
+      if (typeof logger?.logTo === 'function') {
+        logger.logTo('error', 'error', `Unhandled error on ${req.method} ${cleanUrl}: ${err?.message || err}`, { error: err });
+      } else {
+        logger.error?.(`Unhandled error on ${req.method} ${cleanUrl}:`, err?.message || err);
+      }
     } else if (
       statusCode === 401 ||
       statusCode === 403 ||
-      url.includes('/auth/') ||
-      url.includes('/mpin') ||
-      url.includes('/biometric')
+      cleanUrl.includes('/auth/') ||
+      cleanUrl.includes('/mpin') ||
+      cleanUrl.includes('/biometric')
     ) {
-      logger.warn?.(
-        `[AUTH FAILURE] ${req.method} ${url} status=${statusCode} code=${err?.code || 'ERR'} reason=${err?.message || 'Rejected'}`,
-      );
+      const authWarn = `[AUTH FAILURE] ${req.method} ${cleanUrl} status=${statusCode} code=${err?.code || 'ERR'} reason=${err?.message || 'Rejected'}`;
+      if (typeof logger?.logTo === 'function') {
+        logger.logTo('auth', 'warn', authWarn);
+      } else {
+        logger.warn?.(authWarn);
+      }
     }
 
     if (url.startsWith('/data/ev/')) {

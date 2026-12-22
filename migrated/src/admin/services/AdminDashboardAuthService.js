@@ -8,6 +8,7 @@ import { createAppModels, RepositoryStore } from '../../common/models/index.js';
 import { LegacyPortalAuthService } from '../../auth/services/LegacyPortalAuthService.js';
 import { sendOtp as sendEmailOtp } from '../../common/integrations/email.js';
 import { calculateSessionFinancials, parseEnergy } from '../../payments/settlement/financialUtils.js';
+import { maskEmailValue } from '../../common/utils/logger.js';
 
 export class AdminDashboardAuthService {
   constructor(deps = {}) {
@@ -352,7 +353,9 @@ export class AdminDashboardAuthService {
       isValid = await bcrypt.compare(plainPw, storedPw);
     }
     if (!isValid) {
-      this.logger.warn?.(`[AUTH FAILURE] Admin login invalid password email=${email} ip=${reqMeta.ip || 'unknown'}`);
+      const msg = `[AUTH FAILURE] Admin login invalid password email=${maskEmailValue(email)} ip=${reqMeta.ip || 'unknown'}`;
+      if (typeof this.logger?.logTo === 'function') this.logger.logTo('auth', 'warn', msg);
+      else this.logger.warn?.(msg);
       const err = new Error('Invalid email or password');
       err.statusCode = 401;
       throw err;
@@ -364,7 +367,9 @@ export class AdminDashboardAuthService {
       expiresAt.setMinutes(expiresAt.getMinutes() + 5);
       await User.updateByPk(user.id, { otp, otpExpiresAt: expiresAt });
       sendEmailOtp(user.email, otp, null, user.name).catch((err) => {
-        this.logger.error?.(`[2FA] Failed to send OTP email to ${user.email}: ${err?.message || err}`);
+        const msg = `[2FA] Failed to send OTP email to ${maskEmailValue(user.email)}: ${err?.message || err}`;
+        if (typeof this.logger?.logTo === 'function') this.logger.logTo('auth', 'error', msg, { userId: String(user.id), error: err });
+        else this.logger.error?.(msg);
       });
       const tempToken = jwt.sign({ id: user.id, sub: user.id, email: user.email, role: user.role, isTemp: true }, jwtSecret, { expiresIn: '15m' });
       return {
@@ -505,7 +510,9 @@ export class AdminDashboardAuthService {
     expiresAt.setMinutes(expiresAt.getMinutes() + 5);
     await User.updateByPk(user.id, { otp, otpExpiresAt: expiresAt });
     sendEmailOtp(user.email, otp, null, user.name).catch((err) => {
-      this.logger.error?.(`[2FA] Failed to resend OTP email to ${user.email}: ${err?.message || err}`);
+      const msg = `[2FA] Failed to resend OTP email to ${maskEmailValue(user.email)}: ${err?.message || err}`;
+      if (typeof this.logger?.logTo === 'function') this.logger.logTo('auth', 'error', msg, { userId: String(user.id), error: err });
+      else this.logger.error?.(msg);
     });
 
     return { message: 'A new OTP has been sent to your email.' };

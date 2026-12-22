@@ -32,7 +32,7 @@ import {
   RabbitMqSender,
 } from './common/integrations/queue.js';
 import { MemoryCache, RedisCache } from './common/integrations/cache.js';
-import { createLogger } from './common/utils/logger.js';
+import { createLogger, getRootLogger } from './common/utils/logger.js';
 import { OCPPValidator } from './ocpp/validation/ocppValidator.js';
 import { logPayUConfigDiagnostics, validatePaymentEnvironmentOnStartup } from './payments/payu/payuCrypto.js';
 import { isSafeTestMode } from './common/utils/safeMode.js';
@@ -76,6 +76,15 @@ export class EvCmsServer {
     this.container = null;
     this._isShuttingDown = false;
     this._signalHandlers = [];
+    this._processErrorHandlers = [];
+  }
+
+  _logSys(level, msg, meta) {
+    if (typeof this.logger?.logTo === 'function') {
+      this.logger.logTo('system', level, msg, meta);
+    } else {
+      this.logger?.[level]?.(msg);
+    }
   }
 
   async initialize() {
@@ -407,6 +416,25 @@ export class EvCmsServer {
     const port = Number(this.systemConfig?.centralSystem?.port ?? 8080);
 
     if (this.options.registerSignals !== false) {
+      const onUncaught = (err) => {
+        if (typeof this.logger?.logTo === 'function') {
+          this.logger.logTo('error', 'error', `[UNCAUGHT EXCEPTION] ${err?.message || err}`, { error: err });
+        } else {
+          this.logger?.error?.('[UNCAUGHT EXCEPTION]', err?.message || err);
+        }
+      };
+      const onUnhandled = (reason) => {
+        const err = reason instanceof Error ? reason : new Error(String(reason));
+        if (typeof this.logger?.logTo === 'function') {
+          this.logger.logTo('error', 'error', `[UNHANDLED REJECTION] ${err.message}`, { error: err });
+        } else {
+          this.logger?.error?.('[UNHANDLED REJECTION]', err.message);
+        }
+      };
+      process.on('uncaughtException', onUncaught);
+      process.on('unhandledRejection', onUnhandled);
+      this._processErrorHandlers.push(['uncaughtException', onUncaught], ['unhandledRejection', onUnhandled]);
+
       for (const sig of ['SIGINT', 'SIGTERM', 'SIGQUIT']) {
         const handler = () => {
           this.shutdown()
@@ -428,7 +456,7 @@ export class EvCmsServer {
       this.httpServer.listen(port, host, () => resolve());
     });
 
-    this.logger.info?.(`Server listening on http://${host}:${port} (tenant=${DEFAULT_TENANT_ID}, ocpp=${OCPPVersion.OCPP2_0_1})`);
+    this._logSys('info', `Server listening on http://${host}:${port} (tenant=${DEFAULT_TENANT_ID}, ocpp=${OCPPVersion.OCPP2_0_1})`);
 
     if (this.options.runStartupTasks !== false && !this._isShuttingDown) {
       this.cronHandle = await ensureStartupSchemaAndCrons({
@@ -454,7 +482,7 @@ export class EvCmsServer {
     if (this._isShuttingDown) return;
     this._isShuttingDown = true;
 
-    this.logger?.info?.('Graceful shutdown initiated');
+    this._logSys('info', 'Graceful shutdown initiated');
     this.healthCheckService?.shutdown();
     this.cronHandle?.stopTimers?.();
 
@@ -469,6 +497,10 @@ export class EvCmsServer {
       process.off(sig, handler);
     }
     this._signalHandlers = [];
+    for (const [evt, handler] of this._processErrorHandlers) {
+      process.off(evt, handler);
+    }
+    this._processErrorHandlers = [];
 
     if (this.websockets?.shutdown) {
       await this.websockets.shutdown().catch(() => { });
@@ -497,7 +529,8 @@ export class EvCmsServer {
 
     await closeDbPool().catch(() => { });
     clearTimeout(forceTimer);
-    this.logger?.info?.('Shutdown complete');
+    this._logSys('info', 'Shutdown complete');
+    await this.logger?.shutdown?.().catch(() => {});
   }
 }
 
@@ -513,8 +546,10 @@ const isEntrypoint =
   process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
 
 if (isEntrypoint) {
-  main().catch((err) => {
-    console.error('Failed to start server:', err);
+  main().catch(async (err) => {
+    const logger = getRootLogger();
+    logger.logTo?.('error', 'error', `Failed to start server: ${err?.message || err}`, { error: err });
+    await logger.flush?.().catch(() => {});
     process.exit(1);
   });
 }

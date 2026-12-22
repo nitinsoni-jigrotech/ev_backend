@@ -7,6 +7,7 @@ import { query, queryAll, queryOne, withTransaction } from '../../common/db/inde
 import { clearSessionCache } from '../../common/middleware/authMiddleware.js';
 import { createAppModels } from '../../common/models/index.js';
 import { sha256Hex } from '../../common/utils/crypto.js';
+import { maskEmailValue, maskPhoneValue } from '../../common/utils/logger.js';
 import { sendEmailCustom, sendPasswordUpdateEmail } from '../../common/integrations/email.js';
 import {
   getMpinResetSuccessfulTemplate,
@@ -186,20 +187,28 @@ export class LegacyEvAuthService {
       user = found.row;
     }
 
+    const maskId = String(emailOrPhone || '').includes('@') ? maskEmailValue(emailOrPhone) : maskPhoneValue(emailOrPhone);
     if (!user) {
-      this.logger.warn?.(`[AUTH FAILURE] /data/ev/auth/login status=401 identifier=${emailOrPhone} reason=User not found`);
+      const msg = `[AUTH FAILURE] /data/ev/auth/login status=401 identifier=${maskId} reason=User not found`;
+      if (typeof this.logger?.logTo === 'function') this.logger.logTo('auth', 'warn', msg);
+      else this.logger.warn?.(msg);
       throw new EvAuthError('Invalid credentials', 401, 'INVALID_CREDENTIALS');
     }
     if (isBlockedStatus(user.status)) {
-      this.logger.warn?.(`[AUTH FAILURE] /data/ev/auth/login status=403 userId=${user.id} reason=Account ${user.status}`);
+      const msg = `[AUTH FAILURE] /data/ev/auth/login status=403 userId=${user.id} reason=Account ${user.status}`;
+      if (typeof this.logger?.logTo === 'function') this.logger.logTo('auth', 'warn', msg, { userId: String(user.id) });
+      else this.logger.warn?.(msg);
       throw new EvAuthError('Your account is inactive or blocked', 403, 'ACCOUNT_BLOCKED');
     }
 
     const ok = await verifyPassword(password, user.passwordHash ?? user.password);
     if (!ok) {
-      this.logger.warn?.(`[AUTH FAILURE] /data/ev/auth/login status=401 userId=${user.id} reason=Invalid password`);
+      const msg = `[AUTH FAILURE] /data/ev/auth/login status=401 userId=${user.id} reason=Invalid password`;
+      if (typeof this.logger?.logTo === 'function') this.logger.logTo('auth', 'warn', msg, { userId: String(user.id) });
+      else this.logger.warn?.(msg);
       throw new EvAuthError('Invalid credentials', 401, 'INVALID_CREDENTIALS');
     }
+    this.logger?.logTo?.('auth', 'info', `[AUTH] /data/ev/auth/login success userId=${user.id}`, { userId: String(user.id) });
 
     if (body.fcmToken) {
       await query(`UPDATE "Users" SET "fcmToken" = $1, "updatedAt" = NOW() WHERE "id" = $2`, [

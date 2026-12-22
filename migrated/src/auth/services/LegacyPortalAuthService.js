@@ -7,6 +7,7 @@ import { query, queryAll, queryOne, withTransaction } from '../../common/db/inde
 import { clearSessionCache } from '../../common/middleware/authMiddleware.js';
 import { createAppModels } from '../../common/models/index.js';
 import { sha256Hex } from '../../common/utils/crypto.js';
+import { maskEmailValue, maskPhoneValue } from '../../common/utils/logger.js';
 import { sendOtp as sendEmailOtp, sendPasswordUpdateEmail } from '../../common/integrations/email.js';
 import { getPasswordResetSuccessfulTemplate } from '../../common/integrations/emailTemplates.js';
 import { OtpError, OtpService, normalizeOtpIdentifier } from './OtpService.js';
@@ -161,7 +162,9 @@ export class LegacyPortalAuthService {
     );
 
     if (!user) {
-      this.logger.warn?.(`[AUTH FAILURE] /data/auth/login status=401 email=${email} reason=User not found`);
+      const msg = `[AUTH FAILURE] /data/auth/login status=401 email=${maskEmailValue(email)} reason=User not found`;
+      if (typeof this.logger?.logTo === 'function') this.logger.logTo('auth', 'warn', msg);
+      else this.logger.warn?.(msg);
       await this.recordActivityLog({
         action: 'LOGIN_FAILED',
         description: `Failed login attempt for unknown email ${email}`,
@@ -173,18 +176,24 @@ export class LegacyPortalAuthService {
     }
 
     if (isBlockedStatus(user.status)) {
-      this.logger.warn?.(`[AUTH FAILURE] /data/auth/login status=403 email=${email} reason=Account ${user.status}`);
+      const msg = `[AUTH FAILURE] /data/auth/login status=403 email=${maskEmailValue(email)} reason=Account ${user.status}`;
+      if (typeof this.logger?.logTo === 'function') this.logger.logTo('auth', 'warn', msg, { userId: String(user.id) });
+      else this.logger.warn?.(msg);
       throw new PortalAuthError('You are Block now please contact the Support team or Admin', 403, 'ACCOUNT_BLOCKED');
     }
 
     if (requireAdminRole && !PORTAL_ROLES.has(String(user.role || '').toLowerCase())) {
-      this.logger.warn?.(`[AUTH FAILURE] /data/auth/login status=403 email=${email} role=${user.role} reason=Portal role required`);
+      const msg = `[AUTH FAILURE] /data/auth/login status=403 email=${maskEmailValue(email)} role=${user.role} reason=Portal role required`;
+      if (typeof this.logger?.logTo === 'function') this.logger.logTo('auth', 'warn', msg, { userId: String(user.id) });
+      else this.logger.warn?.(msg);
       throw new PortalAuthError('Access denied for this portal', 403, 'PORTAL_ACCESS_DENIED');
     }
 
     const valid = await verifyPassword(password, user.passwordHash ?? user.password);
     if (!valid) {
-      this.logger.warn?.(`[AUTH FAILURE] /data/auth/login status=401 email=${email} reason=Invalid password`);
+      const msg = `[AUTH FAILURE] /data/auth/login status=401 email=${maskEmailValue(email)} reason=Invalid password`;
+      if (typeof this.logger?.logTo === 'function') this.logger.logTo('auth', 'warn', msg, { userId: String(user.id) });
+      else this.logger.warn?.(msg);
       await this.recordActivityLog({
         action: 'LOGIN_FAILED',
         description: `Invalid password attempt for ${email}`,
@@ -359,11 +368,15 @@ export class LegacyPortalAuthService {
     ));
 
     if (user && isBlockedStatus(user.status)) {
-      this.logger.warn?.(`[AUTH FAILURE] login-otp status=403 phone=${phone} reason=Account ${user.status}`);
+      const msg = `[AUTH FAILURE] login-otp status=403 phone=${maskPhoneValue(phone)} reason=Account ${user.status}`;
+      if (typeof this.logger?.logTo === 'function') this.logger.logTo('auth', 'warn', msg, { userId: String(user.id) });
+      else this.logger.warn?.(msg);
       throw new PortalAuthError('You are Block now please contact the Support team or Admin', 403, 'ACCOUNT_BLOCKED');
     }
     if (user && PORTAL_ROLES.has(String(user.role || '').toLowerCase())) {
-      this.logger.warn?.(`[AUTH FAILURE] login-otp status=403 phone=${phone} role=${user.role} reason=Admin OTP blocked`);
+      const msg = `[AUTH FAILURE] login-otp status=403 phone=${maskPhoneValue(phone)} role=${user.role} reason=Admin OTP blocked`;
+      if (typeof this.logger?.logTo === 'function') this.logger.logTo('auth', 'warn', msg, { userId: String(user.id) });
+      else this.logger.warn?.(msg);
       throw new PortalAuthError('Admins must login using email & password.', 403, 'ADMIN_OTP_BLOCKED');
     }
 

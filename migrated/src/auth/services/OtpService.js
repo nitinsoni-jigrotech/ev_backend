@@ -8,6 +8,7 @@ import { formatSmsTemplate, getBrandConfig } from '../../common/config/brandConf
 import { createAppModels, RepositoryStore } from '../../common/models/index.js';
 import { clearSessionCache } from '../../common/middleware/authMiddleware.js';
 import { generateOtp, hmacHex, safeEqualHex, sha256Hex } from '../../common/utils/crypto.js';
+import { maskEmailValue, maskPhoneValue } from '../../common/utils/logger.js';
 import { sendOtp as sendEmailOtp } from '../../common/integrations/email.js';
 import { sendSms } from '../../common/integrations/sms.js';
 
@@ -206,25 +207,31 @@ export class OtpService {
       lastSentAt: new Date(now),
     });
 
+    const maskedDest = cleanType === 'email' ? maskEmailValue(identifier) : maskPhoneValue(identifier);
     if (!isTestBypass) {
       if (cleanType === 'email') {
         try {
           await this.sendEmailOtpFn(identifier, otp, null, user?.name || userName);
         } catch (emailErr) {
-          this.logger.error?.(`[OtpService] Failed to send email OTP to ${identifier}: ${emailErr?.message || emailErr}`);
+          const msg = `[OtpService] Failed to send email OTP to ${maskedDest}: ${emailErr?.message || emailErr}`;
+          if (typeof this.logger?.logTo === 'function') this.logger.logTo('auth', 'error', msg, { error: emailErr });
+          else this.logger.error?.(msg);
           throw emailErr;
         }
       } else {
         const msg = formatSmsTemplate(getBrandConfig().smsOtpTemplateGeneric, { otp, minutes: 5 });
         const smsRes = await this.sendSmsFn(identifier, msg);
         if (smsRes && smsRes.ErrorCode && smsRes.ErrorCode !== '000') {
-          this.logger.error?.(`[OtpService] Failed to deliver SMS OTP to ${identifier}: code=${smsRes.ErrorCode} msg=${smsRes.ErrorMessage || 'unknown'}`);
+          const errMsg = `[OtpService] Failed to deliver SMS OTP to ${maskedDest}: code=${smsRes.ErrorCode} msg=${smsRes.ErrorMessage || 'unknown'}`;
+          if (typeof this.logger?.logTo === 'function') this.logger.logTo('auth', 'error', errMsg);
+          else this.logger.error?.(errMsg);
           if (process.env.NODE_ENV === 'production') {
             throw new OtpError('Failed to deliver OTP SMS', 502, 'SMS_DELIVERY_FAILED');
           }
         }
       }
     }
+    this.logger?.logTo?.('auth', 'info', `[AUTH] OTP sent channel=${cleanType} target=${maskedDest} purpose=${purpose || 'login'}`);
 
     const result = {
       sent: true,
