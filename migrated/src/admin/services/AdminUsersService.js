@@ -8,7 +8,7 @@ import { provisionOcppCoreForApprovedCharger } from '../../common/models/appMode
 import { sendEmailCustom, sendOtp as sendEmailOtp } from '../../common/integrations/email.js';
 import { getWelcomeEmailTemplate } from '../../common/integrations/emailTemplates.js';
 import { escapeHtml } from '../../common/utils/escape.js';
-import { validatePasswordPolicy } from '../../services/jakhar-auth/passwordValidator.js';
+import { validatePasswordPolicy } from '../../auth/passwordValidator.js';
 
 export class AdminUsersService {
   constructor(deps = {}) {

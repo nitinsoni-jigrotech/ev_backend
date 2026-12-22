@@ -1,7 +1,7 @@
 import { buildRouteContainer } from '../common/http/routeUtils.js';
 import { createHealthRouter } from '../common/docs/healthRouter.js';
 import { createOcppRouter } from './ocppRouter.js';
-import { createAuthRouter } from './authRouter.js';
+import { createAuthRouter } from '../auth/routes/auth.routes.js';
 import { createEvRouter } from './evRouter.js';
 import { createPayuRouter } from '../payments/routes/payments.routes.js';
 import { createAdminRouter } from '../admin/routes/admin.routes.js';
@@ -60,7 +60,7 @@ export function registerRoutes(app, deps = {}) {
 export * from '../common/http/routeUtils.js';
 export * from '../common/docs/healthRouter.js';
 export * from './ocppRouter.js';
-export * from './authRouter.js';
+export * from '../auth/routes/auth.routes.js';
 export * from './evRouter.js';
 export * from '../payments/routes/payments.routes.js';
 export * from '../admin/routes/admin.routes.js';

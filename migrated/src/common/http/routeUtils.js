@@ -14,7 +14,7 @@ import {
   OtpService,
   parseTestNumbersEnv,
   RedisAuthRateLimitStore,
-} from '../../services/jakhar-auth/index.js';
+} from '../../auth/index.js';
 import {
   EvBookingChargingService,
   EvConsumerService,

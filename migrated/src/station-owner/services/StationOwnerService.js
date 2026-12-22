@@ -7,7 +7,7 @@ import { createAppModels } from '../../common/models/index.js';
 import { sendPasswordUpdateEmail } from '../../common/integrations/email.js';
 import { sendPushNotification } from '../../common/integrations/firebase.js';
 import { liveSessionEmitter } from '../../common/utils/validation.js';
-import { LegacyPortalAuthService } from '../../services/jakhar-auth/LegacyPortalAuthService.js';
+import { LegacyPortalAuthService } from '../../auth/services/LegacyPortalAuthService.js';
 import { calculateSessionMetrics } from '../../services/jakhar-ev/EvStationService.js';
 import { calculateSessionFinancials } from '../../payments/settlement/financialUtils.js';
 import {

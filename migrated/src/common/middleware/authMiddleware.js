@@ -1,6 +1,6 @@
 import jwt from 'jsonwebtoken';
 import { getJwtSecret, getSecurityFlags } from '../config/index.js';
-import { AUTH_V1, BLOCKED_STATUSES } from '../../config/authV1Constants.js';
+import { AUTH_V1, BLOCKED_STATUSES } from '../../auth/authV1Constants.js';
 import { queryOne } from '../db/index.js';
 
 const SESSION_CACHE_TTL_MS = 30_000;

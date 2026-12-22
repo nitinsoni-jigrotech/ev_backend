@@ -10,7 +10,7 @@ import { provisionOcppCoreForApprovedCharger } from '../../common/models/appMode
 import { sendEmailCustom, sendPasswordUpdateEmail } from '../../common/integrations/email.js';
 import { escapeHtml } from '../../common/utils/escape.js';
 import { liveSessionEmitter } from '../../common/utils/validation.js';
-import { LegacyPortalAuthService } from '../../services/jakhar-auth/LegacyPortalAuthService.js';
+import { LegacyPortalAuthService } from '../../auth/services/LegacyPortalAuthService.js';
 import { calculateSessionFinancials, parseEnergy } from '../../payments/settlement/financialUtils.js';
 import { AdminDashboardAuthService } from './AdminDashboardAuthService.js';
 import { CronJobsService } from '../../common/cron/CronJobsService.js';

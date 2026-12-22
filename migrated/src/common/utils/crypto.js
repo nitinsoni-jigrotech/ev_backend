@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import { AUTH_V1 } from '../../config/authV1Constants.js';
+import { AUTH_V1 } from '../../auth/authV1Constants.js';
 
 export const Pbkdf2 = {
   ALGORITHM: 'sha512',

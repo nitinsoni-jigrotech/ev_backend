@@ -5,7 +5,7 @@ import { getJwtSecret } from '../../common/config/index.js';
 import { Op, query, queryAll, queryOne } from '../../common/db/index.js';
 import { clearSessionCache, verifyJwtToken } from '../../common/middleware/authMiddleware.js';
 import { createAppModels, RepositoryStore } from '../../common/models/index.js';
-import { LegacyPortalAuthService } from '../../services/jakhar-auth/LegacyPortalAuthService.js';
+import { LegacyPortalAuthService } from '../../auth/services/LegacyPortalAuthService.js';
 import { sendOtp as sendEmailOtp } from '../../common/integrations/email.js';
 import { calculateSessionFinancials, parseEnergy } from '../../payments/settlement/financialUtils.js';
 
