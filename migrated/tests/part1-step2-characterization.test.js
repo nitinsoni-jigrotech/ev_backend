@@ -7,18 +7,18 @@ import { fileURLToPath } from 'node:url';
 import jwt from 'jsonwebtoken';
 import pg from 'pg';
 import { createExpressApp } from '../src/app.js';
-import { createDefaultConfig, defineConfig, loadBootstrapConfig } from '../src/config/index.js';
-import { buildRouteContainer } from '../src/routes/routeUtils.js';
-import { buildOpenApiSpec, countOpenApiOperations, loadBaseSwaggerSpec } from '../src/routes/swaggerRouter.js';
-import { Op } from '../src/db/index.js';
+import { createDefaultConfig, defineConfig, loadBootstrapConfig } from '../src/common/config/index.js';
+import { buildRouteContainer } from '../src/common/http/routeUtils.js';
+import { buildOpenApiSpec, countOpenApiOperations, loadBaseSwaggerSpec } from '../src/common/docs/swaggerRouter.js';
+import { Op } from '../src/common/db/index.js';
 import { CitrineExpressServer } from '../src/server.js';
 import {
   PRIVACY_CONTENT,
   SUPPORT_CONTACT,
   TERMS_CONTENT,
-} from '../src/services/jakhar-ev/EvConsumerService.js';
-import { renderInvoiceHtml } from '../src/services/jakhar-finance/invoiceTemplate.js';
-import * as emailTemplates from '../src/utils/emailTemplates.js';
+} from '../src/ev-app/consumer/EvConsumerService.js';
+import { renderInvoiceHtml } from '../src/payments/invoices/invoiceTemplate.js';
+import * as emailTemplates from '../src/common/integrations/emailTemplates.js';
 import {
   cleanupTempRabbitVhost,
   cloneTempDatabase,

@@ -1,7 +1,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { setDbPool } from '../src/db/index.js';
-import { RepositoryStore, createJakharModels } from '../src/models/index.js';
+import { setDbPool } from '../src/common/db/index.js';
+import { RepositoryStore, createJakharModels } from '../src/common/models/index.js';
 
 function createMockDb() {
   const queries = [];

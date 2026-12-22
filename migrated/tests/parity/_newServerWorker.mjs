@@ -17,7 +17,7 @@ process.env.APP_ENV = 'local';
 process.env.CONFIG_CITRINEOS_WIPE_FILE_ON_START = 'true';
 
 const { createDefaultConfig, defineConfig, loadBootstrapConfig } = await import(
-  pathToFileURL(path.join(repoRoot, 'migrated/src/config/index.js')).href
+  pathToFileURL(path.join(repoRoot, 'migrated/src/common/config/index.js')).href
 );
 const { CitrineExpressServer } = await import(
   pathToFileURL(path.join(repoRoot, 'migrated/src/server.js')).href

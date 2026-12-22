@@ -1,7 +1,7 @@
 import { describe, it, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
-import { setDbPool } from '../src/db/index.js';
+import { setDbPool } from '../src/common/db/index.js';
 import {
   calculateSessionFinancials,
   verifyZeroDivergence,
@@ -18,7 +18,7 @@ import {
   JigroPayProvider,
   InvoiceService,
   InvoiceError,
-} from '../src/services/jakhar-finance/index.js';
+} from '../src/payments/index.js';
 
 const silentLogger = {
   trace: () => {},

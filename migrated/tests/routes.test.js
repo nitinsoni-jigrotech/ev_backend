@@ -15,8 +15,8 @@ import {
   evResponseWrapperMiddleware,
   notFoundHandler,
   createErrorHandler,
-} from '../src/middleware/index.js';
-import { AuthError } from '../src/services/jakhar-auth/authV1Errors.js';
+} from '../src/common/middleware/index.js';
+import { AuthError } from '../src/auth/authV1Errors.js';
 import { registerRoutes, buildRouteContainer } from '../src/routes/index.js';
 
 function startTestApp(containerOverrides = {}) {

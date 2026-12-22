@@ -2344,7 +2344,7 @@ async function main() {
     }
 
     // --- Full Route Inventory & Swagger Coverage ---
-    const fullSwaggerPath = path.join(migratedRoot, 'src/config/swagger-spec.json');
+    const fullSwaggerPath = path.join(migratedRoot, 'src/common/docs/swagger-spec.json');
     const swagger = JSON.parse(fs.readFileSync(fullSwaggerPath, 'utf8'));
     const allSwaggerOps = [];
     for (const [p, methods] of Object.entries(swagger.paths || {})) {

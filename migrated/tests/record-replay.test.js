@@ -4,8 +4,8 @@ import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
-import { createTrafficRecorder, isTrafficRecordEnabled, redactHeaders, redactPayload } from '../src/utils/trafficRecorder.js';
-import { createTrafficRecordMiddleware } from '../src/middleware/trafficRecord.js';
+import { createTrafficRecorder, isTrafficRecordEnabled, redactHeaders, redactPayload } from '../src/common/utils/trafficRecorder.js';
+import { createTrafficRecordMiddleware } from '../src/common/middleware/trafficRecord.js';
 import { createRecordingProxyServer } from '../tools/record-old-proxy.mjs';
 import { loadNdjson, replayRecording, formatReplayReport } from '../tools/replay.mjs';
 

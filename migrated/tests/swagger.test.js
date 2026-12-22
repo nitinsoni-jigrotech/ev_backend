@@ -5,9 +5,9 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { createExpressApp } from '../src/app.js';
-import { createDefaultConfig } from '../src/config/index.js';
-import { setDbPool } from '../src/db/index.js';
-import { countOpenApiOperations } from '../src/routes/swaggerRouter.js';
+import { createDefaultConfig } from '../src/common/config/index.js';
+import { setDbPool } from '../src/common/db/index.js';
+import { countOpenApiOperations } from '../src/common/docs/swaggerRouter.js';
 import { invokeExpressApp as requestApp } from './helpers/httpMock.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));

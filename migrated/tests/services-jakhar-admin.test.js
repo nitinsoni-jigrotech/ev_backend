@@ -2,19 +2,19 @@ import { describe, it, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import jwt from 'jsonwebtoken';
 import bcrypt from 'bcryptjs';
-import { setDbPool } from '../src/db/index.js';
-import { getJwtSecret } from '../src/config/index.js';
+import { setDbPool } from '../src/common/db/index.js';
+import { getJwtSecret } from '../src/common/config/index.js';
+import { StationScreenService } from '../src/station-screen/index.js';
+import { CronJobsService } from '../src/common/cron/CronJobsService.js';
 import {
-  StationScreenService,
-  CronJobsService,
   AdminDashboardAuthService,
   AdminUsersService,
   AdminStationsChargersService,
   AdminFinanceService,
   PortalCrmSupportService,
-  StationOwnerService,
-  TechnicianService,
-} from '../src/services/jakhar-admin/index.js';
+} from '../src/admin/index.js';
+import { StationOwnerService } from '../src/station-owner/index.js';
+import { TechnicianService } from '../src/technician/index.js';
 
 const silentLogger = {
   trace: () => {},

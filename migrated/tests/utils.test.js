@@ -28,8 +28,8 @@ import {
   buildCheckAppVersionResult,
   parseGoogleLocation,
   GlobalResponse,
-} from '../src/utils/index.js';
-import { OCPPVersion, OCPP_CallAction } from '../src/config/constants.js';
+} from '../src/common/utils/index.js';
+import { OCPPVersion, OCPP_CallAction } from '../src/common/config/constants.js';
 
 describe('utils module', () => {
   it('writes daily categorized log files matching tslog format', () => {

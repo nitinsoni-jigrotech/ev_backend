@@ -4,12 +4,12 @@ import http from 'node:http';
 import test from 'node:test';
 import jwt from 'jsonwebtoken';
 import pg from 'pg';
-import { verifyOidcJwtViaJwks, verifyGoogleTokenInfo } from '../src/utils/firebase.js';
-import { sendSms } from '../src/utils/sms.js';
-import { GatewaySmsProvider } from '../src/services/jakhar-auth/authV1Helpers.js';
-import { logAuthEnvDiagnostics } from '../src/routes/routeUtils.js';
-import { loadEnvFiles } from '../src/config/index.js';
-import { initDbPool, closeDbPool } from '../src/db/index.js';
+import { verifyOidcJwtViaJwks, verifyGoogleTokenInfo } from '../src/common/integrations/firebase.js';
+import { sendSms } from '../src/common/integrations/sms.js';
+import { GatewaySmsProvider } from '../src/auth/authV1Helpers.js';
+import { logAuthEnvDiagnostics } from '../src/common/http/routeUtils.js';
+import { loadEnvFiles } from '../src/common/config/index.js';
+import { initDbPool, closeDbPool } from '../src/common/db/index.js';
 import { createExpressApp } from '../src/app.js';
 import { cloneTempDatabase, dropTempDatabase, resolveDbConnection } from '../tools/cloneTempDb.mjs';
 

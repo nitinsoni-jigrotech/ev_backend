@@ -6,7 +6,7 @@ import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { WebSocket } from 'ws';
 
-import { setDbPool } from '../src/db/index.js';
+import { setDbPool } from '../src/common/db/index.js';
 import {
   AuthV1Service,
   AuthV1RateLimiter,
@@ -14,7 +14,7 @@ import {
   OtpError,
   OtpService,
   parseTestNumbersEnv,
-} from '../src/services/jakhar-auth/index.js';
+} from '../src/auth/index.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const migratedRoot = path.resolve(__dirname, '..');
@@ -50,9 +50,9 @@ describe('Phase 7 Group B: Graceful Shutdown & Test-OTP Bypass Guard', () => {
 
   it('shuts down cleanly on SIGINT while active OCPP WS & Socket.IO sessions are open, exits 0, and frees ports', { timeout: 60000 }, async () => {
     const childCode = `
-      import { setDbPool } from './src/db/index.js';
-      import { createDefaultConfig, defineConfig, loadBootstrapConfig } from './src/config/index.js';
-      import { MemoryCache } from './src/utils/cache.js';
+      import { setDbPool } from './src/common/db/index.js';
+      import { createDefaultConfig, defineConfig, loadBootstrapConfig } from './src/common/config/index.js';
+      import { MemoryCache } from './src/common/integrations/cache.js';
       import { CitrineExpressServer } from './src/server.js';
 
       process.env.JWT_SECRET = 'phase7-shutdown-test-secret-min-32chars';

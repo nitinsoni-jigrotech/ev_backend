@@ -9,15 +9,15 @@ import {
   formatSmsTemplate,
   getBrandConfig,
   resolveRuntimeBrandConfig,
-} from '../src/config/index.js';
-import { loadBaseSwaggerSpec, buildOpenApiSpec } from '../src/routes/swaggerRouter.js';
+} from '../src/common/config/index.js';
+import { loadBaseSwaggerSpec, buildOpenApiSpec } from '../src/common/docs/swaggerRouter.js';
 import {
   PRIVACY_CONTENT,
   SUPPORT_CONTACT,
   TERMS_CONTENT,
-} from '../src/services/jakhar-ev/EvConsumerService.js';
-import { renderInvoiceHtml } from '../src/services/jakhar-finance/invoiceTemplate.js';
-import * as emailTemplates from '../src/utils/emailTemplates.js';
+} from '../src/ev-app/consumer/EvConsumerService.js';
+import { renderInvoiceHtml } from '../src/payments/invoices/invoiceTemplate.js';
+import * as emailTemplates from '../src/common/integrations/emailTemplates.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const migratedRoot = path.resolve(__dirname, '..');

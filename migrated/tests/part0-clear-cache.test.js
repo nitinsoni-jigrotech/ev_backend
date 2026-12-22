@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import http from 'node:http';
 import nodeTest from 'node:test';
 import express from 'express';
-import { createEvRouter } from '../src/routes/evRouter.js';
+import { createEvRouter } from '../src/ev-app/routes/ev.routes.js';
 
 function startTestApp(evBookingService) {
   const app = express();

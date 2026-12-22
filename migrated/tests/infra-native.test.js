@@ -10,9 +10,9 @@ import {
   createNewDatabase,
 } from '../infra/scripts/create-new-db.js';
 import ecosystemConfig from '../ecosystem.config.js';
-import { createDefaultConfig, defineConfig, loadBootstrapConfig } from '../src/config/index.js';
-import { hasDbPool, setDbPool } from '../src/db/index.js';
-import { MemoryCache } from '../src/utils/cache.js';
+import { createDefaultConfig, defineConfig, loadBootstrapConfig } from '../src/common/config/index.js';
+import { hasDbPool, setDbPool } from '../src/common/db/index.js';
+import { MemoryCache } from '../src/common/integrations/cache.js';
 import { CitrineExpressServer } from '../src/server.js';
 import { invokeExpressApp as requestApp } from './helpers/httpMock.js';
 
@@ -248,9 +248,9 @@ describe('infra-native module', () => {
 
   it('verifies child process starts, serves /health, /health/live, /health/ready, and exits cleanly with code 0 on SIGINT', { timeout: 100000 }, async () => {
     const childCode = `
-      import { setDbPool } from './src/db/index.js';
-      import { createDefaultConfig, defineConfig, loadBootstrapConfig } from './src/config/index.js';
-      import { MemoryCache } from './src/utils/cache.js';
+      import { setDbPool } from './src/common/db/index.js';
+      import { createDefaultConfig, defineConfig, loadBootstrapConfig } from './src/common/config/index.js';
+      import { MemoryCache } from './src/common/integrations/cache.js';
       import { CitrineExpressServer } from './src/server.js';
       import { invokeExpressApp } from './tests/helpers/httpMock.js';
 

@@ -676,7 +676,7 @@ async function runConnectionLayerAndStartupHealTest({ connDb, connVhost }) {
     );
 
     // Configure SecurityProfile password for CP001 via SecurityCtrlr/BasicAuthPassword (PBKDF2 hashed per CryptoUtils)
-    const { CryptoUtils } = await import(pathToFileURL(path.join(migratedRoot, 'src/utils/crypto.js')).href);
+    const { CryptoUtils } = await import(pathToFileURL(path.join(migratedRoot, 'src/common/utils/crypto.js')).href);
     const hashedPwd = CryptoUtils.getPasswordHash('SuperSecret123!');
     const compSec = (await connPool.query(`INSERT INTO "Components" ("tenantId", name, "createdAt", "updatedAt") VALUES (1, 'SecurityCtrlr', NOW(), NOW()) ON CONFLICT DO NOTHING RETURNING id`)).rows[0]
       || (await connPool.query(`SELECT id FROM "Components" WHERE name = 'SecurityCtrlr' AND "tenantId" = 1 LIMIT 1`)).rows[0];
@@ -696,7 +696,7 @@ async function runConnectionLayerAndStartupHealTest({ connDb, connVhost }) {
     );
 
     const { createDefaultConfig, defineConfig, loadBootstrapConfig } = await import(
-      pathToFileURL(path.join(migratedRoot, 'src/config/index.js')).href
+      pathToFileURL(path.join(migratedRoot, 'src/common/config/index.js')).href
     );
     const { CitrineExpressServer } = await import(
       pathToFileURL(path.join(migratedRoot, 'src/server.js')).href

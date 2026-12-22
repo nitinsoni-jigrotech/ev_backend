@@ -5,12 +5,12 @@ import { once } from 'node:events';
 import express from 'express';
 import pg from 'pg';
 import { resolveDbConnection, assertSafeTempDbName, cloneTempDatabase, dropTempDatabase } from '../tools/cloneTempDb.mjs';
-import { setDbPool } from '../src/db/index.js';
+import { setDbPool } from '../src/common/db/index.js';
 import { ensureStartupSchemaAndCrons } from '../src/app.js';
-import { createEvRouter } from '../src/routes/evRouter.js';
-import { createPayuRouter } from '../src/routes/payuRouter.js';
-import { PayUFinanceService } from '../src/services/jakhar-finance/PayUFinanceService.js';
-import { EvBookingChargingService } from '../src/services/jakhar-ev/EvBookingChargingService.js';
+import { createEvRouter } from '../src/ev-app/routes/ev.routes.js';
+import { createPayuRouter } from '../src/payments/routes/payments.routes.js';
+import { PayUFinanceService } from '../src/payments/services/PayUFinanceService.js';
+import { EvBookingChargingService } from '../src/ev-app/charging/EvBookingChargingService.js';
 
 nodeTest('phase 8 real-data clone payment and wallet reconciliation', async (t) => {
   const cfg = resolveDbConnection();

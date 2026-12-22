@@ -5,18 +5,18 @@ import { EventEmitter } from 'node:events';
 import jwt from 'jsonwebtoken';
 import { WebSocket } from 'ws';
 
-import { setDbPool } from '../../src/db/index.js';
-import { createDefaultConfig, getJwtSecret, OCPPVersion, OCPP_CallAction, RegistrationStatusEnum } from '../../src/config/index.js';
+import { setDbPool } from '../../src/common/db/index.js';
+import { createDefaultConfig, getJwtSecret, OCPPVersion, OCPP_CallAction, RegistrationStatusEnum } from '../../src/common/config/index.js';
 import { createExpressApp } from '../../src/app.js';
-import { clearSessionCache } from '../../src/middleware/authMiddleware.js';
-import { clearAllPredictiveAutoStopTimers, CostCalculator, MessageRouterImpl, WebhookDispatcher } from '../../src/services/core-ocpp/index.js';
-import { AuthV1Service, AuthV1RateLimiter, MemoryAuthRateLimitStore, IdempotencyService } from '../../src/services/jakhar-auth/index.js';
-import { MemoryCache } from '../../src/utils/cache.js';
-import { liveSessionEmitter } from '../../src/utils/validation.js';
-import { RepositoryStore } from '../../src/models/index.js';
-import { WebsocketNetworkConnection, EvLiveChargingWsManager, initSocketIO } from '../../src/websockets/index.js';
-import { CronJobsService } from '../../src/services/jakhar-admin/index.js';
-import { InvoiceService } from '../../src/services/jakhar-finance/index.js';
+import { clearSessionCache } from '../../src/common/middleware/authMiddleware.js';
+import { clearAllPredictiveAutoStopTimers, CostCalculator, MessageRouterImpl, WebhookDispatcher } from '../../src/ocpp/index.js';
+import { AuthV1Service, AuthV1RateLimiter, MemoryAuthRateLimitStore, IdempotencyService } from '../../src/auth/index.js';
+import { MemoryCache } from '../../src/common/integrations/cache.js';
+import { liveSessionEmitter } from '../../src/common/utils/validation.js';
+import { RepositoryStore } from '../../src/common/models/index.js';
+import { WebsocketNetworkConnection, EvLiveChargingWsManager, initSocketIO } from '../../src/common/realtime/index.js';
+import { CronJobsService } from '../../src/common/cron/CronJobsService.js';
+import { InvoiceService } from '../../src/payments/index.js';
 import { invokeExpressApp as requestApp } from '../helpers/httpMock.js';
 
 const silentLogger = {

@@ -1,6 +1,6 @@
 import { describe, it, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { setDbPool } from '../src/db/index.js';
+import { setDbPool } from '../src/common/db/index.js';
 import {
   ReverseGeocoder,
   parseGoogleLocation,
@@ -14,7 +14,7 @@ import {
   EvConsumerService,
   EvConsumerError,
   EvNotificationService,
-} from '../src/services/jakhar-ev/index.js';
+} from '../src/ev-app/index.js';
 
 const silentLogger = {
   trace: () => {},

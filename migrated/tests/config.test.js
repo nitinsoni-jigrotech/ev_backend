@@ -10,7 +10,7 @@ import {
   RbacRulesLoader,
   UrlMatcher,
   OCPPVersion,
-} from '../src/config/index.js';
+} from '../src/common/config/index.js';
 
 describe('config module', () => {
   it('loads bootstrap config with new DB defaults and no old DB name', () => {

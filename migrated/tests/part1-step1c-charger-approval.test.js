@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import nodeTest from 'node:test';
 import jwt from 'jsonwebtoken';
 import pg from 'pg';
-import { buildRouteContainer } from '../src/routes/routeUtils.js';
-import { createDefaultConfig, defineConfig, loadBootstrapConfig } from '../src/config/index.js';
+import { buildRouteContainer } from '../src/common/http/routeUtils.js';
+import { createDefaultConfig, defineConfig, loadBootstrapConfig } from '../src/common/config/index.js';
 import { CitrineExpressServer } from '../src/server.js';
 import {
   cloneTempDatabase,

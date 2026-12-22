@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import nodeTest from 'node:test';
 import express from 'express';
 import http from 'node:http';
-import { createCrmRouter } from '../src/routes/crmRouter.js';
-import { buildRouteContainer } from '../src/routes/routeUtils.js';
+import { createCrmRouter } from '../src/crm/routes/crm.routes.js';
+import { buildRouteContainer } from '../src/common/http/routeUtils.js';
 
 nodeTest('Phase 3.2 CRM characterization: CRM router envelope mode, onboarding, admins, and charger request delegation', async () => {
   process.env.JWT_SECRET = process.env.JWT_SECRET || 'crm-char-secret-32chars-minimum-ok';

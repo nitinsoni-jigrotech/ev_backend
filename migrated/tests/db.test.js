@@ -17,7 +17,7 @@ import {
   geoPoint,
   runAutoHeal,
   AUTO_HEAL_STATEMENTS,
-} from '../src/db/index.js';
+} from '../src/common/db/index.js';
 
 describe('db module', () => {
   afterEach(() => {

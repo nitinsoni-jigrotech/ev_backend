@@ -3,9 +3,9 @@ import nodeTest from 'node:test';
 import express from 'express';
 import jwt from 'jsonwebtoken';
 import pg from 'pg';
-import { createDefaultConfig, defineConfig, loadBootstrapConfig } from '../src/config/index.js';
-import { buildRouteContainer } from '../src/routes/routeUtils.js';
-import { createOcppRouter } from '../src/routes/ocppRouter.js';
+import { createDefaultConfig, defineConfig, loadBootstrapConfig } from '../src/common/config/index.js';
+import { buildRouteContainer } from '../src/common/http/routeUtils.js';
+import { createOcppRouter } from '../src/ocpp/routes/ocpp.routes.js';
 import { CitrineExpressServer } from '../src/server.js';
 import { invokeExpressApp as requestApp } from './helpers/httpMock.js';
 import {

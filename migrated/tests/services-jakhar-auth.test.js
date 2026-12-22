@@ -2,7 +2,7 @@ import { describe, it, afterEach, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
-import { setDbPool } from '../src/db/index.js';
+import { setDbPool } from '../src/common/db/index.js';
 import {
   AuthV1Service,
   AuthError,
@@ -18,8 +18,8 @@ import {
   validatePasswordPolicy,
   hashMpin,
   hashOtpValue,
-} from '../src/services/jakhar-auth/index.js';
-import { otpVerifier, sha256Hex } from '../src/utils/crypto.js';
+} from '../src/auth/index.js';
+import { otpVerifier, sha256Hex } from '../src/common/utils/crypto.js';
 
 const silentLogger = {
   trace: () => {},
@@ -579,8 +579,8 @@ describe('services/jakhar-auth module', () => {
 
   describe('SMS and Email missing-key logging', () => {
     it('logs clear errors instead of hiding failures when SMS_API_KEY or EMAIL_* are missing', async () => {
-      const { sendSms } = await import('../src/utils/sms.js');
-      const { sendEmailCustom, sendOtp: sendEmailOtp } = await import('../src/utils/email.js');
+      const { sendSms } = await import('../src/common/integrations/sms.js');
+      const { sendEmailCustom, sendOtp: sendEmailOtp } = await import('../src/common/integrations/email.js');
       const errors = [];
       const origErr = console.error;
       console.error = (...args) => errors.push(args.join(' '));

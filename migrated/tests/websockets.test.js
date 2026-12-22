@@ -4,8 +4,8 @@ import { EventEmitter } from 'node:events';
 import http from 'node:http';
 import jwt from 'jsonwebtoken';
 import { WebSocket } from 'ws';
-import { CryptoUtils } from '../src/utils/crypto.js';
-import { CacheNamespace } from '../src/utils/cache.js';
+import { CryptoUtils } from '../src/common/utils/crypto.js';
+import { CacheNamespace } from '../src/common/integrations/cache.js';
 import {
   Authenticator,
   UnknownStationFilter,
@@ -19,7 +19,7 @@ import {
   formatLiveTelemetryPayload,
   initSocketIO,
   initStationScreenSocket,
-} from '../src/websockets/index.js';
+} from '../src/common/realtime/index.js';
 
 function createFakeWs(protocol = 'ocpp1.6') {
   const emitter = new EventEmitter();

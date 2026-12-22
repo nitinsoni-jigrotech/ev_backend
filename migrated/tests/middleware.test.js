@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import express from 'express';
 import jwt from 'jsonwebtoken';
-import { setDbPool } from '../src/db/index.js';
-import { RbacRulesLoader, getSecurityFlags } from '../src/config/index.js';
+import { setDbPool } from '../src/common/db/index.js';
+import { RbacRulesLoader, getSecurityFlags } from '../src/common/config/index.js';
 import { invokeExpressApp as requestApp } from './helpers/httpMock.js';
 import {
   botShieldMiddleware,
@@ -16,7 +16,7 @@ import {
   notFoundHandler,
   createErrorHandler,
   validateSchema,
-} from '../src/middleware/index.js';
+} from '../src/common/middleware/index.js';
 
 describe('middleware module', () => {
   beforeEach(() => {

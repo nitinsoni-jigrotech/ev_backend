@@ -1,11 +1,11 @@
 import { describe, it, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import jwt from 'jsonwebtoken';
-import { loadBootstrapConfig, createDefaultConfig, defineConfig } from '../src/config/index.js';
-import { setDbPool } from '../src/db/index.js';
-import { MemoryCache } from '../src/utils/cache.js';
-import { clearSessionCache } from '../src/middleware/authMiddleware.js';
-import { HealthCheckService } from '../src/health/HealthCheckService.js';
+import { loadBootstrapConfig, createDefaultConfig, defineConfig } from '../src/common/config/index.js';
+import { setDbPool } from '../src/common/db/index.js';
+import { MemoryCache } from '../src/common/integrations/cache.js';
+import { clearSessionCache } from '../src/common/middleware/authMiddleware.js';
+import { HealthCheckService } from '../src/common/docs/HealthCheckService.js';
 import {
   createExpressApp,
   ensureStartupSchemaAndCrons,

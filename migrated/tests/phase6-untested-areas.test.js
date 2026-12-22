@@ -13,10 +13,10 @@ import jwt from 'jsonwebtoken';
 import forge from 'node-forge';
 import { WebSocket } from 'ws';
 
-import { Op, setDbPool } from '../src/db/index.js';
-import { MemoryCache } from '../src/utils/cache.js';
-import { CryptoUtils } from '../src/utils/crypto.js';
-import { RepositoryStore } from '../src/models/index.js';
+import { Op, setDbPool } from '../src/common/db/index.js';
+import { MemoryCache } from '../src/common/integrations/cache.js';
+import { CryptoUtils } from '../src/common/utils/crypto.js';
+import { RepositoryStore } from '../src/common/models/index.js';
 import {
   Authenticator,
   BasicAuthenticationFilter,
@@ -28,14 +28,14 @@ import {
   WebsocketNetworkConnection,
   EvLiveChargingWsManager,
   initSocketIO,
-} from '../src/websockets/index.js';
-import { WebhookDispatcher } from '../src/services/core-ocpp/index.js';
-import { CronJobsService } from '../src/services/jakhar-admin/CronJobsService.js';
-import { AuthV1Service, AuthV1RateLimiter, MemoryAuthRateLimitStore, IdempotencyService } from '../src/services/jakhar-auth/index.js';
-import { EvBookingChargingService, EvWalletService } from '../src/services/jakhar-ev/index.js';
-import { PayUFinanceService } from '../src/services/jakhar-finance/index.js';
-import { HealthCheckService } from '../src/health/HealthCheckService.js';
-import { createUploadMiddleware, uploadsFallbackMiddleware, createErrorHandler } from '../src/middleware/index.js';
+} from '../src/common/realtime/index.js';
+import { WebhookDispatcher } from '../src/ocpp/index.js';
+import { CronJobsService } from '../src/common/cron/CronJobsService.js';
+import { AuthV1Service, AuthV1RateLimiter, MemoryAuthRateLimitStore, IdempotencyService } from '../src/auth/index.js';
+import { EvBookingChargingService, EvWalletService } from '../src/ev-app/index.js';
+import { PayUFinanceService } from '../src/payments/index.js';
+import { HealthCheckService } from '../src/common/docs/HealthCheckService.js';
+import { createUploadMiddleware, uploadsFallbackMiddleware, createErrorHandler } from '../src/common/middleware/index.js';
 import { invokeExpressApp as requestApp } from './helpers/httpMock.js';
 
 const silentLogger = {

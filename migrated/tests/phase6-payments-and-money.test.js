@@ -13,11 +13,11 @@ import {
   isPayoutEnabled,
   validatePaymentEnvironmentOnStartup,
   verifyPayUResponseHash,
-} from '../src/utils/payu.js';
+} from '../src/payments/payu/payuCrypto.js';
 import { CitrineExpressServer } from '../src/server.js';
-import { createDefaultConfig, defineConfig, loadBootstrapConfig } from '../src/config/index.js';
-import { setDbPool } from '../src/db/index.js';
-import { MemoryCache } from '../src/utils/cache.js';
+import { createDefaultConfig, defineConfig, loadBootstrapConfig } from '../src/common/config/index.js';
+import { setDbPool } from '../src/common/db/index.js';
+import { MemoryCache } from '../src/common/integrations/cache.js';
 import {
   calculateGSTSplit,
   calculateSessionFinancials,
@@ -28,11 +28,11 @@ import {
   PayUFinanceService,
   PayUProvider,
   resetSettlementColumnsEnsuredForTests,
-} from '../src/services/jakhar-finance/index.js';
-import { AdminFinanceService } from '../src/services/jakhar-admin/index.js';
-import { computeBookingPricing, EvBookingChargingService } from '../src/services/jakhar-ev/EvBookingChargingService.js';
+} from '../src/payments/index.js';
+import { AdminFinanceService } from '../src/admin/index.js';
+import { computeBookingPricing, EvBookingChargingService } from '../src/ev-app/charging/EvBookingChargingService.js';
 import { invokeExpressApp as requestApp } from './helpers/httpMock.js';
-import { createPayuRouter } from '../src/routes/payuRouter.js';
+import { createPayuRouter } from '../src/payments/routes/payments.routes.js';
 import express from 'express';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));

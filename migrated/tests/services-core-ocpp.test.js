@@ -1,11 +1,11 @@
 import { describe, it, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { createDefaultConfig } from '../src/config/defaultConfig.js';
-import { OCPPVersion, OCPP_CallAction, RegistrationStatusEnum } from '../src/config/constants.js';
-import { setDbPool } from '../src/db/index.js';
-import { MemoryCache } from '../src/utils/cache.js';
-import { LocalStorage } from '../src/utils/storage.js';
-import { RepositoryStore } from '../src/models/index.js';
+import { createDefaultConfig } from '../src/common/config/defaultConfig.js';
+import { OCPPVersion, OCPP_CallAction, RegistrationStatusEnum } from '../src/common/config/constants.js';
+import { setDbPool } from '../src/common/db/index.js';
+import { MemoryCache } from '../src/common/integrations/cache.js';
+import { LocalStorage } from '../src/common/integrations/storage.js';
+import { RepositoryStore } from '../src/common/models/index.js';
 import {
   MessageRouterImpl,
   WebhookDispatcher,
@@ -22,7 +22,7 @@ import {
   OcppCacheNamespace,
   verifyZeroDivergence,
   clearAllPredictiveAutoStopTimers,
-} from '../src/services/core-ocpp/index.js';
+} from '../src/ocpp/index.js';
 
 const silentLogger = {
   trace: () => {},

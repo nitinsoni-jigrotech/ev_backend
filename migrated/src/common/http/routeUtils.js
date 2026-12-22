@@ -32,12 +32,12 @@ import {
   AdminFinanceService,
   AdminStationsChargersService,
   AdminUsersService,
-  CronJobsService,
   PortalCrmSupportService,
-  StationOwnerService,
-  StationScreenService,
-  TechnicianService,
-} from '../../services/jakhar-admin/index.js';
+} from '../../admin/index.js';
+import { CronJobsService } from '../cron/CronJobsService.js';
+import { StationOwnerService } from '../../station-owner/index.js';
+import { StationScreenService } from '../../station-screen/index.js';
+import { TechnicianService } from '../../technician/index.js';
 import { SampleAisModule } from '../../ocpp/index.js';
 import { MemoryCache } from '../integrations/cache.js';
 import { initFirebase } from '../integrations/firebase.js';

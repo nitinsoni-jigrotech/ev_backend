@@ -1,11 +1,11 @@
 import { describe, it, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { resolveRefreshConfig } from '../infra/scripts/db-refresh.js';
-import { sendSms } from '../src/utils/sms.js';
-import { sendEmailCustom } from '../src/utils/email.js';
-import { sendPushNotification } from '../src/utils/firebase.js';
-import { JigroPayProvider } from '../src/services/jakhar-finance/paymentGateways.js';
-import { PayUFinanceService } from '../src/services/jakhar-finance/PayUFinanceService.js';
+import { sendSms } from '../src/common/integrations/sms.js';
+import { sendEmailCustom } from '../src/common/integrations/email.js';
+import { sendPushNotification } from '../src/common/integrations/firebase.js';
+import { JigroPayProvider } from '../src/payments/gateways/paymentGateways.js';
+import { PayUFinanceService } from '../src/payments/services/PayUFinanceService.js';
 
 describe('Part 0: db:refresh safety guards & SAFE_TEST_MODE=true', () => {
   const origEnv = { ...process.env };

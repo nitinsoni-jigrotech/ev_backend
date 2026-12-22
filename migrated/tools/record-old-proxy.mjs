@@ -29,7 +29,7 @@ const __dirname = path.dirname(__filename);
 const migratedRoot = path.resolve(__dirname, '..');
 
 const { createTrafficRecorder, isTrafficRecordEnabled } = await import(
-  pathToFileURL(path.join(migratedRoot, 'src/utils/trafficRecorder.js')).href
+  pathToFileURL(path.join(migratedRoot, 'src/common/utils/trafficRecorder.js')).href
 );
 const {
   resolveDbConnection,

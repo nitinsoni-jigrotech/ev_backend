@@ -4,10 +4,10 @@ import nodeTest from 'node:test';
 import jwt from 'jsonwebtoken';
 import pg from 'pg';
 import { WebSocket } from 'ws';
-import { CacheNamespace } from '../src/utils/cache.js';
-import { createIdentifier } from '../src/services/core-ocpp/base.js';
-import { buildRouteContainer } from '../src/routes/routeUtils.js';
-import { createDefaultConfig, defineConfig, loadBootstrapConfig } from '../src/config/index.js';
+import { CacheNamespace } from '../src/common/integrations/cache.js';
+import { createIdentifier } from '../src/ocpp/base.js';
+import { buildRouteContainer } from '../src/common/http/routeUtils.js';
+import { createDefaultConfig, defineConfig, loadBootstrapConfig } from '../src/common/config/index.js';
 import { CitrineExpressServer } from '../src/server.js';
 import {
   cloneTempDatabase,
