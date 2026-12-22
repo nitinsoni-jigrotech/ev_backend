@@ -11,7 +11,7 @@ import {
   getChargingStationsMap,
   invalidateChargingStationsMapCache,
   isChargerActuallyOnline,
-} from '../../services/jakhar-ev/EvStationService.js';
+} from '../../ev-app/stations/EvStationService.js';
 
 export const DEFAULT_STATION_IMAGE = 'https://images.unsplash.com/photo-1593941707882-a5bba14938c7?auto=format&fit=crop&w=600&q=80';
 

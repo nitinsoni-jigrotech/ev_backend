@@ -7,8 +7,8 @@ import { sendEmailCustom } from '../integrations/email.js';
 import { escapeHtml } from '../utils/escape.js';
 import { sendPushNotification } from '../integrations/firebase.js';
 import { liveSessionEmitter } from '../utils/validation.js';
-import { calculateSessionMetrics } from '../../services/jakhar-ev/EvStationService.js';
-import { formatLiveTelemetryPayload } from '../../websockets/evLiveChargingWs.js';
+import { calculateSessionMetrics } from '../../ev-app/stations/EvStationService.js';
+import { formatLiveTelemetryPayload } from '../../ev-app/charging/evLiveChargingWs.js';
 import {
   calculateSettlementPayoutFees,
   computePartnerSettlementBalance,

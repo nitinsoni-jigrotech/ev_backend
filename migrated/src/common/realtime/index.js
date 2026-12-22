@@ -1,4 +1,4 @@
-import { EvLiveChargingWsManager } from '../../websockets/evLiveChargingWs.js';
+import { EvLiveChargingWsManager } from '../../ev-app/charging/evLiveChargingWs.js';
 import { initSocketIO, initStationScreenSocket } from './socketIoServer.js';
 
 export function attachHttpUpgrades({ httpServer, evLiveWs = null }) {
@@ -34,5 +34,5 @@ export * from '../../websockets/authenticator.js';
 export * from '../../websockets/TlsCertificateManager.js';
 export * from '../../websockets/WebsocketNetworkConnection.js';
 export * from './socketIoServer.js';
-export * from '../../websockets/evLiveChargingWs.js';
+export * from '../../ev-app/charging/evLiveChargingWs.js';
 export { initStationScreenSocket };

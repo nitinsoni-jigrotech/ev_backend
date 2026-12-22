@@ -21,7 +21,7 @@ import {
   EvNotificationService,
   EvStationService,
   EvWalletService,
-} from '../../services/jakhar-ev/index.js';
+} from '../../ev-app/index.js';
 import {
   initDefaultPaymentGateways,
   InvoiceService,

@@ -2,10 +2,10 @@ import { Server as SocketIOServer } from 'socket.io';
 import { Op } from '../db/index.js';
 import { verifyJwtToken } from '../middleware/authMiddleware.js';
 import { createAppModels } from '../models/index.js';
-import { statusLabel } from '../../services/jakhar-ev/EvBookingChargingService.js';
-import { calculateSessionMetrics } from '../../services/jakhar-ev/EvStationService.js';
+import { statusLabel } from '../../ev-app/charging/EvBookingChargingService.js';
+import { calculateSessionMetrics } from '../../ev-app/stations/EvStationService.js';
 import { liveSessionEmitter } from '../utils/validation.js';
-import { formatLiveTelemetryPayload } from '../../websockets/evLiveChargingWs.js';
+import { formatLiveTelemetryPayload } from '../../ev-app/charging/evLiveChargingWs.js';
 
 export function initStationScreenSocket(io, emitter = liveSessionEmitter, logger = console) {
   const stationNamespace = io.of('/station-screen');
