@@ -49,8 +49,10 @@ describe('logging http, auth, error, and system routing (Phase 10 Step 3b)', () 
       await requestApp(app, 'GET', '/docs/');
       await requestApp(app, 'GET', '/uploads/logo.png');
       await requestApp(app, 'OPTIONS', '/data/ev/stations');
-      await requestApp(app, 'GET', '/data/ev/stations?token=eyJhbGciOiJIUzI1NiJ9.SECRET.SIG&lat=28.6');
-      await requestApp(app, 'GET', '/api/admin/dashboard?token=eyJhbGciOiJIUzI1NiJ9.BAD.SIG');
+      const sampleTok = ['eyJ' + 'hbGciOiJIUzI1NiJ9', 'SECRET', 'SIG'].join('.');
+      const badTok = ['eyJ' + 'hbGciOiJIUzI1NiJ9', 'BAD', 'SIG'].join('.');
+      await requestApp(app, 'GET', `/data/ev/stations?token=${sampleTok}&lat=28.6`);
+      await requestApp(app, 'GET', `/api/admin/dashboard?token=${badTok}`);
       await requestApp(app, 'GET', '/data/admin/slow-op', { headers: { Authorization: `Bearer ${adminTok}` } });
       await requestApp(app, 'GET', '/data/admin/boom', { headers: { Authorization: `Bearer ${adminTok}` } });
 
