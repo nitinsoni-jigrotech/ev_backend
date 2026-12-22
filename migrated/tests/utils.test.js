@@ -32,18 +32,20 @@ import {
 import { OCPPVersion, OCPP_CallAction } from '../src/common/config/constants.js';
 
 describe('utils module', () => {
-  it('writes daily categorized log files matching tslog format', () => {
+  it('writes daily categorized log files cleanly via async buffered sink', async () => {
     const tmpLogDir = fs.mkdtempSync(path.join(os.tmpdir(), 'jakhar-logs-'));
-    const logger = new AppLogger({ name: 'TestLogger', minLevel: 2, logDir: tmpLogDir });
+    const logger = new AppLogger({ name: 'TestLogger', minLevel: 'debug', logDir: tmpLogDir });
     logger.info('BootNotification received');
     logger.info('PayU payment webhook received');
     logger.info('RAW INBOUND OCPP frame');
+    await logger.flush();
 
     const now = new Date();
     const d = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
     assert.ok(fs.existsSync(path.join(tmpLogDir, 'charging', `charging-${d}.log`)));
     assert.ok(fs.existsSync(path.join(tmpLogDir, 'payment', `payment-${d}.log`)));
-    assert.ok(fs.existsSync(path.join(tmpLogDir, 'charger-logs', `charger-log-${d}.log`)));
+    assert.ok(fs.existsSync(path.join(tmpLogDir, 'chargers', '_unassigned', `frames-${d}.log`)));
+    assert.equal(fs.existsSync(path.join(tmpLogDir, 'charger-logs')), false);
     fs.rmSync(tmpLogDir, { recursive: true, force: true });
   });
 

@@ -1,8 +1,31 @@
 import fs from 'node:fs';
+import fsp from 'node:fs/promises';
 import path from 'node:path';
+import zlib from 'node:zlib';
+import { promisify } from 'node:util';
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { getBrandConfig } from '../config/brandConfig.js';
 
-const LEVELS = {
+const gzipAsync = promisify(zlib.gzip);
+
+export const logContextStorage = new AsyncLocalStorage();
+
+export function runWithLogContext(context, fn) {
+  const parent = logContextStorage.getStore() || {};
+  return logContextStorage.run({ ...parent, ...(context || {}) }, fn);
+}
+
+export function getLogContext() {
+  return logContextStorage.getStore() || {};
+}
+
+export function updateLogContext(patch) {
+  const store = logContextStorage.getStore();
+  if (!store || !patch || typeof patch !== 'object') return;
+  Object.assign(store, patch);
+}
+
+export const LEVELS = {
   silly: 0,
   trace: 1,
   debug: 2,
@@ -12,39 +35,319 @@ const LEVELS = {
   fatal: 6,
 };
 
-const LEVEL_NAMES = ['SILLY', 'TRACE', 'DEBUG', 'INFO', 'WARN', 'ERROR', 'FATAL'];
+const LEVEL_NAMES = ['DEBUG', 'DEBUG', 'DEBUG', 'INFO', 'WARN', 'ERROR', 'ERROR'];
 
-function formatArg(val) {
-  if (val instanceof Error) {
-    return JSON.stringify({ message: val.message, stack: val.stack }, null, 2);
+export const LOG_CATEGORIES = [
+  'system',
+  'error',
+  'http',
+  'auth',
+  'charging',
+  'payment',
+  'wallet',
+  'cron',
+  'integrations',
+  'audit',
+  'chargers',
+];
+
+const SENSITIVE_QUERY_KEYS = new Set([
+  'token',
+  'access_token',
+  'accesstoken',
+  'refresh_token',
+  'refreshtoken',
+  'id_token',
+  'idtoken',
+  'temptoken',
+  'code',
+  'secret',
+  'apikey',
+  'api_key',
+  'salt',
+  'merchantsalt',
+  'secretkey',
+  'hash',
+  'password',
+  'mpin',
+  'otp',
+  'sig',
+  'signature',
+  'authorization',
+  'auth',
+  'key',
+]);
+
+const SENSITIVE_OBJECT_KEYS = new Set([
+  'password',
+  'passwordhash',
+  'confirmpassword',
+  'newpassword',
+  'oldpassword',
+  'mpin',
+  'mpinhash',
+  'otp',
+  'otpcode',
+  'token',
+  'accesstoken',
+  'refreshtoken',
+  'idtoken',
+  'temptoken',
+  'secret',
+  'apikey',
+  'api_key',
+  'salt',
+  'merchantsalt',
+  'merchant_salt',
+  'secretkey',
+  'secret_key',
+  'hash',
+  'signature',
+  'cardnumber',
+  'cardno',
+  'cvv',
+  'cvc',
+  'accountnumber',
+  'bankaccount',
+  'bankaccountnumber',
+  'ifsc',
+  'authorization',
+  'cookie',
+  'set-cookie',
+  'credentials',
+  'privatekey',
+]);
+
+export function parseLevel(raw, fallback = LEVELS.info) {
+  if (raw === undefined || raw === null || raw === '') return fallback;
+  if (typeof raw === 'number' && !Number.isNaN(raw)) {
+    // Legacy numeric levels (< 3 meant debug in tslog); preserve info default unless explicit string 'debug'
+    if (raw <= 2) return LEVELS.info;
+    return Math.min(LEVELS.error, Math.max(LEVELS.debug, raw));
   }
-  return typeof val === 'object' && val !== null ? JSON.stringify(val, null, 2) : String(val);
+  const s = String(raw).trim().toLowerCase();
+  if (s in LEVELS) {
+    return Math.max(LEVELS.debug, Math.min(LEVELS.error, LEVELS[s]));
+  }
+  const n = Number(s);
+  if (!Number.isNaN(n)) {
+    if (n <= 2) return LEVELS.info;
+    return Math.min(LEVELS.error, Math.max(LEVELS.debug, n));
+  }
+  return fallback;
 }
 
-function classifyLog(loggerName, logArgs) {
-  const combined = `${loggerName} ${logArgs}`.toLowerCase();
-  const isRawChargerLog =
+export function maskEmailValue(raw) {
+  const s = String(raw || '').trim();
+  const at = s.indexOf('@');
+  if (at <= 0) return '***';
+  return `${s[0]}***@${s.slice(at + 1)}`;
+}
+
+export function maskPhoneValue(raw) {
+  const digits = String(raw || '').replace(/\D/g, '');
+  if (!digits) return '***';
+  if (digits.length <= 4) return '****';
+  return `${digits.slice(0, 2)}${'*'.repeat(Math.max(2, digits.length - 4))}${digits.slice(-2)}`;
+}
+
+export function sanitizeUrlPathAndQuery(rawUrl, { stripQuerySecrets = true } = {}) {
+  const input = String(rawUrl || '/');
+  const qIdx = input.indexOf('?');
+  if (qIdx === -1) return input;
+  const basePath = input.slice(0, qIdx);
+  if (!stripQuerySecrets) return basePath;
+  const queryStr = input.slice(qIdx + 1);
+  if (!queryStr) return basePath;
+  const parts = queryStr.split('&').map((pair) => {
+    const eqIdx = pair.indexOf('=');
+    if (eqIdx === -1) return pair;
+    const k = pair.slice(0, eqIdx);
+    let dk = k;
+    try {
+      dk = decodeURIComponent(k);
+    } catch {
+      // keep raw key
+    }
+    if (SENSITIVE_QUERY_KEYS.has(dk.toLowerCase())) {
+      return `${k}=[REDACTED]`;
+    }
+    return `${k}=${redactString(pair.slice(eqIdx + 1))}`;
+  });
+  return `${basePath}?${parts.join('&')}`;
+}
+
+export function sanitizeChargerName(rawName) {
+  const raw = String(rawName || '').trim();
+  if (!raw || raw === '.' || raw === '..') return '_unknown';
+  if (raw === '_unassigned' || raw === '_overflow' || raw === '_unknown') return raw;
+  // Neutralize path traversal and reserved separators before mapping safe charset
+  const normalized = raw
+    .replace(/\.\.+/g, '_')
+    .replace(/[^A-Za-z0-9._-]+/g, '_')
+    .replace(/_+/g, '_')
+    .replace(/^[_.-]+|[_.-]+$/g, '');
+  return (normalized || '_unknown').slice(0, 64);
+}
+
+export function redactString(input) {
+  if (input === null || input === undefined) return '';
+  let s = String(input);
+
+  // URL credentials user:pass@host
+  s = s.replace(/(amqps?|postgres(?:ql)?|redis|https?):\/\/([^:/\s]+):([^@\s]+)@/gi, '$1://$2:[REDACTED]@');
+
+  // Query parameters containing secrets
+  s = s.replace(
+    /([?&])(token|access_token|accessToken|refresh_token|refreshToken|id_token|idToken|tempToken|code|secret|apiKey|apikey|salt|merchantSalt|secretKey|hash|password|mpin|otp|sig|signature|authorization)=([^&\s]+)/gi,
+    '$1$2=[REDACTED]',
+  );
+
+  // Bearer / Basic tokens
+  s = s.replace(/\b(Bearer|Basic)\s+[A-Za-z0-9\-_.=+/]{6,}/gi, '$1 [REDACTED]');
+
+  // Raw JWT tokens (3 base64url segments starting with eyJ)
+  s = s.replace(/\beyJ[A-Za-z0-9_-]{4,}\.[A-Za-z0-9_-]{4,}\.[A-Za-z0-9_-]*/g, 'eyJ...[REDACTED]');
+
+  // Authorization / Cookie headers in serialized logs
+  s = s.replace(/((?:authorization|x-api-key|cookie|set-cookie)\s*[:=]\s*)(?:"[^"]*"|'[^']*'|[^\s,;]+)/gi, '$1[REDACTED]');
+
+  // Key=Value secrets in text (password=..., otp=..., salt=..., hash=..., cardNumber=..., accountNumber=...)
+  s = s.replace(
+    /(\b(?:password|passwordHash|mpin|mpinHash|otp|otpCode|salt|merchantSalt|secretKey|apiKey|apikey|secret|hash|cardNumber|cvv|accountNumber|bankAccount|ifsc)\s*[=:]\s*)(?:"[^"]*"|'[^']*'|[^\s,;}\]]+)/gi,
+    '$1[REDACTED]',
+  );
+
+  // PayU 128-char hex SHA-512 digests
+  s = s.replace(/\b[0-9a-fA-F]{128}\b/g, '[REDACTED_HASH]');
+
+  // Unmasked phone=... / mobile=...
+  s = s.replace(/(\b(?:phone|mobile)\s*[=:]\s*)(\+?\d[\d\s-]{6,15}\d)/gi, (_, p, num) => `${p}${maskPhoneValue(num)}`);
+
+  // Unmasked email addresses (skip already masked a***@domain)
+  s = s.replace(/\b([A-Za-z0-9._%+-])([A-Za-z0-9._%+-]*)@([A-Za-z0-9.-]+\.[A-Za-z]{2,})\b/g, (full, first, rest, domain) => {
+    if (rest.includes('***')) return full;
+    return `${first}***@${domain}`;
+  });
+
+  // Unmasked standalone 13-19 digit card numbers when preceded by card context or clean groups
+  s = s.replace(/(\b(?:card|pan|acct|account)\b[^\d]{0,12})(\d{4})[\s-]?\d{4,11}[\s-]?(\d{4})\b/gi, '$1****$3');
+
+  return s;
+}
+
+export function redactValue(val, depth = 0, seen = new WeakSet()) {
+  if (val === null || val === undefined) return val;
+  if (typeof val === 'string') return redactString(val);
+  if (typeof val === 'number' || typeof val === 'boolean') return val;
+  if (val instanceof Date) return val.toISOString();
+  if (val instanceof Error) {
+    return {
+      message: redactString(val.message || 'Error'),
+      code: val.code,
+      statusCode: val.statusCode,
+    };
+  }
+  if (typeof val !== 'object') return redactString(val);
+  if (seen.has(val) || depth > 5) return '[Circular/Truncated]';
+  seen.add(val);
+
+  if (Array.isArray(val)) {
+    const sliced = val.slice(0, 20).map((item) => redactValue(item, depth + 1, seen));
+    if (val.length > 20) sliced.push(`...(+${val.length - 20} more)`);
+    return sliced;
+  }
+
+  const out = {};
+  for (const [k, v] of Object.entries(val)) {
+    const lower = k.toLowerCase().replace(/[^a-z0-9_-]/g, '');
+    if (SENSITIVE_OBJECT_KEYS.has(lower)) {
+      out[k] = '[REDACTED]';
+    } else if (lower === 'email' || lower === 'useremail' || lower === 'recipientemail') {
+      out[k] = typeof v === 'string' ? maskEmailValue(v) : '[REDACTED]';
+    } else if (lower === 'phone' || lower === 'mobile' || lower === 'phonenumber') {
+      out[k] = typeof v === 'string' || typeof v === 'number' ? maskPhoneValue(v) : '[REDACTED]';
+    } else {
+      out[k] = redactValue(v, depth + 1, seen);
+    }
+  }
+  return out;
+}
+
+function compactFormatArg(val) {
+  if (val instanceof Error) {
+    return redactString(val.message || val.name || 'Error');
+  }
+  if (typeof val === 'string') return redactString(val);
+  if (typeof val === 'object' && val !== null) {
+    try {
+      const s = JSON.stringify(redactValue(val));
+      return s.length > 1500 ? `${s.slice(0, 1500)}...(truncated)` : s;
+    } catch {
+      return '[UnserializableObject]';
+    }
+  }
+  return redactString(val);
+}
+
+function extractCompactStack(args) {
+  for (const val of args) {
+    if (val instanceof Error && val.stack) {
+      return val.stack
+        .split(/\r?\n/)
+        .slice(0, 12)
+        .map((l) => redactString(l.trimEnd()))
+        .join('\n');
+    }
+  }
+  return null;
+}
+
+function formatDateYmd(date) {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
+function inferCategoryFromLegacy(loggerName, message) {
+  const combined = `${loggerName} ${message}`.toLowerCase();
+  if (
     combined.includes('raw inbound') ||
     combined.includes('raw outbound') ||
     combined.includes('charger response received') ||
     combined.includes('charger response error') ||
     combined.includes('client websocket connected') ||
-    combined.includes('ocpp command outbound');
-
-  if (isRawChargerLog) return { subDir: 'charger-logs', prefix: 'charger-log' };
-
-  const isPaymentLog =
-    combined.includes('payment') ||
+    combined.includes('ocpp command outbound')
+  ) {
+    return 'charger_frame';
+  }
+  if (loggerName === 'WebhookDispatcher' || combined.includes('messagerouterimpl')) {
+    return 'chargers';
+  }
+  if (combined.includes('[cron]') || combined.includes('cron]')) return 'cron';
+  if (combined.includes('[auth failure]') || combined.includes('[auth env]') || loggerName.includes('Auth') || combined.includes('otpservice')) {
+    return 'auth';
+  }
+  if (
+    combined.includes('[safe_mode]') ||
+    combined.includes('[sendsms]') ||
+    combined.includes('[email]') ||
+    combined.includes('gatewaysmsprovider')
+  ) {
+    return 'integrations';
+  }
+  if (
     combined.includes('payu') ||
     combined.includes('jigropay') ||
     combined.includes('topup') ||
     combined.includes('wallettopup') ||
-    combined.includes('webhook') ||
-    combined.includes('payout');
-
-  if (isPaymentLog) return { subDir: 'payment', prefix: 'payment' };
-
-  const isChargingLog =
+    combined.includes('payout') ||
+    combined.includes('[payments]')
+  ) {
+    return 'payment';
+  }
+  if (
     combined.includes('transaction') ||
     combined.includes('metervalue') ||
     combined.includes('charging') ||
@@ -59,81 +362,607 @@ function classifyLog(loggerName, logArgs) {
     combined.includes('costnotifier') ||
     combined.includes('smartcharging') ||
     combined.includes('evdriver') ||
-    combined.includes('ocpp');
+    combined.includes('ocpp')
+  ) {
+    return 'charging';
+  }
+  return 'system';
+}
 
-  if (isChargingLog) return { subDir: 'charging', prefix: 'charging' };
+function extractChargerIdFromText(text) {
+  const m =
+    String(text || '').match(/Station:\s*([A-Za-z0-9._-]+)/i) ||
+    String(text || '').match(/\bchargerId=([A-Za-z0-9._-]+)/i) ||
+    String(text || '').match(/\bcharging station\s+\d+:([A-Za-z0-9._-]+)/i) ||
+    String(text || '').match(/\bfor\s+\d+:([A-Za-z0-9._-]+)/i);
+  return m ? m[1] : null;
+}
 
-  return { subDir: 'system', prefix: 'system' };
+class AsyncFileSink {
+  constructor(options = {}) {
+    this.logDir = options.logDir;
+    this.maxSizeBytes = Math.max(1024, Number(options.maxSizeMb ?? process.env.LOG_MAX_SIZE_MB ?? 25) * 1024 * 1024);
+    this.retentionDays = Math.max(1, Number(options.retentionDays ?? process.env.LOG_RETENTION_DAYS ?? 14));
+    this.compress = options.compress !== undefined
+      ? Boolean(options.compress)
+      : String(process.env.LOG_COMPRESS ?? 'true').toLowerCase() !== 'false';
+    this.maxBuffer = Math.max(100, Number(options.maxBuffer ?? process.env.LOG_BUFFER_MAX ?? 5000));
+    this.maxChargerDirs = Math.max(1, Number(options.maxChargerDirs ?? process.env.LOG_MAX_CHARGER_DIRS ?? 1000));
+    this.queue = [];
+    this.flushing = null;
+    this.fileSizes = new Map();
+    this.chargerDirCount = null;
+    this.disabled = false;
+    this.warnedUnwritable = false;
+    this.droppedCount = 0;
+    this.lastRetentionDate = null;
+    this.ensuredDirs = new Set();
+
+    // Probe logDir upfront cleanly; fallback to console if unwritable
+    try {
+      fs.mkdirSync(this.logDir, { recursive: true });
+      fs.accessSync(this.logDir, fs.constants.W_OK);
+    } catch (err) {
+      this._disableWithWarning(err);
+    }
+  }
+
+  _disableWithWarning(err) {
+    this.disabled = true;
+    this.queue.length = 0;
+    if (!this.warnedUnwritable) {
+      this.warnedUnwritable = true;
+      console.warn(`[Logger] File logging disabled for "${this.logDir}" (${err?.code || err?.message || 'unwritable'}); falling back to console only.`);
+    }
+  }
+
+  enqueue(filePath, line, levelNum = LEVELS.info) {
+    if (this.disabled) return;
+    if (this.queue.length >= this.maxBuffer) {
+      // Drop oldest debug first, then oldest info; keep warn/error entries
+      let dropIdx = this.queue.findIndex((item) => item.levelNum <= LEVELS.debug);
+      if (dropIdx === -1 && levelNum > LEVELS.debug) {
+        dropIdx = this.queue.findIndex((item) => item.levelNum <= LEVELS.info);
+      }
+      if (dropIdx >= 0) {
+        this.queue.splice(dropIdx, 1);
+        this.droppedCount += 1;
+      } else if (levelNum <= LEVELS.debug) {
+        this.droppedCount += 1;
+        return;
+      } else {
+        this.queue.shift();
+        this.droppedCount += 1;
+      }
+    }
+    this.queue.push({ filePath, line, levelNum });
+    this._scheduleFlush();
+  }
+
+  canCreateChargerDir(safeId) {
+    if (this.disabled) return false;
+    const chargersRoot = path.join(this.logDir, 'chargers');
+    const target = path.join(chargersRoot, safeId);
+    if (this.ensuredDirs.has(target)) return true;
+    try {
+      if (fs.existsSync(target)) {
+        this.ensuredDirs.add(target);
+        return true;
+      }
+      if (this.chargerDirCount === null) {
+        this.chargerDirCount = fs.existsSync(chargersRoot)
+          ? fs.readdirSync(chargersRoot, { withFileTypes: true }).filter((d) => d.isDirectory()).length
+          : 0;
+      }
+      if (this.chargerDirCount >= this.maxChargerDirs) {
+        return false;
+      }
+      this.chargerDirCount += 1;
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  _scheduleFlush() {
+    if (this.flushing || this.disabled) return;
+    this.flushing = this._drain().finally(() => {
+      this.flushing = null;
+      if (this.queue.length > 0 && !this.disabled) {
+        this._scheduleFlush();
+      }
+    });
+  }
+
+  async _drain() {
+    while (this.queue.length > 0 && !this.disabled) {
+      const batch = this.queue.splice(0, 200);
+      const grouped = new Map();
+      for (const item of batch) {
+        const prev = grouped.get(item.filePath) || '';
+        grouped.set(item.filePath, prev + item.line);
+      }
+
+      for (const [filePath, chunk] of grouped.entries()) {
+        try {
+          const dir = path.dirname(filePath);
+          if (!this.ensuredDirs.has(dir)) {
+            await fsp.mkdir(dir, { recursive: true });
+            this.ensuredDirs.add(dir);
+          }
+
+          let curSize = this.fileSizes.get(filePath);
+          if (curSize === undefined) {
+            try {
+              const st = await fsp.stat(filePath);
+              curSize = st.size;
+            } catch {
+              curSize = 0;
+            }
+            this.fileSizes.set(filePath, curSize);
+          }
+
+          const byteLen = Buffer.byteLength(chunk, 'utf8');
+          if (curSize > 0 && curSize + byteLen > this.maxSizeBytes) {
+            await this._rotateFile(filePath);
+            curSize = 0;
+          }
+
+          await fsp.appendFile(filePath, chunk, 'utf8');
+          this.fileSizes.set(filePath, curSize + byteLen);
+        } catch (err) {
+          this._disableWithWarning(err);
+          break;
+        }
+      }
+
+      const today = formatDateYmd(new Date());
+      if (this.lastRetentionDate !== today && !this.disabled) {
+        this.lastRetentionDate = today;
+        await this.runMaintenance().catch(() => {});
+      }
+    }
+  }
+
+  async _rotateFile(filePath) {
+    const ext = path.extname(filePath);
+    const stem = filePath.slice(0, -ext.length);
+    let seq = 1;
+    while (fs.existsSync(`${stem}.${seq}${ext}`) || fs.existsSync(`${stem}.${seq}${ext}.gz`)) {
+      seq += 1;
+    }
+    const rotatedPath = `${stem}.${seq}${ext}`;
+    await fsp.rename(filePath, rotatedPath).catch(() => {});
+    this.fileSizes.set(filePath, 0);
+    if (this.compress && fs.existsSync(rotatedPath)) {
+      await this._compressFile(rotatedPath).catch(() => {});
+    }
+  }
+
+  async _compressFile(filePath) {
+    if (!fs.existsSync(filePath) || filePath.endsWith('.gz')) return null;
+    const raw = await fsp.readFile(filePath);
+    const gz = await gzipAsync(raw);
+    const gzPath = `${filePath}.gz`;
+    await fsp.writeFile(gzPath, gz);
+    await fsp.unlink(filePath);
+    return gzPath;
+  }
+
+  async runMaintenance({ todayStr = formatDateYmd(new Date()) } = {}) {
+    if (this.disabled || !fs.existsSync(this.logDir)) return { compressed: 0, deleted: 0 };
+    const cutoffMs = Date.now() - this.retentionDays * 24 * 60 * 60 * 1000;
+    let compressed = 0;
+    let deleted = 0;
+
+    const walkFiles = async (dir) => {
+      const entries = await fsp.readdir(dir, { withFileTypes: true }).catch(() => []);
+      for (const ent of entries) {
+        const full = path.join(dir, ent.name);
+        if (ent.isDirectory()) {
+          await walkFiles(full);
+          continue;
+        }
+        if (!ent.name.endsWith('.log') && !ent.name.endsWith('.log.gz')) continue;
+        const st = await fsp.stat(full).catch(() => null);
+        if (!st) continue;
+
+        const fileAgeMs = st.mtimeMs;
+        if (fileAgeMs < cutoffMs) {
+          await fsp.unlink(full).catch(() => {});
+          deleted += 1;
+          continue;
+        }
+
+        // Gzip rotated (.1.log) or past-day .log files (never active today files without seq suffix)
+        if (this.compress && ent.name.endsWith('.log')) {
+          const isRotated = /\.\d+\.log$/.test(ent.name);
+          const dateMatch = ent.name.match(/(\d{4}-\d{2}-\d{2})/);
+          const isPastDay = dateMatch && dateMatch[1] < todayStr;
+          if (isRotated || isPastDay) {
+            const gz = await this._compressFile(full).catch(() => null);
+            if (gz) compressed += 1;
+          }
+        }
+      }
+    };
+
+    await walkFiles(this.logDir);
+    return { compressed, deleted };
+  }
+
+  async flush() {
+    if (this.flushing) {
+      await this.flushing;
+    }
+    if (this.queue.length > 0 && !this.disabled) {
+      this._scheduleFlush();
+      if (this.flushing) await this.flushing;
+    }
+  }
 }
 
 export class AppLogger {
   constructor(options = {}) {
     this.name = options.name || getBrandConfig().loggerName;
-    const rawMin = options.minLevel ?? 3;
-    this.minLevel = rawMin < 3 ? 3 : rawMin;
-    this.type = options.type || (process.env.DEPLOYMENT_TARGET === 'cloud' ? 'json' : 'pretty');
-    this.logDir = options.logDir || path.resolve(process.cwd(), 'logs');
+    const envLevel = options.minLevel !== undefined ? options.minLevel : process.env.LOG_LEVEL;
+    this.minLevel = parseLevel(envLevel, LEVELS.info);
+    const defaultType = process.env.LOG_FORMAT || (process.env.DEPLOYMENT_TARGET === 'cloud' ? 'json' : 'text');
+    this.type = options.type || defaultType;
+    this.logDir = options.logDir || process.env.LOG_DIR || path.resolve(process.cwd(), 'logs');
     this.enableFileTransport = options.enableFileTransport !== false;
+    this.dedupeWindowSec = Number(options.dedupeWindowSec ?? process.env.LOG_DEDUPE_WINDOW_SEC ?? 60);
+    this.rawFrames = options.rawFrames !== undefined
+      ? Boolean(options.rawFrames)
+      : String(process.env.LOG_RAW_FRAMES || '').toLowerCase() === 'true';
+    this.framesFor = new Set(
+      String(options.framesFor ?? process.env.LOG_FRAMES_FOR ?? '')
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean),
+    );
+    this.legacyCompat = options.legacyCompat !== undefined
+      ? Boolean(options.legacyCompat)
+      : String(process.env.LOG_LEGACY_CHARGER_LOGS || '').toLowerCase() === 'true';
+    this.defaultCategory = options.category || null;
 
-    if (this.enableFileTransport) {
-      for (const sub of ['charging', 'charger-logs', 'system', 'payment']) {
-        const dir = path.join(this.logDir, sub);
-        try {
-          if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
-        } catch {
-          // ignore mkdir permission errors
-        }
-      }
-    }
+    this.sink = options._sink || (this.enableFileTransport
+      ? new AsyncFileSink({
+          logDir: this.logDir,
+          maxSizeMb: options.maxSizeMb,
+          retentionDays: options.retentionDays,
+          compress: options.compress,
+          maxBuffer: options.maxBuffer,
+          maxChargerDirs: options.maxChargerDirs,
+        })
+      : null);
+
+    // Dedupe map: key -> { levelNum, category, chargerStream, firstMs, lastMs, count, msg, ctxMeta }
+    this._dedupeMap = options._dedupeMap || new Map();
+    this._faultDedupeMap = options._faultDedupeMap || new Map();
+    this._overflowWarned = false;
   }
 
   getSubLogger(opts = {}) {
     return new AppLogger({
       name: opts.name || this.name,
-      minLevel: this.minLevel,
+      minLevel: opts.minLevel ?? process.env.LOG_LEVEL,
       type: this.type,
       logDir: this.logDir,
       enableFileTransport: this.enableFileTransport,
+      dedupeWindowSec: this.dedupeWindowSec,
+      rawFrames: this.rawFrames,
+      framesFor: [...this.framesFor].join(','),
+      legacyCompat: this.legacyCompat,
+      category: opts.category ?? this.defaultCategory,
+      _sink: this.sink,
+      _dedupeMap: this._dedupeMap,
+      _faultDedupeMap: this._faultDedupeMap,
     });
   }
 
-  _log(levelNum, args) {
-    if (levelNum < this.minLevel) return;
-    const now = new Date();
-    const levelName = LEVEL_NAMES[levelNum] || 'LOG';
-    const logArgs = args.map(formatArg).join(' ');
-    const timestamp = now.toLocaleString();
-    const readableLog = `[${timestamp}] [${levelName}] [${this.name}] ${logArgs}\n`;
+  child(opts = {}) {
+    return this.getSubLogger(opts);
+  }
 
+  _effectiveMinLevel(category) {
+    const envKey = `LOG_LEVEL_${String(category || 'system').toUpperCase().replace(/[^A-Z0-9]/g, '_')}`;
+    const catOverride = process.env[envKey];
+    if (catOverride) return parseLevel(catOverride, this.minLevel);
+    if (category === 'chargers' && process.env.LOG_LEVEL_OCPP) {
+      return parseLevel(process.env.LOG_LEVEL_OCPP, this.minLevel);
+    }
+    return this.minLevel;
+  }
+
+  isRawFramesEnabledFor(chargerId) {
+    if (this.rawFrames) return true;
+    if (chargerId && this.framesFor.has(String(chargerId))) return true;
+    return false;
+  }
+
+  _resolveContext(extra = {}) {
+    const store = getLogContext();
+    const merged = { ...store, ...(extra || {}) };
+    const clean = {};
+    if (merged.requestId || merged.reqId) clean.reqId = String(merged.requestId || merged.reqId);
+    if (merged.correlationId) clean.corrId = String(merged.correlationId);
+    if (merged.userId) clean.userId = String(merged.userId);
+    if (merged.stationId) clean.stationId = String(merged.stationId);
+    if (merged.chargerId || merged.ocppConnectionName) {
+      clean.chargerId = String(merged.chargerId || merged.ocppConnectionName);
+    }
+    if (merged.bookingId) clean.bookingId = String(merged.bookingId);
+    if (merged.transactionId) clean.txId = String(merged.transactionId);
+    return clean;
+  }
+
+  _formatContextTag(ctx) {
+    const parts = [];
+    if (ctx.reqId) parts.push(`req=${ctx.reqId}`);
+    else if (ctx.corrId) parts.push(`corr=${ctx.corrId}`);
+    if (ctx.userId) parts.push(`userId=${ctx.userId}`);
+    if (ctx.stationId) parts.push(`stationId=${ctx.stationId}`);
+    if (ctx.chargerId) parts.push(`chargerId=${ctx.chargerId}`);
+    if (ctx.bookingId) parts.push(`bookingId=${ctx.bookingId}`);
+    if (ctx.txId) parts.push(`txId=${ctx.txId}`);
+    return parts.length > 0 ? `[${parts.join(' ')}] ` : '';
+  }
+
+  _formatOutputLine(now, levelName, category, message, ctx, extraJson = {}) {
     if (this.type === 'json') {
-      const payload = JSON.stringify({
+      return `${JSON.stringify({
         time: now.toISOString(),
         level: levelName,
+        category,
         logger: this.name,
-        message: logArgs,
-      });
-      if (levelNum >= LEVELS.error) console.error(payload);
-      else console.log(payload);
-    } else {
-      if (levelNum >= LEVELS.error) console.error(readableLog.trimEnd());
-      else if (levelNum === LEVELS.warn) console.warn(readableLog.trimEnd());
-      else console.log(readableLog.trimEnd());
+        ...ctx,
+        message,
+        ...extraJson,
+      })}\n`;
+    }
+    const ctxTag = this._formatContextTag(ctx);
+    return `[${now.toISOString()}] [${levelName}] [${category}] ${ctxTag}${message}\n`;
+  }
+
+  _writeToConsole(levelNum, formattedLine) {
+    const trimmed = formattedLine.trimEnd();
+    if (levelNum >= LEVELS.error) console.error(trimmed);
+    else if (levelNum === LEVELS.warn) console.warn(trimmed);
+    else console.log(trimmed);
+  }
+
+  _targetFileFor(category, now, chargerOpts = null) {
+    const dateStr = formatDateYmd(now);
+    if (chargerOpts?.stream) {
+      const safeId = sanitizeChargerName(chargerOpts.chargerId);
+      const useSubdir = this.sink?.canCreateChargerDir(safeId);
+      const dirName = useSubdir ? safeId : '_overflow';
+      if (!useSubdir && !this._overflowWarned && this.sink && !this.sink.disabled) {
+        this._overflowWarned = true;
+        console.warn(`[Logger] Max charger directories exceeded; routing extra charger "${safeId}" to chargers/_overflow/`);
+      }
+      return path.join(this.logDir, 'chargers', dirName, `${chargerOpts.stream}-${dateStr}.log`);
+    }
+    const cleanCat = LOG_CATEGORIES.includes(category) ? category : 'system';
+    const prefix = cleanCat === 'chargers' ? 'chargers' : cleanCat;
+    return path.join(this.logDir, cleanCat, `${prefix}-${dateStr}.log`);
+  }
+
+  _dispatchEntry({ levelNum, category, message, ctx, stack = null, chargerOpts = null, skipConsole = false }) {
+    const now = new Date();
+    const levelName = LEVEL_NAMES[levelNum] || 'INFO';
+    const line = this._formatOutputLine(now, levelName, category, message, ctx);
+
+    if (!skipConsole) {
+      this._writeToConsole(levelNum, line);
     }
 
-    if (this.enableFileTransport) {
-      try {
-        const year = now.getFullYear();
-        const month = String(now.getMonth() + 1).padStart(2, '0');
-        const day = String(now.getDate()).padStart(2, '0');
-        const fileDate = `${year}-${month}-${day}`;
-        const { subDir, prefix } = classifyLog(this.name, logArgs);
-        const targetDir = path.join(this.logDir, subDir);
-        if (!fs.existsSync(targetDir)) fs.mkdirSync(targetDir, { recursive: true });
-        fs.appendFileSync(path.join(targetDir, `${prefix}-${fileDate}.log`), readableLog);
-      } catch {
-        // non-fatal file transport error
+    if (!this.enableFileTransport || !this.sink || this.sink.disabled) return;
+
+    // File routing: error/ receives every ERROR/FATAL exactly once (with stack trace if any);
+    // fault alerts also write to _faults.log + charger faults.log; otherwise 1 file per event.
+    if (levelNum >= LEVELS.error && category !== 'error') {
+      const errorMsg = `[src=${category}] ${message}${stack ? `\n${stack}` : ''}`;
+      const errorLine = this._formatOutputLine(now, levelName, 'error', errorMsg, ctx, stack ? { stack, sourceCategory: category } : { sourceCategory: category });
+      this.sink.enqueue(this._targetFileFor('error', now), errorLine, levelNum);
+    }
+
+    const primaryFile = this._targetFileFor(category, now, chargerOpts);
+    const primaryLine = category === 'error' && stack
+      ? this._formatOutputLine(now, levelName, 'error', `${message}\n${stack}`, ctx, { stack })
+      : line;
+    this.sink.enqueue(primaryFile, primaryLine, levelNum);
+
+    if (this.legacyCompat && (category === 'chargers' || chargerOpts)) {
+      const d = formatDateYmd(now);
+      this.sink.enqueue(path.join(this.logDir, 'charger-logs', `charger-log-${d}.log`), line, levelNum);
+    }
+  }
+
+  _flushDedupeKey(key) {
+    const entry = this._dedupeMap.get(key);
+    if (!entry) return;
+    this._dedupeMap.delete(key);
+    if (entry.count > 1) {
+      const secs = Math.max(1, Math.round((entry.lastMs - entry.firstMs) / 1000));
+      this._dispatchEntry({
+        levelNum: entry.levelNum,
+        category: entry.category,
+        message: `${entry.msg} (repeated ${entry.count} times in ${secs}s)`,
+        ctx: entry.ctx,
+        chargerOpts: entry.chargerOpts,
+      });
+    }
+  }
+
+  _emitWithDedupe({ levelNum, category, message, ctx, stack = null, chargerOpts = null, skipDedupe = false, skipConsole = false }) {
+    if (this.dedupeWindowSec <= 0 || skipDedupe) {
+      this._dispatchEntry({ levelNum, category, message, ctx, stack, chargerOpts, skipConsole });
+      return;
+    }
+
+    const nowMs = Date.now();
+    const windowMs = this.dedupeWindowSec * 1000;
+    const key = `${category}|${levelNum}|${chargerOpts?.chargerId || ''}|${chargerOpts?.stream || ''}|${message}`;
+    const existing = this._dedupeMap.get(key);
+
+    if (existing && nowMs - existing.firstMs <= windowMs) {
+      existing.count += 1;
+      existing.lastMs = nowMs;
+      return;
+    }
+
+    if (existing) {
+      this._flushDedupeKey(key);
+    }
+
+    this._dedupeMap.set(key, {
+      levelNum,
+      category,
+      msg: message,
+      ctx,
+      chargerOpts,
+      firstMs: nowMs,
+      lastMs: nowMs,
+      count: 1,
+    });
+    this._dispatchEntry({ levelNum, category, message, ctx, stack, chargerOpts, skipConsole });
+  }
+
+  logTo(category, level, message, meta = {}, extraOpts = {}) {
+    const levelNum = typeof level === 'number' ? level : parseLevel(level, LEVELS.info);
+    if (levelNum < this._effectiveMinLevel(category)) return;
+    const ctx = this._resolveContext(meta);
+    const cleanMsg = redactString(message);
+    const stack = extraOpts.stack || (meta?.error instanceof Error ? extractCompactStack([meta.error]) : null);
+    this._emitWithDedupe({
+      levelNum,
+      category,
+      message: cleanMsg,
+      ctx,
+      stack,
+      chargerOpts: extraOpts.chargerOpts || null,
+      skipDedupe: Boolean(extraOpts.skipDedupe),
+      skipConsole: Boolean(extraOpts.skipConsole),
+    });
+  }
+
+  chargerEvent(chargerId, stream, level, message, meta = {}) {
+    const levelNum = typeof level === 'number' ? level : parseLevel(level, LEVELS.info);
+    if (levelNum < this._effectiveMinLevel('chargers')) return;
+    const id = chargerId || meta?.chargerId || '_unassigned';
+    const ctx = this._resolveContext({ ...meta, chargerId: id });
+    const cleanMsg = redactString(message);
+    const stack = meta?.error instanceof Error ? extractCompactStack([meta.error]) : null;
+    this._emitWithDedupe({
+      levelNum,
+      category: 'chargers',
+      message: cleanMsg,
+      ctx,
+      stack,
+      chargerOpts: { chargerId: id, stream },
+      skipDedupe: Boolean(meta?.skipDedupe),
+    });
+  }
+
+  fault(chargerId, {
+    severity = 'error',
+    code = 'FAULT',
+    component = 'EVSE',
+    connectorId = null,
+    message = '',
+    meta = {},
+  } = {}) {
+    const levelNum = severity === 'warn' ? LEVELS.warn : LEVELS.error;
+    const safeId = sanitizeChargerName(chargerId || '_unassigned');
+    const now = new Date();
+    const windowMs = Math.max(1, this.dedupeWindowSec) * 1000;
+    const dedupeKey = `${safeId}|${code}|${component}|${connectorId ?? ''}`;
+    const existing = this._faultDedupeMap.get(dedupeKey);
+    const nowMs = Date.now();
+
+    let statusTag = 'first_seen';
+    if (existing && nowMs - existing.firstMs <= windowMs) {
+      existing.count += 1;
+      existing.lastMs = nowMs;
+      return;
+    } else if (existing && existing.count > 1) {
+      // Flush previous summary before starting a new window
+      const prevMsg = `[FAULT] charger=${safeId} code=${code} component=${component}${connectorId != null ? ` connector=${connectorId}` : ''} status=repeated x${existing.count}`;
+      this._writeFaultLines(safeId, levelNum, prevMsg, meta, now);
+    }
+
+    this._faultDedupeMap.set(dedupeKey, {
+      safeId,
+      code,
+      component,
+      connectorId,
+      severity,
+      message,
+      meta,
+      firstMs: nowMs,
+      lastMs: nowMs,
+      count: 1,
+    });
+
+    const lineMsg = `[FAULT] charger=${safeId} severity=${severity} code=${code} component=${component}${connectorId != null ? ` connector=${connectorId}` : ''} status=${statusTag} ${redactString(message)}`.trim();
+    this._writeFaultLines(safeId, levelNum, lineMsg, meta, now);
+  }
+
+  _writeFaultLines(safeId, levelNum, msg, meta, now = new Date()) {
+    const ctx = this._resolveContext({ ...meta, chargerId: safeId });
+    const levelName = LEVEL_NAMES[levelNum] || 'ERROR';
+    const textLine = this._formatOutputLine(now, levelName, 'faults', msg, ctx);
+    this._writeToConsole(levelNum, textLine);
+    if (!this.enableFileTransport || !this.sink || this.sink.disabled) return;
+
+    const chargerFaultPath = this._targetFileFor('chargers', now, { chargerId: safeId, stream: 'faults' });
+    const combinedFaultPath = path.join(this.logDir, 'chargers', '_faults.log');
+    this.sink.enqueue(chargerFaultPath, textLine, levelNum);
+    this.sink.enqueue(combinedFaultPath, textLine, levelNum);
+
+    if (levelNum >= LEVELS.error) {
+      const errLine = this._formatOutputLine(now, levelName, 'error', `[src=faults] ${msg}`, ctx, { sourceCategory: 'faults' });
+      this.sink.enqueue(this._targetFileFor('error', now), errLine, levelNum);
+    }
+  }
+
+  flushFaultDedupe() {
+    const now = new Date();
+    for (const [k, entry] of this._faultDedupeMap.entries()) {
+      this._faultDedupeMap.delete(k);
+      if (entry.count > 1) {
+        const msg = `[FAULT] charger=${entry.safeId} severity=${entry.severity} code=${entry.code} component=${entry.component}${entry.connectorId != null ? ` connector=${entry.connectorId}` : ''} status=repeated x${entry.count}`;
+        this._writeFaultLines(entry.safeId, entry.severity === 'warn' ? LEVELS.warn : LEVELS.error, msg, entry.meta, now);
       }
     }
+  }
+
+  _log(levelNum, args) {
+    const joinedRaw = args.map(compactFormatArg).join(' ');
+    const stack = levelNum >= LEVELS.error ? extractCompactStack(args) : null;
+    const inferred = this.defaultCategory || inferCategoryFromLegacy(this.name, joinedRaw);
+    const category = inferred === 'charger_frame' ? 'chargers' : inferred;
+
+    if (levelNum < this._effectiveMinLevel(category)) return;
+
+    const chargerId = extractChargerIdFromText(joinedRaw);
+    const ctx = this._resolveContext(chargerId ? { chargerId } : {});
+    let chargerOpts = null;
+    if (inferred === 'charger_frame' || category === 'chargers') {
+      const stream = inferred === 'charger_frame' ? 'frames' : 'connection';
+      chargerOpts = { chargerId: chargerId || '_unassigned', stream };
+    }
+
+    this._emitWithDedupe({
+      levelNum,
+      category,
+      message: joinedRaw,
+      ctx,
+      stack,
+      chargerOpts,
+    });
   }
 
   silly(...args) { this._log(LEVELS.silly, args); }
@@ -143,14 +972,48 @@ export class AppLogger {
   warn(...args) { this._log(LEVELS.warn, args); }
   error(...args) { this._log(LEVELS.error, args); }
   fatal(...args) { this._log(LEVELS.fatal, args); }
+
+  async flush() {
+    for (const k of [...this._dedupeMap.keys()]) {
+      this._flushDedupeKey(k);
+    }
+    this.flushFaultDedupe();
+    if (this.sink) {
+      await this.sink.flush();
+    }
+  }
+
+  async shutdown() {
+    await this.flush();
+  }
 }
 
+let defaultRootLogger = null;
+
 export function createLogger(config = {}) {
-  return new AppLogger({
+  const logger = new AppLogger({
     name: config.name || getBrandConfig().loggerName,
-    minLevel: config.logLevel ?? 3,
-    type: process.env.DEPLOYMENT_TARGET === 'cloud' ? 'json' : 'pretty',
-    logDir: config.logDir || path.resolve(process.cwd(), 'logs'),
+    minLevel: process.env.LOG_LEVEL ?? config.logLevel ?? 'info',
+    type: process.env.LOG_FORMAT || (process.env.DEPLOYMENT_TARGET === 'cloud' ? 'json' : 'text'),
+    logDir: config.logDir || process.env.LOG_DIR || path.resolve(process.cwd(), 'logs'),
     enableFileTransport: config.enableFileTransport !== false,
   });
+  defaultRootLogger = logger;
+  return logger;
+}
+
+export function getRootLogger() {
+  if (!defaultRootLogger) {
+    defaultRootLogger = createLogger();
+  }
+  return defaultRootLogger;
+}
+
+export async function runLogRetentionCleanup({ logDir, retentionDays, compress } = {}) {
+  const sink = new AsyncFileSink({
+    logDir: logDir || process.env.LOG_DIR || path.resolve(process.cwd(), 'logs'),
+    retentionDays,
+    compress,
+  });
+  return sink.runMaintenance();
 }
