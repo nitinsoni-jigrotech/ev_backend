@@ -26,7 +26,7 @@ import {
   initDefaultPaymentGateways,
   InvoiceService,
   PayUFinanceService,
-} from '../../services/jakhar-finance/index.js';
+} from '../../payments/index.js';
 import {
   AdminDashboardAuthService,
   AdminFinanceService,

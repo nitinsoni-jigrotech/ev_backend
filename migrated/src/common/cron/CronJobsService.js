@@ -18,7 +18,7 @@ import {
   getWeeklySettlementWindow,
   normalizePartnerStatus,
   roundCurrency,
-} from '../../services/jakhar-finance/settlementUtils.js';
+} from '../../payments/settlement/settlementUtils.js';
 
 export class CronJobsService {
   constructor(deps = {}) {

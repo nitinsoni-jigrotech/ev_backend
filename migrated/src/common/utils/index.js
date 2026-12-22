@@ -10,7 +10,7 @@ export * from '../integrations/storage.js';
 export * from '../integrations/sms.js';
 export * from '../integrations/email.js';
 export * from '../integrations/emailTemplates.js';
-export * from '../../utils/payu.js';
+export * from '../../payments/payu/payuCrypto.js';
 export * from '../integrations/firebase.js';
 export * from './validation.js';
 export * from '../../utils/ocppValidator.js';

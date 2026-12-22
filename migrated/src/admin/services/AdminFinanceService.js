@@ -9,9 +9,9 @@ import { getBrandConfig } from '../../common/config/brandConfig.js';
 import { createAppModels } from '../../common/models/index.js';
 import { GlobalResponse } from '../../common/utils/validation.js';
 import { sendPushNotification } from '../../common/integrations/firebase.js';
-import { getPayUConfig } from '../../utils/payu.js';
-import { calculateSessionFinancials } from '../../services/jakhar-finance/financialUtils.js';
-import { InvoiceService } from '../../services/jakhar-finance/InvoiceService.js';
+import { getPayUConfig } from '../../payments/payu/payuCrypto.js';
+import { calculateSessionFinancials } from '../../payments/settlement/financialUtils.js';
+import { InvoiceService } from '../../payments/invoices/InvoiceService.js';
 import {
   calculateSettlementPayoutFees,
   computePartnerSettlementBalance,
@@ -21,7 +21,7 @@ import {
   normalizePartnerStatus,
   normalizeUserBankDetails,
   roundCurrency,
-} from '../../services/jakhar-finance/settlementUtils.js';
+} from '../../payments/settlement/settlementUtils.js';
 import { AdminDashboardAuthService } from './AdminDashboardAuthService.js';
 
 const __filename = fileURLToPath(import.meta.url);

@@ -34,7 +34,7 @@ import {
 import { MemoryCache, RedisCache } from './common/integrations/cache.js';
 import { createLogger } from './common/utils/logger.js';
 import { OCPPValidator } from './utils/ocppValidator.js';
-import { logPayUConfigDiagnostics, validatePaymentEnvironmentOnStartup } from './utils/payu.js';
+import { logPayUConfigDiagnostics, validatePaymentEnvironmentOnStartup } from './payments/payu/payuCrypto.js';
 import { isSafeTestMode } from './common/utils/safeMode.js';
 import { initFirebase } from './common/integrations/firebase.js';
 import { LocalStorage } from './common/integrations/storage.js';

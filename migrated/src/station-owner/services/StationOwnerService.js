@@ -9,7 +9,7 @@ import { sendPushNotification } from '../../common/integrations/firebase.js';
 import { liveSessionEmitter } from '../../common/utils/validation.js';
 import { LegacyPortalAuthService } from '../../services/jakhar-auth/LegacyPortalAuthService.js';
 import { calculateSessionMetrics } from '../../services/jakhar-ev/EvStationService.js';
-import { calculateSessionFinancials } from '../../services/jakhar-finance/financialUtils.js';
+import { calculateSessionFinancials } from '../../payments/settlement/financialUtils.js';
 import {
   calculateSettlementPayoutFees,
   computePartnerSettlementBalance,
@@ -17,7 +17,7 @@ import {
   normalizePartnerStatus,
   normalizeUserBankDetails,
   roundCurrency,
-} from '../../services/jakhar-finance/settlementUtils.js';
+} from '../../payments/settlement/settlementUtils.js';
 import { AdminStationsChargersService } from '../../admin/services/AdminStationsChargersService.js';
 import { CronJobsService } from '../../common/cron/CronJobsService.js';
 

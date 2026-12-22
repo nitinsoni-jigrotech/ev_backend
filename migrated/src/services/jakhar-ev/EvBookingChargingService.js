@@ -8,8 +8,8 @@ import { sendPushNotification } from '../../common/integrations/firebase.js';
 import { GlobalResponse, liveSessionEmitter } from '../../common/utils/validation.js';
 import { CacheNamespace } from '../../common/integrations/cache.js';
 import { createIdentifier } from '../core-ocpp/base.js';
-import { calculateSessionFinancials, resolveCommissionAndFeeRates } from '../jakhar-finance/financialUtils.js';
-import { InvoiceService } from '../jakhar-finance/InvoiceService.js';
+import { calculateSessionFinancials, resolveCommissionAndFeeRates } from '../../payments/settlement/financialUtils.js';
+import { InvoiceService } from '../../payments/invoices/InvoiceService.js';
 import {
   calculateSessionMetrics,
   extractString,

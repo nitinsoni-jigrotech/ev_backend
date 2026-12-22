@@ -7,7 +7,7 @@ import { clearSessionCache, verifyJwtToken } from '../../common/middleware/authM
 import { createAppModels, RepositoryStore } from '../../common/models/index.js';
 import { LegacyPortalAuthService } from '../../services/jakhar-auth/LegacyPortalAuthService.js';
 import { sendOtp as sendEmailOtp } from '../../common/integrations/email.js';
-import { calculateSessionFinancials, parseEnergy } from '../../services/jakhar-finance/financialUtils.js';
+import { calculateSessionFinancials, parseEnergy } from '../../payments/settlement/financialUtils.js';
 
 export class AdminDashboardAuthService {
   constructor(deps = {}) {
