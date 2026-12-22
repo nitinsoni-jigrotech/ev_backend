@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import { getBrandConfig } from '../../common/config/brandConfig.js';
+import { emitDomainLog } from '../../common/utils/logger.js';
 import { query, queryOne, withTransaction } from '../../common/db/index.js';
 import { createAppModels } from '../../common/models/index.js';
 import { sendInvoiceEmail } from '../../common/integrations/email.js';
@@ -187,6 +188,14 @@ export class InvoiceService {
       );
     });
 
+    emitDomainLog(
+      this.logger,
+      'payment',
+      'info',
+      `[Invoice] Generated ${resolvedInvoice?.invoiceNumber || resolvedInvoice?.id} booking=${b.id} total=₹${Number(totalAmount).toFixed(2)}`,
+      { bookingId: String(b.id), userId: b.userId ? String(b.userId) : undefined },
+    );
+
     if (sendEmail && resolvedInvoice && user && user.email && resolvedInvoice.invoiceNumber) {
       const durationHours = Math.floor((b.durationMinutes || 0) / 60);
       const durationMins = (b.durationMinutes || 0) % 60;
@@ -238,7 +247,9 @@ export class InvoiceService {
         },
       };
 
-      this.sendInvoiceEmailFn(user.email, emailPayload).catch(() => {});
+      this.sendInvoiceEmailFn(user.email, emailPayload).catch((err) => {
+        emitDomainLog(this.logger, 'integrations', 'warn', `[Invoice] Email delivery failed booking=${b.id}: ${err?.message || err}`);
+      });
     }
 
     return resolvedInvoice;

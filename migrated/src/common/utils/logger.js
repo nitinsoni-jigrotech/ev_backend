@@ -25,6 +25,20 @@ export function updateLogContext(patch) {
   Object.assign(store, patch);
 }
 
+export function setAuditDiff(diff = {}) {
+  const store = logContextStorage.getStore();
+  if (!store || !diff || typeof diff !== 'object') return;
+  const prev = store.audit && typeof store.audit === 'object' ? store.audit : {};
+  store.audit = {
+    ...prev,
+    ...diff,
+  };
+}
+
+export function getAuditDiff() {
+  return logContextStorage.getStore()?.audit || null;
+}
+
 export const LEVELS = {
   silly: 0,
   trace: 1,
@@ -984,7 +998,137 @@ export class AppLogger {
   }
 
   async shutdown() {
+    flushCronIdleSummaries(this, { force: false });
     await this.flush();
+  }
+}
+
+const cronStateByLogger = new WeakMap();
+const fallbackCronState = new Map();
+
+function getCronJobMap(logger) {
+  if (logger && typeof logger === 'object') {
+    let m = cronStateByLogger.get(logger);
+    if (!m) {
+      m = new Map();
+      cronStateByLogger.set(logger, m);
+    }
+    return m;
+  }
+  return fallbackCronState;
+}
+
+export function emitDomainLog(logger, category, level, message, meta = {}) {
+  const active = logger && typeof logger.logTo === 'function' ? logger : null;
+  if (active) {
+    active.logTo(category, level, message, meta);
+    return;
+  }
+  if (logger && typeof logger[level] === 'function') {
+    logger[level](message);
+    return;
+  }
+  const root = getRootLogger();
+  root.logTo(category, level, message, meta);
+}
+
+export function recordCronRun(logger, jobName, { found = 0, updated = 0, failed = 0, error = null, details = '' } = {}) {
+  const active = logger && typeof logger.logTo === 'function' ? logger : getRootLogger();
+  const map = getCronJobMap(active);
+  const now = Date.now();
+  const summaryMs = Math.max(10, Number(process.env.LOG_CRON_IDLE_SUMMARY_MS || 3600_000));
+  let entry = map.get(jobName);
+  if (!entry) {
+    entry = { idleRuns: 0, lastSummaryAt: now };
+    map.set(jobName, entry);
+  }
+
+  if (error || failed > 0) {
+    entry.idleRuns = 0;
+    entry.lastSummaryAt = now;
+    const errText = error ? (error?.message || String(error)) : 'failed';
+    emitDomainLog(
+      active,
+      'cron',
+      'error',
+      `[CRON] job=${jobName} failed=${Math.max(1, failed)} found=${found} updated=${updated} error=${errText}${details ? ` ${details}` : ''}`,
+      error instanceof Error ? { error } : {},
+    );
+    return;
+  }
+
+  if (found > 0 || updated > 0 || (details && String(details).trim() !== '')) {
+    entry.idleRuns = 0;
+    entry.lastSummaryAt = now;
+    emitDomainLog(
+      active,
+      'cron',
+      'info',
+      `[CRON] job=${jobName} found=${found} updated=${updated}${details ? ` ${details}` : ''}`,
+    );
+    return;
+  }
+
+  entry.idleRuns += 1;
+  if (now - entry.lastSummaryAt >= summaryMs) {
+    const periodSec = Math.max(1, Math.round((now - entry.lastSummaryAt) / 1000));
+    const runs = entry.idleRuns;
+    entry.idleRuns = 0;
+    entry.lastSummaryAt = now;
+    emitDomainLog(
+      active,
+      'cron',
+      'info',
+      `[CRON] job=${jobName} status=idle idleRuns=${runs} period=${periodSec}s (found=0, updated=0)`,
+    );
+  }
+}
+
+export function flushCronIdleSummaries(logger, { force = false } = {}) {
+  const active = logger && typeof logger.logTo === 'function' ? logger : getRootLogger();
+  const map = getCronJobMap(active);
+  const now = Date.now();
+  const summaryMs = Math.max(10, Number(process.env.LOG_CRON_IDLE_SUMMARY_MS || 3600_000));
+  for (const [jobName, entry] of map.entries()) {
+    if (entry.idleRuns > 0 && (force || now - entry.lastSummaryAt >= summaryMs)) {
+      const periodSec = Math.max(1, Math.round((now - entry.lastSummaryAt) / 1000));
+      const runs = entry.idleRuns;
+      entry.idleRuns = 0;
+      entry.lastSummaryAt = now;
+      emitDomainLog(
+        active,
+        'cron',
+        'info',
+        `[CRON] job=${jobName} status=idle idleRuns=${runs} period=${periodSec}s (found=0, updated=0)`,
+      );
+    }
+  }
+}
+
+export function logWalletTxn(
+  logger,
+  { direction = 'credit', userId, amount, beforeBalance, afterBalance, reason = '', referenceId = '', extra = '' } = {},
+) {
+  const amtNum = Number(amount || 0);
+  const beforeStr = beforeBalance != null && Number.isFinite(Number(beforeBalance))
+    ? `₹${Number(beforeBalance).toFixed(2)}`
+    : 'unknown';
+  const afterStr = afterBalance != null && Number.isFinite(Number(afterBalance))
+    ? `₹${Number(afterBalance).toFixed(2)}`
+    : 'unknown';
+  const dir = String(direction || 'credit').toUpperCase();
+  const msg = `[WALLET] ${dir} userId=${userId || 'unknown'} amount=₹${amtNum.toFixed(2)} before=${beforeStr} after=${afterStr} reason=${JSON.stringify(String(reason || ''))} ref=${referenceId || 'none'}${extra ? ` ${extra}` : ''}`;
+  emitDomainLog(logger, 'wallet', 'info', msg, { userId: userId ? String(userId) : undefined });
+}
+
+export function sanitizeAuditSummary(val) {
+  if (!val || typeof val !== 'object') return null;
+  const cleaned = redactValue(val);
+  try {
+    const s = JSON.stringify(cleaned);
+    return s.length > 300 ? `${s.slice(0, 297)}...` : s;
+  } catch {
+    return '[unserializable]';
   }
 }
 

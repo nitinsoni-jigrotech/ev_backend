@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import { emitDomainLog } from '../../common/utils/logger.js';
 import { Op, query, queryOne } from '../../common/db/index.js';
 import { createAppModels } from '../../common/models/index.js';
 import { getPayUPayoutConfig, isPayoutEnabled } from '../payu/payuCrypto.js';
@@ -562,7 +563,7 @@ export const executePayUSettlementPayout = async ({
       reference: settlement?.id || payoutRefId,
     }).catch(() => null);
 
-    log?.info?.(`[PayU Payout] [TEST MODE] Settlement ${settlement?.id} paid UTR=${mockUtr}`);
+    emitDomainLog(log, 'payment', 'info', `[PayU Payout] [TEST MODE] Settlement ${settlement?.id} paid UTR=${mockUtr}`);
     return {
       success: true,
       status: 'Paid',
@@ -654,6 +655,7 @@ export const executePayUSettlementPayout = async ({
       reference: settlement?.id || payoutRefId,
     }).catch(() => null);
 
+    emitDomainLog(log, 'payment', 'info', `[PayU Payout] Transfer executed settlement=${settlement?.id || 'direct'} status=${isCompleted ? 'Paid' : 'Processing'} ref=${payoutRefId}`);
     return {
       success: true,
       status: isCompleted ? 'Paid' : 'Processing',
@@ -663,7 +665,7 @@ export const executePayUSettlementPayout = async ({
       message: transferData.message || (isCompleted ? 'PayU payout completed.' : 'PayU payout initiated and awaiting bank confirmation.'),
     };
   } catch (err) {
-    log?.error?.('[PayU Payout] Transfer error:', err?.message || err);
+    emitDomainLog(log, 'payment', 'error', `[PayU Payout] Transfer error: ${err?.message || err}`, err instanceof Error ? { error: err } : {});
     return {
       success: false,
       status: 'Failed',

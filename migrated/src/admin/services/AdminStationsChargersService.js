@@ -4,6 +4,7 @@ import { getBrandConfig, OCPP_CallAction, OCPPVersion } from '../../common/confi
 import { Op, query, queryAll } from '../../common/db/index.js';
 import { createAppModels, RepositoryStore } from '../../common/models/index.js';
 import { CacheNamespace, MemoryCache } from '../../common/integrations/cache.js';
+import { setAuditDiff } from '../../common/utils/logger.js';
 import { createIdentifier } from '../../ocpp/base.js';
 import { sendPushNotification } from '../../common/integrations/firebase.js';
 import {
@@ -686,6 +687,16 @@ export class AdminStationsChargersService {
     if (!updateFields.lng && station.lng) updateFields.lng = station.lng;
 
     await Station.updateByPk(station.id, updateFields);
+    setAuditDiff({
+      action: 'update_station',
+      targetId: String(station.id),
+      before: { status: station.status, pricePerUnit: station.pricePerUnit, platformCommission: station.platformCommission },
+      after: {
+        status: updateFields.status ?? station.status,
+        pricePerUnit: updateFields.pricePerUnit ?? station.pricePerUnit,
+        platformCommission: updateFields.platformCommission ?? station.platformCommission,
+      },
+    });
     if (updateFields.pricePerUnit != null) {
       await Charger.updateAll({ pricePerUnit: updateFields.pricePerUnit }, { stationId: station.id }).catch(() => {});
     }
@@ -1753,6 +1764,12 @@ export class AdminStationsChargersService {
       const charger = (await Charger.findByPk(chargerId)) || (await Charger.findOne({ where: { ocppId: chargerId } }));
       if (charger) {
         await Charger.updateByPk(charger.id, { status }).catch(() => {});
+        setAuditDiff({
+          action: 'superadmin_charger_status',
+          targetId: String(charger.id),
+          before: { status: charger.status },
+          after: { status },
+        });
       }
     }
     return { message: 'Status updated successfully' };
@@ -1794,6 +1811,12 @@ export class AdminStationsChargersService {
     else if (isOnline) patch.status = 'online';
 
     const updated = await Charger.updateByPk(charger.id, patch);
+    setAuditDiff({
+      action: 'update_charger_status',
+      targetId: String(charger.id),
+      before: { status: charger.status },
+      after: { status: updated.status, connectorId: targetConnectorId, connectorStatus: connectorFinalStatus },
+    });
 
     const connName = charger.ocppId || charger.id;
     if (connName) {

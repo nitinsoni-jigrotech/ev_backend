@@ -3,6 +3,7 @@ import path from 'node:path';
 import admin from 'firebase-admin';
 import jwt from 'jsonwebtoken';
 import jwksClient from 'jwks-rsa';
+import { emitDomainLog } from '../utils/logger.js';
 import { isSafeTestMode, logSafeMode, maskToken } from '../utils/safeMode.js';
 
 let firebaseReady = false;
@@ -34,13 +35,16 @@ export function initFirebase(logger = console) {
         firebaseReady = true;
         return admin;
       } catch (err) {
-        logger.warn?.(`[firebase] Failed to initialize Firebase Admin SDK from "${p}": ${err?.message}`);
+        emitDomainLog(logger, 'integrations', 'warn', `[firebase] Failed to initialize Firebase Admin SDK from "${p}": ${err?.message}`);
       }
     }
   }
   if (!warnedMissingFirebase) {
     warnedMissingFirebase = true;
-    logger.warn?.(
+    emitDomainLog(
+      logger,
+      'integrations',
+      'warn',
       '[firebase] FIREBASE_SERVICE_ACCOUNT_PATH is missing or file not found; Firebase Admin social login & FCM are disabled.',
     );
   }
@@ -164,6 +168,7 @@ export async function sendPushNotification(fcmToken, { title, body, data = {} },
   }
   const app = initFirebase(logger);
   if (!app) return { sent: false, reason: 'firebase_unconfigured' };
+  const startedAt = Date.now();
   try {
     const strData = {};
     for (const [k, v] of Object.entries(data || {})) {
@@ -174,9 +179,22 @@ export async function sendPushNotification(fcmToken, { title, body, data = {} },
       notification: { title: String(title || ''), body: String(body || '') },
       data: strData,
     });
+    emitDomainLog(
+      logger,
+      'integrations',
+      'info',
+      `[FCM] Push delivered target=${maskToken(fcmToken)} latency=${Date.now() - startedAt}ms`,
+    );
     return { sent: true, messageId };
   } catch (err) {
     const code = err?.code || err?.errorInfo?.code;
+    emitDomainLog(
+      logger,
+      'integrations',
+      'error',
+      `[FCM] Push failed target=${maskToken(fcmToken)} code=${code || 'unknown'} latency=${Date.now() - startedAt}ms reason=${err?.message || err}`,
+      err instanceof Error ? { error: err } : {},
+    );
     return {
       sent: false,
       invalidToken: code === 'messaging/registration-token-not-registered',

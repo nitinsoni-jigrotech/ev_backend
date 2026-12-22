@@ -6,6 +6,7 @@ import { MemoryCache } from '../integrations/cache.js';
 import { sendEmailCustom } from '../integrations/email.js';
 import { escapeHtml } from '../utils/escape.js';
 import { sendPushNotification } from '../integrations/firebase.js';
+import { emitDomainLog, recordCronRun } from '../utils/logger.js';
 import { liveSessionEmitter } from '../utils/validation.js';
 import { calculateSessionMetrics } from '../../ev-app/stations/EvStationService.js';
 import { formatLiveTelemetryPayload } from '../../ev-app/charging/evLiveChargingWs.js';
@@ -63,7 +64,6 @@ export class CronJobsService {
 
   async runFailSafeCron() {
     if (!this.cache) return { checked: 0, stopped: [] };
-    this.logger.info?.('[CRON] Running fail-safe auto-stop scan for active sessions...');
     const stopped = [];
     const { Booking } = this.models;
     const Transaction = this.repos.Transaction;
@@ -162,7 +162,11 @@ export class CronJobsService {
           }
 
           if (stopReason) {
-            this.logger.warn?.(`[AUTO-STOP] Auto-disconnecting session ${bookingId}. Reason: ${stopReason}`);
+            emitDomainLog(this.logger, 'charging', 'warn', `[AUTO-STOP] Auto-disconnecting session ${bookingId}. Reason: ${stopReason}`, {
+              bookingId: String(bookingId),
+              userId: freshBooking.userId ? String(freshBooking.userId) : undefined,
+              stationId: freshBooking.stationId ? String(freshBooking.stationId) : undefined,
+            });
             try {
               if (this.evBookingService?.stopCharging) {
                 await this.evBookingService.stopCharging(bookingId, null, {});
@@ -171,16 +175,27 @@ export class CronJobsService {
               }
               stopped.push({ bookingId, stopReason });
             } catch (stopErr) {
-              this.logger.error?.(`[AUTO-STOP] Error executing stopCharging for ${bookingId}:`, stopErr);
+              emitDomainLog(this.logger, 'charging', 'error', `[AUTO-STOP] Error executing stopCharging for ${bookingId}: ${stopErr?.message || stopErr}`, {
+                bookingId: String(bookingId),
+                error: stopErr instanceof Error ? stopErr : undefined,
+              });
             }
           }
         } catch (sessionErr) {
-          this.logger.error?.(`[CRON] Error processing active booking ${b.id}:`, sessionErr);
+          emitDomainLog(this.logger, 'cron', 'error', `[CRON] Error processing active booking ${b.id}: ${sessionErr?.message || sessionErr}`, {
+            bookingId: String(b.id),
+            error: sessionErr instanceof Error ? sessionErr : undefined,
+          });
         }
       }
+      recordCronRun(
+        this.logger,
+        'fail_safe_auto_stop',
+        stopped.length > 0 ? { found: activeBookings.length, updated: stopped.length } : { found: 0, updated: 0 },
+      );
       return { checked: activeBookings.length, stopped };
     } catch (cronErr) {
-      this.logger.error?.('[CRON] Fatal error during active sessions fetch:', cronErr);
+      recordCronRun(this.logger, 'fail_safe_auto_stop', { error: cronErr });
       return { checked: 0, stopped, error: cronErr?.message };
     }
   }
@@ -379,12 +394,23 @@ export class CronJobsService {
             cancelled.push(bookingId);
           }
         } catch (bErr) {
-          this.logger.error?.(`[CRON] Error in booking automation for booking ${booking.id}:`, bErr);
+          emitDomainLog(this.logger, 'cron', 'error', `[CRON] Error in booking automation for booking ${booking.id}: ${bErr?.message || bErr}`, {
+            bookingId: String(booking.id),
+            error: bErr instanceof Error ? bErr : undefined,
+          });
         }
       }
+      const actionCount = cancelled.length + reminded.length;
+      recordCronRun(
+        this.logger,
+        'booking_automation',
+        actionCount > 0
+          ? { found: activePendingBookings.length, updated: actionCount, details: `cancelled=${cancelled.length} reminded=${reminded.length}` }
+          : { found: 0, updated: 0 },
+      );
       return { checked: activePendingBookings.length, cancelled, reminded };
     } catch (err) {
-      this.logger.error?.('[CRON] Fatal error in booking automation cron:', err);
+      recordCronRun(this.logger, 'booking_automation', { error: err });
       return { checked: 0, cancelled, reminded, error: err?.message };
     }
   }
@@ -534,6 +560,7 @@ export class CronJobsService {
       const window = getWeeklySettlementWindow(now);
 
       if (!options.force && window.istWeekday !== 1) {
+        recordCronRun(this.logger, 'auto_settlement', { found: 0, updated: 0 });
         return {
           skipped: true,
           reason: `Scheduled for Monday IST (7-day cycle); current IST weekday=${window.istWeekday}`,
@@ -781,7 +808,10 @@ export class CronJobsService {
               message: payoutRes.message,
             });
           } catch (partnerErr) {
-            this.logger.error?.(`[AUTO-SETTLEMENT CRON] Error processing ${group.role} ${userId}:`, partnerErr);
+            emitDomainLog(this.logger, 'cron', 'error', `[AUTO-SETTLEMENT CRON] Error processing ${group.role} ${userId}: ${partnerErr?.message || partnerErr}`, {
+              userId: String(userId),
+              error: partnerErr instanceof Error ? partnerErr : undefined,
+            });
             results.push({
               type: group.role,
               userId,
@@ -791,8 +821,10 @@ export class CronJobsService {
           }
         }
       }
+      const createdTotal = results.filter((r) => r.id).length;
+      recordCronRun(this.logger, 'auto_settlement', { found: results.length, updated: createdTotal });
     } catch (err) {
-      this.logger.error?.('[AUTO-SETTLEMENT CRON] Fatal error executing auto-settlement cron:', err);
+      recordCronRun(this.logger, 'auto_settlement', { error: err });
     } finally {
       this._autoSettlementRunning = false;
     }
@@ -820,21 +852,33 @@ export class CronJobsService {
       });
 
       if (staleBookings.length === 0) {
-        this.logger.debug?.('[Reconcile] No stale bookings found.');
+        recordCronRun(this.logger, 'reconcile_stale_bookings', { found: 0, updated: 0 });
         return [];
       }
 
-      this.logger.warn?.(
-        `[Reconcile] Found ${staleBookings.length} bookings with finalMeterReceived=false older than 2 h. Manual review required.`
+      recordCronRun(this.logger, 'reconcile_stale_bookings', {
+        found: staleBookings.length,
+        updated: 0,
+        details: 'manual_review_required',
+      });
+      emitDomainLog(
+        this.logger,
+        'charging',
+        'warn',
+        `[Reconcile] Found ${staleBookings.length} bookings with finalMeterReceived=false older than 2 h. Manual review required.`,
       );
       for (const bj of staleBookings) {
-        this.logger.warn?.(
-          `[Reconcile] STALE BOOKING: id=${bj.id}, stationId=${bj.stationId}, chargerId=${bj.chargerId}, connectorId=${bj.connectorId}, linkedTxDbId=${bj.linkedTxDbId ?? 'null'}, userId=${bj.userId ?? 'null'}, startTime=${bj.startTime}, status=${bj.status}, energy=${bj.energy} kWh`
+        emitDomainLog(
+          this.logger,
+          'charging',
+          'warn',
+          `[Reconcile] STALE BOOKING: id=${bj.id}, stationId=${bj.stationId}, chargerId=${bj.chargerId}, connectorId=${bj.connectorId}, linkedTxDbId=${bj.linkedTxDbId ?? 'null'}, userId=${bj.userId ?? 'null'}, startTime=${bj.startTime}, status=${bj.status}, energy=${bj.energy} kWh`,
+          { bookingId: String(bj.id), userId: bj.userId ? String(bj.userId) : undefined, stationId: bj.stationId ? String(bj.stationId) : undefined },
         );
       }
       return staleBookings;
     } catch (err) {
-      this.logger.error?.('[Reconcile] Error during stale booking reconciliation:', err);
+      recordCronRun(this.logger, 'reconcile_stale_bookings', { error: err });
       return [];
     }
   }
@@ -914,6 +958,7 @@ export class CronJobsService {
 
   async runOfferScheduleCron() {
     const { Offer } = this.models;
+    let updatedCount = 0;
     try {
       const now = new Date();
       const scheduledOffers = await Offer.findAll({ where: { status: 'Scheduled' } });
@@ -927,6 +972,7 @@ export class CronJobsService {
         }
         if (targetTime && targetTime <= now && !sched.notificationSent) {
           await this.dispatchOfferNotification(o);
+          updatedCount += 1;
         }
       }
 
@@ -943,10 +989,12 @@ export class CronJobsService {
         if (endTime && endTime <= now) {
           const updated = await Offer.updateByPk(o.id, { status: 'Expired' });
           this.liveSessionEmitter?.emitOfferCreated?.(updated || { ...o, status: 'Expired' });
+          updatedCount += 1;
         }
       }
+      recordCronRun(this.logger, 'offer_schedule', { found: updatedCount, updated: updatedCount });
     } catch (err) {
-      this.logger.error?.('Error running offer schedule cron:', err);
+      recordCronRun(this.logger, 'offer_schedule', { error: err });
     }
   }
 
@@ -1256,6 +1304,7 @@ export class CronJobsService {
 
   async runNotificationScheduleCron() {
     const { Notification } = this.models;
+    let dispatchedCount = 0;
     try {
       const now = new Date();
       const scheduledNotifications = await Notification.findAll({
@@ -1302,10 +1351,12 @@ export class CronJobsService {
         if (scheduledTime <= now) {
           await Notification.updateByPk(notif.id, { status: 'Sent', sentAt: new Date() });
           this.dispatchCampaignNotification(notif).catch(() => {});
+          dispatchedCount += 1;
         }
       }
+      recordCronRun(this.logger, 'notification_schedule', { found: dispatchedCount, updated: dispatchedCount });
     } catch (err) {
-      this.logger.error?.('[NOTIFICATION CRON] Error:', err);
+      recordCronRun(this.logger, 'notification_schedule', { error: err });
     }
   }
 

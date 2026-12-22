@@ -7,6 +7,7 @@ import { Op, query, queryOne, withTransaction } from '../../common/db/index.js';
 import { verifyJwtToken } from '../../common/middleware/authMiddleware.js';
 import { getBrandConfig } from '../../common/config/brandConfig.js';
 import { createAppModels } from '../../common/models/index.js';
+import { emitDomainLog, logWalletTxn, setAuditDiff } from '../../common/utils/logger.js';
 import { GlobalResponse } from '../../common/utils/validation.js';
 import { sendPushNotification } from '../../common/integrations/firebase.js';
 import { getPayUConfig } from '../../payments/payu/payuCrypto.js';
@@ -1274,8 +1275,15 @@ export class AdminFinanceService {
         throw new Error(`PayU Refund Failed: ${refundData?.msg || JSON.stringify(refundData)}`);
       }
     } catch (payuError) {
+      emitDomainLog(this.logger, 'payment', 'error', `[PayU Refund] Bank refund failed userId=${user.id} amount=₹${amt.toFixed(2)}: ${payuError?.message || payuError}`, {
+        userId: String(user.id),
+      });
       throw createHttpError(payuError?.message || 'Failed to process refund at bank/gateway level.', 502);
     }
+
+    emitDomainLog(this.logger, 'payment', 'info', `[PayU Refund] Bank refund succeeded userId=${user.id} amount=₹${amt.toFixed(2)} ref=${txnId}`, {
+      userId: String(user.id),
+    });
 
     const { txn, newBalance } = await withTransaction(async (tx) => {
       const updatedUserRow = await queryOne(
@@ -1343,6 +1351,22 @@ export class AdminFinanceService {
     } catch (e) {
       this.logger.error('Failed to create notification for refund', e);
     }
+
+    logWalletTxn(this.logger, {
+      direction: 'debit',
+      userId: user.id,
+      amount: amt,
+      beforeBalance: oldBalance,
+      afterBalance: newBalance,
+      reason: `PayU bank refund (${remarks || 'Admin'})`,
+      referenceId: txnId,
+    });
+    setAuditDiff({
+      action: 'refund_to_bank',
+      targetId: String(user.id),
+      before: { walletBalance: oldBalance },
+      after: { walletBalance: newBalance, amount: amt, ref: txnId },
+    });
 
     return {
       message: 'Refund to bank processed successfully via PayU',
@@ -1434,6 +1458,22 @@ export class AdminFinanceService {
       }
 
       return { txn: createdTxn, newBalance: Number(updatedUserRow.walletBalance) };
+    });
+
+    logWalletTxn(this.logger, {
+      direction: isCreditOp ? 'credit' : 'debit',
+      userId: user.id,
+      amount: amt,
+      beforeBalance: oldBalance,
+      afterBalance: newBalance,
+      reason: `Admin wallet adjust (${type || 'manual'})`,
+      referenceId: txn?.id || 'manual',
+    });
+    setAuditDiff({
+      action: 'adjust_wallet_balance',
+      targetId: String(user.id),
+      before: { walletBalance: oldBalance },
+      after: { walletBalance: newBalance, type, amount: amt },
     });
 
     return {

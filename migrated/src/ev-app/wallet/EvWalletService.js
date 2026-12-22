@@ -6,6 +6,7 @@ import { createAppModels } from '../../common/models/index.js';
 import { sendEmailCustom } from '../../common/integrations/email.js';
 import { escapeHtml } from '../../common/utils/escape.js';
 import { GlobalResponse } from '../../common/utils/validation.js';
+import { logWalletTxn } from '../../common/utils/logger.js';
 
 export const WalletTopUpStatus = {
   Pending: 'pending',
@@ -188,11 +189,12 @@ export class EvWalletService {
     const targetUserId = body.userId || userId;
     const txnId = crypto.randomUUID();
 
-    const { newBalance, user } = await withTransaction(async (tx) => {
+    const { newBalance, beforeBalance, user } = await withTransaction(async (tx) => {
       const locked = await queryOne(`SELECT * FROM "Users" WHERE "id" = $1 FOR UPDATE`, [targetUserId], tx);
       if (!locked) throw new EvWalletError('User not found', 404, 'USER_NOT_FOUND');
 
-      const nextBal = Math.round((Number(locked.walletBalance || 0) + amountNum) * 100) / 100;
+      const oldBal = Number(locked.walletBalance || 0);
+      const nextBal = Math.round((oldBal + amountNum) * 100) / 100;
       await query(`UPDATE "Users" SET "walletBalance" = $1, "updatedAt" = NOW() WHERE "id" = $2`, [nextBal, targetUserId], tx);
       await query(
         `INSERT INTO "WalletTransactions" ("id","userId","type","amount","description","status","createdAt","updatedAt")
@@ -200,7 +202,17 @@ export class EvWalletService {
         [txnId, targetUserId, amountNum, body.description || 'Wallet top-up'],
         tx,
       );
-      return { newBalance: nextBal, user: locked };
+      return { newBalance: nextBal, beforeBalance: oldBal, user: locked };
+    });
+
+    logWalletTxn(this.logger, {
+      direction: 'credit',
+      userId: targetUserId,
+      amount: amountNum,
+      beforeBalance,
+      afterBalance: newBalance,
+      reason: body.description || 'Wallet top-up',
+      referenceId: txnId,
     });
 
     if (user?.email) {
@@ -396,7 +408,7 @@ export class EvWalletService {
   async confirmTopUp(id, body = {}, requestingUserId = null, req = null) {
     const { result, gatewayRef, failureReason } = body;
 
-    return withTransaction(async (tx) => {
+    const outcome = await withTransaction(async (tx) => {
       const topUp = await queryOne(`SELECT * FROM "WalletTopUps" WHERE "id" = $1 FOR UPDATE`, [id], tx);
       if (!topUp) throw new EvWalletError('Top-up not found', 404, 'TOPUP_NOT_FOUND');
       if (
@@ -476,6 +488,7 @@ export class EvWalletService {
 
       const user = await queryOne(`SELECT "id", "walletBalance" FROM "Users" WHERE "id" = $1 FOR UPDATE`, [topUp.userId], tx);
       if (!user) throw new EvWalletError('User not found', 404, 'USER_NOT_FOUND');
+      const beforeBalance = Number(user.walletBalance || 0);
 
       const updUser = await queryOne(
         `UPDATE "Users" SET "walletBalance" = COALESCE("walletBalance", 0) + $1, "updatedAt" = NOW() WHERE "id" = $2 RETURNING "walletBalance"`,
@@ -492,12 +505,32 @@ export class EvWalletService {
       );
       await query(`UPDATE "WalletTopUps" SET "walletTransactionId" = $1 WHERE "id" = $2`, [txnId, id], tx);
 
+      const afterBalance = updUser?.walletBalance != null
+        ? Number(updUser.walletBalance)
+        : Math.round((beforeBalance + Number(topUp.amount || 0)) * 100) / 100;
       return {
         ...topUpResultCopy(WalletTopUpStatus.Success),
         topUp: { ...claimedRes.rows[0], walletTransactionId: txnId },
-        walletBalance: Number(updUser?.walletBalance) || 0,
+        walletBalance: afterBalance,
+        _walletAudit: { userId: topUp.userId, amount: topUp.amount, beforeBalance, afterBalance, txnId },
       };
     });
+
+    if (outcome?._walletAudit) {
+      const { userId: wUserId, amount: wAmt, beforeBalance, afterBalance, txnId } = outcome._walletAudit;
+      logWalletTxn(this.logger, {
+        direction: 'credit',
+        userId: wUserId,
+        amount: wAmt,
+        beforeBalance,
+        afterBalance,
+        reason: 'Wallet top-up confirmation',
+        referenceId: txnId,
+      });
+      const { _walletAudit, ...cleanOutcome } = outcome;
+      return cleanOutcome;
+    }
+    return outcome;
   }
 
   async getTopUpHistory(userId, q = {}) {

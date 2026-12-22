@@ -1,3 +1,5 @@
+import { getRootLogger } from './logger.js';
+
 export function isSafeTestMode(env = process.env) {
   return String(env?.SAFE_TEST_MODE || '').toLowerCase() === 'true';
 }
@@ -28,10 +30,20 @@ export function maskToken(raw) {
 export function logSafeMode(action, target, detail = '', logger = console) {
   const suffix = detail ? ` (${detail})` : '';
   const msg = `[SAFE_MODE] would send ${action} to ${target}${suffix}`;
-  if (typeof logger?.info === 'function') {
-    logger.info(msg);
-  } else {
+  if (typeof logger?.logTo === 'function') {
+    logger.logTo('integrations', 'info', msg, {}, { skipConsole: true });
     console.info(msg);
+  } else {
+    if (typeof logger?.info === 'function') {
+      logger.info(msg);
+    } else {
+      console.info(msg);
+    }
+    try {
+      getRootLogger().logTo('integrations', 'info', msg, {}, { skipConsole: true });
+    } catch {
+      // ignore if root logger uninitialized in standalone script
+    }
   }
   return msg;
 }

@@ -11,6 +11,7 @@ import {
   verifyPayUResponseHash,
 } from '../payu/payuCrypto.js';
 import { isSafeTestMode, logSafeMode, maskEmail, maskPhone, maskToken } from '../../common/utils/safeMode.js';
+import { emitDomainLog, logWalletTxn, recordCronRun } from '../../common/utils/logger.js';
 import { InvoiceService } from '../invoices/InvoiceService.js';
 import { JigroPayProvider, PaymentGatewayRegistry, PayUProvider } from '../gateways/paymentGateways.js';
 
@@ -104,9 +105,10 @@ export class PayUFinanceService {
   async applyVerifiedPayUCallback(payload, txnid) {
     const cfg = await this.resolveActivePayUConfig();
     if (!this.isValidPayUCallback(cfg, payload, txnid)) {
-      this.logger.warn?.(`[PayU] Callback checksum missing or invalid txnid=${maskToken(txnid)}`);
+      emitDomainLog(this.logger, 'payment', 'warn', `[PayU Webhook] Callback checksum missing or invalid (tampered) txnid=${maskToken(txnid)}`);
       return false;
     }
+    emitDomainLog(this.logger, 'payment', 'info', `[PayU Webhook] Valid callback txnid=${maskToken(txnid)} status=${payload.status}`);
     await this.processPayUResult(txnid, mapPayUStatusToTopUp(payload.status), payload.mihpayid, payload.error_Message, payload);
     return true;
   }
@@ -138,16 +140,16 @@ export class PayUFinanceService {
 
   async processTopUpResult(txnid, result, gatewayRef, failureReason, payuData) {
     if (!txnid || txnid === 'none' || txnid === 'undefined' || String(txnid).trim() === '') {
-      this.logger.warn?.(`[PayU] processTopUpResult called with invalid txnid='${txnid}'. Skipping.`);
+      emitDomainLog(this.logger, 'payment', 'warn', `[PayU] processTopUpResult called with invalid txnid='${txnid}'. Skipping.`);
       return { updated: false };
     }
 
     const parsedMethod = parsePayUMethod(payuData);
 
-    return withTransaction(async (tx) => {
+    const outcome = await withTransaction(async (tx) => {
       const topUp = await queryOne(`SELECT * FROM "WalletTopUps" WHERE "id" = $1 FOR UPDATE`, [txnid], tx);
       if (!topUp) {
-        this.logger.warn?.(`[PayU] Top-up not found for txnid=${txnid}`);
+        emitDomainLog(this.logger, 'payment', 'warn', `[PayU] Top-up not found for txnid=${maskToken(txnid)}`);
         return { updated: false, notFound: true };
       }
 
@@ -157,14 +159,16 @@ export class PayUFinanceService {
       const paidAmount = payuData?.amount ?? payuData?.amt ?? payuData?.transaction_amount;
       if (result === 'success' && (paidAmount == null || !Number.isFinite(Number(paidAmount)) ||
           Math.round(Number(paidAmount) * 100) !== Math.round(Number(topUp.amount) * 100))) {
-        this.logger.warn?.(`[PayU] Amount missing or mismatched txnid=${maskToken(txnid)}`);
+        emitDomainLog(this.logger, 'payment', 'warn', `[PayU] Amount missing or mismatched txnid=${maskToken(txnid)}`);
         return { updated: false, topUp };
       }
 
       if (topUp.status === WalletTopUpStatus.Success) {
+        emitDomainLog(this.logger, 'payment', 'warn', `[PayU Webhook] Replayed/duplicate webhook txnid=${maskToken(txnid)} status=${topUp.status}`);
         return { updated: false, duplicate: true, topUp };
       }
       if (topUp.status === WalletTopUpStatus.Failed) {
+        emitDomainLog(this.logger, 'payment', 'warn', `[PayU Webhook] Replayed/duplicate webhook txnid=${maskToken(txnid)} status=${topUp.status}`);
         return { updated: false, duplicate: true, topUp };
       }
 
@@ -201,8 +205,9 @@ export class PayUFinanceService {
             reference: txnid,
             paymentMode: parsedMethod.paymentMethodLabel || topUp.paymentMethodLabel || topUp.paymentMethod || 'PayU',
           });
+          emitDomainLog(this.logger, 'payment', 'warn', `[PayU] Top-up FAILED txnid=${maskToken(txnid)} userId=${topUp.userId} reason=${failureReason || 'Payment failed'}`);
         }
-        return { updated: res.rowCount > 0, topUp: res.rows?.[0] || topUp };
+        return { updated: res.rowCount > 0, failedResult: true, topUp: res.rows?.[0] || topUp };
       }
 
       if (result === 'pending') {
@@ -276,9 +281,29 @@ export class PayUFinanceService {
         tx,
       );
 
-      this.logger.info?.(`[PayU] txnid=${txnid} SUCCESS — ₹${topUp.amount} credited to user ${topUp.userId}`);
-      return { updated: true, topUp: { ...claimedTopUp, walletTransactionId: walletTxnId } };
+      emitDomainLog(this.logger, 'payment', 'info', `[PayU] txnid=${txnid} SUCCESS — ₹${topUp.amount} credited to user ${topUp.userId}`, {
+        userId: topUp.userId ? String(topUp.userId) : undefined,
+      });
+      return { updated: true, credited: true, topUp: { ...claimedTopUp, walletTransactionId: walletTxnId } };
     });
+
+    if (outcome?.updated && outcome?.credited && outcome?.topUp) {
+      const tu = outcome.topUp;
+      const afterUser = await this.models.User.findByPk(tu.userId).catch(() => null);
+      const afterBal = afterUser?.walletBalance != null ? Number(afterUser.walletBalance) : undefined;
+      const beforeBal = afterBal != null ? Math.round((afterBal - Number(tu.amount || 0)) * 100) / 100 : undefined;
+      logWalletTxn(this.logger, {
+        direction: 'credit',
+        userId: tu.userId,
+        amount: tu.amount,
+        beforeBalance: beforeBal,
+        afterBalance: afterBal,
+        reason: 'PayU wallet top-up',
+        referenceId: txnid,
+      });
+      return { updated: outcome.updated, topUp: tu };
+    }
+    return outcome.failedResult ? { updated: outcome.updated, topUp: outcome.topUp } : outcome;
   }
 
   async processJigroPayTopUpResult(txnid, isSuccess, gatewayRef, failureReason) {
@@ -286,7 +311,7 @@ export class PayUFinanceService {
       return { topUp: null, updated: false };
     }
 
-    return withTransaction(async (tx) => {
+    const outcome = await withTransaction(async (tx) => {
       const topUp = await queryOne(`SELECT * FROM "WalletTopUps" WHERE "id" = $1 FOR UPDATE`, [txnid], tx);
       if (!topUp) {
         return { topUp: null, updated: false };
@@ -296,6 +321,7 @@ export class PayUFinanceService {
         (isSuccess && topUp.status === WalletTopUpStatus.Success) ||
         (!isSuccess && topUp.status === WalletTopUpStatus.Failed)
       ) {
+        emitDomainLog(this.logger, 'payment', 'warn', `[JigroPay Webhook] Replayed/duplicate webhook txnid=${maskToken(txnid)} status=${topUp.status}`);
         return { topUp, updated: false };
       }
 
@@ -328,7 +354,10 @@ export class PayUFinanceService {
             paymentMode: topUp.paymentMethodLabel || topUp.paymentMethod || 'JigroPay',
           });
           await query(`UPDATE "WalletTopUps" SET "walletTransactionId" = $1 WHERE "id" = $2`, [walletTxnId, txnid], tx);
-          return { topUp: { ...claimedRes.rows[0], walletTransactionId: walletTxnId }, updated: true };
+          emitDomainLog(this.logger, 'payment', 'info', `[JigroPay] txnid=${txnid} SUCCESS — ₹${topUp.amount} credited to user ${topUp.userId}`, {
+            userId: topUp.userId ? String(topUp.userId) : undefined,
+          });
+          return { topUp: { ...claimedRes.rows[0], walletTransactionId: walletTxnId }, updated: true, credited: true };
         }
         return { topUp, updated: false };
       }
@@ -355,9 +384,27 @@ export class PayUFinanceService {
           reference: txnid,
           paymentMode: topUp.paymentMethodLabel || topUp.paymentMethod || 'JigroPay',
         });
+        emitDomainLog(this.logger, 'payment', 'warn', `[JigroPay] Top-up FAILED txnid=${maskToken(txnid)} userId=${topUp.userId} reason=${failureReason || 'Payment Failed'}`);
       }
       return { topUp: failRes.rows?.[0] || topUp, updated: failRes.rowCount > 0 };
     });
+
+    if (outcome?.updated && outcome?.credited && outcome?.topUp) {
+      const tu = outcome.topUp;
+      const afterUser = await this.models.User.findByPk(tu.userId).catch(() => null);
+      const afterBal = afterUser?.walletBalance != null ? Number(afterUser.walletBalance) : undefined;
+      const beforeBal = afterBal != null ? Math.round((afterBal - Number(tu.amount || 0)) * 100) / 100 : undefined;
+      logWalletTxn(this.logger, {
+        direction: 'credit',
+        userId: tu.userId,
+        amount: tu.amount,
+        beforeBalance: beforeBal,
+        afterBalance: afterBal,
+        reason: 'JigroPay wallet top-up',
+        referenceId: txnid,
+      });
+    }
+    return { topUp: outcome.topUp, updated: outcome.updated };
   }
 
   async initiatePayU(userId, body = {}) {
@@ -397,6 +444,9 @@ export class PayUFinanceService {
         paymentMode: body.paymentMethodLabel || body.paymentMethod || 'PayU',
       }, { transaction: tx });
 
+    });
+    emitDomainLog(this.logger, 'payment', 'info', `[PayU] Top-up initiated txnid=${txnid} userId=${userId} amount=₹${amount.toFixed(2)}`, {
+      userId: String(userId),
     });
     return this.buildPayUCheckout(cfg, user, txnid, amount, body);
   }
@@ -494,6 +544,10 @@ export class PayUFinanceService {
       await query(`UPDATE "Bookings" SET "paymentStatus" = 'processing', "updatedAt" = NOW() WHERE "id" = $1`, [bookingId], tx);
       return { id: paymentId, amount };
     });
+    emitDomainLog(this.logger, 'payment', 'info', `[PayU] Booking checkout initiated txnid=${payment.id} bookingId=${bookingId} amount=₹${Number(payment.amount).toFixed(2)}`, {
+      userId: String(userId),
+      bookingId: String(bookingId),
+    });
     return { bookingId, ...this.buildPayUCheckout(cfg, user, payment.id, Number(payment.amount), body, 'booking') };
   }
 
@@ -510,7 +564,7 @@ export class PayUFinanceService {
       const paidAmount = gatewayData?.amount ?? gatewayData?.amt ?? gatewayData?.transaction_amount;
       if (result === 'success' && (paidAmount == null ||
           Math.round(Number(paidAmount) * 100) !== Math.round(Number(payment.amount) * 100))) {
-        this.logger.warn?.(`[PayU] Booking amount missing or mismatched txnid=${maskToken(txnid)}`);
+        emitDomainLog(this.logger, 'payment', 'warn', `[PayU] Booking amount missing or mismatched txnid=${maskToken(txnid)} bookingId=${b.id}`);
         return null;
       }
       const claimed = await query(
@@ -520,11 +574,15 @@ export class PayUFinanceService {
       );
       if (!claimed.rowCount) return null;
       if (result === 'failed') {
+        emitDomainLog(this.logger, 'payment', 'warn', `[PayU] Booking payment FAILED txnid=${maskToken(txnid)} bookingId=${b.id} reason=${failureReason || 'failed'}`);
         return queryOne(
           `UPDATE "Bookings" SET "paymentStatus" = 'pending', "updatedAt" = NOW() WHERE "id" = $1 RETURNING *`,
           [b.id], tx,
         );
       }
+      emitDomainLog(this.logger, 'payment', 'info', `[PayU] Booking payment SUCCESS txnid=${maskToken(txnid)} bookingId=${b.id} amount=₹${Number(payment.amount).toFixed(2)}`, {
+        bookingId: String(b.id),
+      });
       return queryOne(
         `UPDATE "Bookings" SET "paymentStatus" = 'completed', "status" = 'confirmed', "paidFrom" = 'payu',
           "confirmedAt" = COALESCE("confirmedAt", NOW()), "updatedAt" = NOW() WHERE "id" = $1 RETURNING *`,
@@ -533,7 +591,7 @@ export class PayUFinanceService {
     });
     if (booking && result === 'success') {
       await this.invoiceService.ensureBookingInvoice(booking).catch((error) =>
-        this.logger.warn?.(`[PayU] Booking invoice error booking=${booking.id}: ${error.message}`),
+        emitDomainLog(this.logger, 'payment', 'warn', `[PayU] Booking invoice error booking=${booking.id}: ${error.message}`),
       );
     }
     return { updated: Boolean(booking), booking };
@@ -559,10 +617,10 @@ export class PayUFinanceService {
         if (result === 'pending') continue;
         if ((await this.processPayUResult(id, result, txnData.mihpayid, txnData.error_Message, txnData)).updated) updated += 1;
       } catch (error) {
-        this.logger.warn?.(`[BOOKING PAYMENT CRON] Verification failed txnid=${maskToken(id)}: ${error.details?.details || error.message}`);
+        emitDomainLog(this.logger, 'payment', 'warn', `[BOOKING PAYMENT CRON] Verification failed txnid=${maskToken(id)}: ${error.details?.details || error.message}`);
       }
     }
-    this.logger.info?.(`[BOOKING PAYMENT CRON] Found ${pending.length} pending payments, updated ${updated}`);
+    recordCronRun(this.logger, 'booking_payment_reconcile', { found: pending.length, updated });
     return { count: pending.length, updated };
   }
 
@@ -741,6 +799,13 @@ export class PayUFinanceService {
     }
 
     const payoutRefId = `po_${crypto.randomUUID().replace(/-/g, '').slice(0, 20)}`;
+    emitDomainLog(
+      this.logger,
+      'payment',
+      'info',
+      `[PayU Payout] Initiating transfer ref=${payoutRefId} settlement=${body.settlementId || 'direct'} amount=₹${body.amount} payoutEnabled=${payoutEnabled} simulated=${isSimulatedMode}`,
+      { userId: String(userId) },
+    );
     if (isSimulatedMode) {
       const mockUtr = `UTR-MOCK-${Math.floor(100000000000 + Math.random() * 900000000000)}`;
       const payoutId = `payu_po_${crypto.randomUUID().replace(/-/g, '').slice(0, 12)}`;
@@ -969,11 +1034,13 @@ export class PayUFinanceService {
           `UPDATE "Settlements" SET "status" = 'Paid', "utrNumber" = COALESCE($1, "utrNumber"), "paidAt" = NOW(), "updatedAt" = NOW() WHERE "id" = $2`,
           [utr || null, settlement.id],
         );
+        emitDomainLog(this.logger, 'payment', 'info', `[PayU Payout Webhook] SUCCESS settlement=${settlement.id} ref=${maskToken(merchantRefNo)}`);
       } else if (status === 'FAILURE' || status === 'REVERSED') {
         await query(
           `UPDATE "Settlements" SET "status" = 'Approved', "issueRaised" = true, "issueDescription" = $1, "updatedAt" = NOW() WHERE "id" = $2`,
           [`PayU Payout failed: ${failureReason || 'unknown reason'}`, settlement.id],
         );
+        emitDomainLog(this.logger, 'payment', 'warn', `[PayU Payout Webhook] ${status} settlement=${settlement.id} reason=${failureReason || 'unknown'}`);
       }
     }
 
@@ -1209,7 +1276,7 @@ export class PayUFinanceService {
     );
 
     if (pendingTopUps.length === 0) {
-      this.logger.info?.('[PAYMENT CRON] Found 0 pending top-ups, updated 0');
+      recordCronRun(this.logger, 'payment_topup_reconcile', { found: 0, updated: 0 });
       return {
         success: true,
         count: 0,
@@ -1248,10 +1315,14 @@ export class PayUFinanceService {
         else reconciledFailed += 1;
         details.push({ txnid, gateway: isJigro ? 'jigropay' : 'payu', status: result === 'success' ? 'Success' : 'Failed' });
       } catch (error) {
-        this.logger.warn?.(`[PAYMENT CRON] Verification failed txnid=${maskToken(txnid)}: ${error.details?.details || error.message}`);
+        emitDomainLog(this.logger, 'payment', 'warn', `[PAYMENT CRON] Verification failed txnid=${maskToken(txnid)}: ${error.details?.details || error.message}`);
       }
     }
-    this.logger.info?.(`[PAYMENT CRON] Found ${pendingTopUps.length} pending top-ups, updated ${reconciledSuccess + reconciledFailed}`);
+    recordCronRun(this.logger, 'payment_topup_reconcile', {
+      found: pendingTopUps.length,
+      updated: reconciledSuccess + reconciledFailed,
+      details: `success=${reconciledSuccess} failed=${reconciledFailed}`,
+    });
 
     return {
       success: true,

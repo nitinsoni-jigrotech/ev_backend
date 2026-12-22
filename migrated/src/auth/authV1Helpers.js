@@ -11,6 +11,7 @@ import {
   verifyMpinHash,
 } from '../common/utils/crypto.js';
 import { sendSms } from '../common/integrations/sms.js';
+import { getRootLogger } from '../common/utils/logger.js';
 import { maskPhone } from '../common/utils/safeMode.js';
 import { withTimeout } from '../common/utils/rateLimiter.js';
 import { Errors } from './authV1Errors.js';
@@ -217,7 +218,9 @@ export class GatewaySmsProvider {
       );
       const accepted = !response.ErrorCode || response.ErrorCode === '000';
       if (!accepted) {
-        console.error(
+        getRootLogger().logTo(
+          'integrations',
+          'error',
           `[GatewaySmsProvider] SMS OTP failed for ${maskPhone(input.destination)}: ${response.ErrorMessage || response.ErrorCode}`,
         );
       }
@@ -226,7 +229,9 @@ export class GatewaySmsProvider {
         providerMessageId: response?.providerMessageId ?? null,
       };
     } catch (err) {
-      console.error(
+      getRootLogger().logTo(
+        'integrations',
+        'error',
         `[GatewaySmsProvider] SMS OTP error for ${maskPhone(input.destination)}: ${err?.message || err}`,
       );
       return { accepted: false, ambiguous: true };

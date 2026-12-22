@@ -1,3 +1,5 @@
+import { emitDomainLog } from '../../common/utils/logger.js';
+
 const NAMESPACE = 'EvAppData';
 const TTL_SECONDS = 24 * 60 * 60;
 
@@ -93,13 +95,20 @@ export class ReverseGeocoder {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
 
+    const startedAt = Date.now();
     try {
       const url = `https://maps.googleapis.com/maps/api/geocode/json?latlng=${lat},${lng}&key=${encodeURIComponent(apiKey.trim())}`;
       const res = await fetchFn(url, { signal: controller.signal });
-      if (!res.ok) return null;
+      const latencyMs = Date.now() - startedAt;
+      if (!res.ok) {
+        emitDomainLog(this.options.logger, 'integrations', 'warn', `[Maps] Geocode failed http=${res.status} latency=${latencyMs}ms`);
+        return null;
+      }
       const body = await res.json();
+      emitDomainLog(this.options.logger, 'integrations', 'info', `[Maps] Geocode status=${body?.status || 'OK'} latency=${latencyMs}ms`);
       return parseGoogleLocation(body);
-    } catch {
+    } catch (err) {
+      emitDomainLog(this.options.logger, 'integrations', 'warn', `[Maps] Geocode error latency=${Date.now() - startedAt}ms reason=${err?.message || err}`);
       return null;
     } finally {
       clearTimeout(timer);

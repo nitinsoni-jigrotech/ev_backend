@@ -1,11 +1,13 @@
+import { getRootLogger } from '../utils/logger.js';
 import { isSafeTestMode, logSafeMode, maskPhone } from '../utils/safeMode.js';
 
-export async function sendSms(number, message, templateId) {
+export async function sendSms(number, message, templateId, logger = null) {
+  const activeLogger = logger || getRootLogger();
   const cleanDigits = String(number || '').replace(/\D/g, '');
   const formattedNumber = cleanDigits.length >= 10 ? cleanDigits.slice(-10) : cleanDigits;
 
   if (isSafeTestMode()) {
-    logSafeMode('SMS', maskPhone(formattedNumber), `template=${templateId || 'default'}`);
+    logSafeMode('SMS', maskPhone(formattedNumber), `template=${templateId || 'default'}`, logger || console);
     return {
       ErrorCode: '000',
       ErrorMessage: 'Success',
@@ -17,7 +19,7 @@ export async function sendSms(number, message, templateId) {
   const senderId = process.env.SMS_SENDER_ID || 'JIGTEC';
 
   if (!apiKey) {
-    console.error('[sendSms] SMS_API_KEY is not configured in .env; cannot dispatch SMS OTP.');
+    activeLogger.logTo?.('integrations', 'error', '[sendSms] SMS_API_KEY is not configured in .env; cannot dispatch SMS OTP.');
     return {
       ErrorCode: '999',
       ErrorMessage: 'SMS_API_KEY is not configured',
@@ -33,8 +35,10 @@ export async function sendSms(number, message, templateId) {
     message,
   });
 
+  const startedAt = Date.now();
   try {
     const response = await fetch(`${baseUrl}?${params.toString()}`, { method: 'GET', signal: AbortSignal.timeout(8000) });
+    const latencyMs = Date.now() - startedAt;
     const responseText = await response.text();
     let data = {};
     try {
@@ -70,8 +74,16 @@ export async function sendSms(number, message, templateId) {
       data.MessageData?.[0]?.MessageId || data.JobId || data.messageId || data.MessageId || null;
 
     if (!isSuccess) {
-      console.error(
-        `[sendSms] SMS gateway rejected OTP for ${maskPhone(formattedNumber)}: http=${response.status} msg=${data.description || data.ErrorMessage || data.message || responseText.slice(0, 120)}`,
+      activeLogger.logTo?.(
+        'integrations',
+        'error',
+        `[sendSms] SMS gateway rejected OTP for ${maskPhone(formattedNumber)}: http=${response.status} latency=${latencyMs}ms msg=${data.description || data.ErrorMessage || data.message || responseText.slice(0, 120)}`,
+      );
+    } else {
+      activeLogger.logTo?.(
+        'integrations',
+        'info',
+        `[sendSms] SMS dispatched to ${maskPhone(formattedNumber)} template=${templateId || 'default'} latency=${latencyMs}ms`,
       );
     }
 
@@ -84,7 +96,8 @@ export async function sendSms(number, message, templateId) {
       ...data,
     };
   } catch (error) {
-    console.error('[sendSms] SMS gateway request failed:', error?.message);
+    const latencyMs = Date.now() - startedAt;
+    activeLogger.logTo?.('integrations', 'error', `[sendSms] SMS gateway request failed after ${latencyMs}ms: ${error?.message}`);
     return {
       ErrorCode: '999',
       ErrorMessage: error?.message || 'SMS gateway request failed',

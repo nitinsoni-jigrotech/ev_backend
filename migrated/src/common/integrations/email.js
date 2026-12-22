@@ -5,6 +5,7 @@ import {
   getMpinUpdatedTemplate,
   getInvoiceEmailTemplate,
 } from './emailTemplates.js';
+import { getRootLogger, maskEmailValue } from '../utils/logger.js';
 import { isSafeTestMode, logSafeMode, maskEmail } from '../utils/safeMode.js';
 
 export async function sendEmailCustom(to, subject, html, fromEmail) {
@@ -24,10 +25,11 @@ export async function sendEmailCustom(to, subject, html, fromEmail) {
 
   if (!emailUser || !emailPass) {
     const err = new Error('EMAIL_USER and EMAIL_PASS environment variables are required to send email.');
-    console.error('[sendEmailCustom]', err.message);
+    getRootLogger().logTo('integrations', 'error', `[sendEmailCustom] ${err.message}`);
     throw err;
   }
 
+  const startedAt = Date.now();
   const transporter = nodemailer.createTransport({
     service: process.env.EMAIL_SERVICE || 'gmail',
     auth: {
@@ -43,6 +45,7 @@ export async function sendEmailCustom(to, subject, html, fromEmail) {
     html,
     replyTo: emailFrom,
   });
+  getRootLogger().logTo('integrations', 'info', `[EMAIL] Sent to=${maskEmailValue(to)} subject=${JSON.stringify(String(subject || '').slice(0, 60))} latency=${Date.now() - startedAt}ms`);
   return info;
 }
 
@@ -70,7 +73,7 @@ export async function sendOtp(email, otp, _phone, name) {
   try {
     await sendEmailCustom(email, 'OTP Verification Code', html);
   } catch (err) {
-    console.error(`[EMAIL] OTP dispatch failed for ${email}: ${err?.message || err}`);
+    getRootLogger().logTo('integrations', 'error', `[EMAIL] OTP dispatch failed for ${maskEmailValue(email)}: ${err?.message || err}`);
     const isProduction = process.env.APP_ENV === 'production' || process.env.NODE_ENV === 'production';
     if (!isProduction) {
       return;
@@ -96,6 +99,6 @@ export async function sendPasswordUpdateEmail(email, userName) {
   try {
     await sendEmailCustom(email, 'Security Alert: Password Updated Successfully', html);
   } catch (err) {
-    console.warn(`[EMAIL] Password update notification failed for ${email}: ${err?.message || err}`);
+    getRootLogger().logTo('integrations', 'warn', `[EMAIL] Password update notification failed for ${maskEmailValue(email)}: ${err?.message || err}`);
   }
 }

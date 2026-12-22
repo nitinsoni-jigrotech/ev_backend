@@ -314,8 +314,14 @@ export function createEvRouter(container) {
             messageId: 'SetLimit',
             data: target.protocol === OCPPVersion.OCPP1_6 ? JSON.stringify(data) : data,
           }, container.ocppModules.configuration);
+          container.logger?.logTo?.('charging', 'info', `[CHARGING] Limit set booking=${booking.id} charger=${target.name} limitAmount=${limitAmount} limitKwh=${limitKwh}`, {
+            bookingId: String(booking.id),
+            chargerId: String(target.name),
+          });
         } catch (error) {
-          container.logger?.warn?.(`[OCPP SET LIMIT] booking=${booking.id} reason=${error.message}`);
+          container.logger?.logTo?.('charging', 'warn', `[OCPP SET LIMIT] booking=${booking.id} reason=${error.message}`, {
+            bookingId: String(booking.id),
+          });
         }
       }
       return res.json(GlobalResponse.success(
