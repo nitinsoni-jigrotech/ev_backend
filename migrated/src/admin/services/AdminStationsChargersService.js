@@ -4,7 +4,7 @@ import { getBrandConfig, OCPP_CallAction, OCPPVersion } from '../../common/confi
 import { Op, query, queryAll } from '../../common/db/index.js';
 import { createAppModels, RepositoryStore } from '../../common/models/index.js';
 import { CacheNamespace, MemoryCache } from '../../common/integrations/cache.js';
-import { createIdentifier } from '../../services/core-ocpp/base.js';
+import { createIdentifier } from '../../ocpp/base.js';
 import { sendPushNotification } from '../../common/integrations/firebase.js';
 import {
   calculateSessionMetrics,

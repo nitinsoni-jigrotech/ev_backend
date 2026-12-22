@@ -1,4 +1,4 @@
-import { OCPPValidator } from '../../utils/ocppValidator.js';
+import { OCPPValidator } from '../../ocpp/validation/ocppValidator.js';
 
 const sharedAjv = OCPPValidator.createServerAjvInstance();
 OCPPValidator.addOcppKeywords(sharedAjv);

@@ -30,9 +30,9 @@ export function registerWebsockets({ httpServer, app, models, logger = console, 
   };
 }
 
-export * from '../../websockets/authenticator.js';
-export * from '../../websockets/TlsCertificateManager.js';
-export * from '../../websockets/WebsocketNetworkConnection.js';
+export * from '../../ocpp/transport/authenticator.js';
+export * from '../../ocpp/transport/TlsCertificateManager.js';
+export * from '../../ocpp/transport/WebsocketNetworkConnection.js';
 export * from './socketIoServer.js';
 export * from '../../ev-app/charging/evLiveChargingWs.js';
 export { initStationScreenSocket };

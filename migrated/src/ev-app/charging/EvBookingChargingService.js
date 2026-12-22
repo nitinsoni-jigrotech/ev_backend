@@ -7,7 +7,7 @@ import { createAppModels } from '../../common/models/index.js';
 import { sendPushNotification } from '../../common/integrations/firebase.js';
 import { GlobalResponse, liveSessionEmitter } from '../../common/utils/validation.js';
 import { CacheNamespace } from '../../common/integrations/cache.js';
-import { createIdentifier } from '../../services/core-ocpp/base.js';
+import { createIdentifier } from '../../ocpp/base.js';
 import { calculateSessionFinancials, resolveCommissionAndFeeRates } from '../../payments/settlement/financialUtils.js';
 import { InvoiceService } from '../../payments/invoices/InvoiceService.js';
 import {

@@ -23,7 +23,7 @@ import {
   TenantModule,
   TransactionsModule,
   WebhookDispatcher,
-} from './services/core-ocpp/index.js';
+} from './ocpp/index.js';
 import {
   BrokerAwareMessageSender,
   RabbitMQChannelManager,
@@ -33,7 +33,7 @@ import {
 } from './common/integrations/queue.js';
 import { MemoryCache, RedisCache } from './common/integrations/cache.js';
 import { createLogger } from './common/utils/logger.js';
-import { OCPPValidator } from './utils/ocppValidator.js';
+import { OCPPValidator } from './ocpp/validation/ocppValidator.js';
 import { logPayUConfigDiagnostics, validatePaymentEnvironmentOnStartup } from './payments/payu/payuCrypto.js';
 import { isSafeTestMode } from './common/utils/safeMode.js';
 import { initFirebase } from './common/integrations/firebase.js';

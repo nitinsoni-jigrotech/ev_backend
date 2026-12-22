@@ -1,6 +1,6 @@
 import fs from 'node:fs/promises';
 import { DEFAULT_TENANT_ID, getJwtSecret } from '../config/index.js';
-import { registerAppHooks } from '../../services/core-ocpp/base.js';
+import { registerAppHooks } from '../../ocpp/base.js';
 import { verifyJwtToken } from '../middleware/authMiddleware.js';
 import { createAppModels, RepositoryStore } from '../models/index.js';
 import {
@@ -38,7 +38,7 @@ import {
   StationScreenService,
   TechnicianService,
 } from '../../services/jakhar-admin/index.js';
-import { SampleAisModule } from '../../services/core-ocpp/index.js';
+import { SampleAisModule } from '../../ocpp/index.js';
 import { MemoryCache } from '../integrations/cache.js';
 import { initFirebase } from '../integrations/firebase.js';
 import { isSafeTestMode } from '../utils/safeMode.js';
