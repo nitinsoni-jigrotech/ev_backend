@@ -6,6 +6,7 @@ import {
   createIdentifier,
   getAppHooks,
 } from '../base.js';
+import { checkStatusNotificationFault } from '../utils/chargerFaultDetector.js';
 import { OCPP1_6_Mapper, OCPP2_0_1_Mapper } from '../mappers.js';
 
 export class StatusNotificationService {
@@ -99,6 +100,9 @@ export class StatusNotificationService {
     }
 
     await this._locationRepository.createOrUpdateConnector(tenantId, connector);
+    checkStatusNotificationFault(this._logger, ocppConnectionName, statusNotificationRequest.connectorId, {
+      status: connector.status || statusNotificationRequest.connectorStatus,
+    });
 
     try {
       liveSessionEmitter.emitStationStatusChange({
@@ -223,6 +227,12 @@ export class StatusNotificationService {
     };
 
     if (chargingStation.use16StatusNotification0 && statusNotificationRequest.connectorId === 0) {
+      checkStatusNotificationFault(this._logger, ocppConnectionName, 0, {
+        status: connector.status || statusNotificationRequest.status,
+        errorCode: statusNotificationRequest.errorCode,
+        info: statusNotificationRequest.info,
+        vendorErrorCode: statusNotificationRequest.vendorErrorCode,
+      });
       const allStationConnectors = await this._locationRepository.connector
         .findAll({ where: { stationId: chargingStation.id, tenantId } })
         .catch(() => []);
@@ -285,6 +295,12 @@ export class StatusNotificationService {
       }
 
       await this._locationRepository.createOrUpdateConnector(tenantId, connector);
+      checkStatusNotificationFault(this._logger, ocppConnectionName, statusNotificationRequest.connectorId, {
+        status: connector.status || statusNotificationRequest.status,
+        errorCode: statusNotificationRequest.errorCode,
+        info: statusNotificationRequest.info,
+        vendorErrorCode: statusNotificationRequest.vendorErrorCode,
+      });
       try {
         liveSessionEmitter.emitStationStatusChange({
           stationId: ocppConnectionName,

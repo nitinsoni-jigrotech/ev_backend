@@ -20,6 +20,11 @@ import { SignedMeterValuesUtil } from './SignedMeterValuesUtil.js';
 import { StatusNotificationService } from './StatusNotificationService.js';
 import { TransactionService } from './TransactionService.js';
 import {
+  emitChargerStream,
+  recordAuthRejection,
+  trackMeterAnomaly,
+} from '../utils/chargerFaultDetector.js';
+import {
   DEFAULT_ADMIN_SHARE_RATE,
   DEFAULT_OWNER_SHARE_RATE,
   calculateSessionFinancials,
@@ -501,6 +506,24 @@ export class TransactionsModule extends AbstractModule {
     let response;
     let transaction;
 
+    if (Array.isArray(transactionEvent.meterValue)) {
+      for (const mv of transactionEvent.meterValue) {
+        for (const sv of mv.sampledValue ?? []) {
+          const meas = sv.measurand || 'Energy.Active.Import.Register';
+          const val = Number(sv.value);
+          if (!Number.isNaN(val) && (meas.includes('Energy.Active.Import') || meas === 'Energy.Active.Import.Register')) {
+            const unit = sv.unitOfMeasure?.unit || sv.unit || 'Wh';
+            const kwhVal = unit === 'Wh' || unit === 'W' ? val / 1000.0 : val;
+            trackMeterAnomaly(this._logger, ocppConnectionName, {
+              transactionId,
+              connectorId: transactionEvent.evse?.connectorId ?? transactionEvent.evse?.id ?? null,
+              kwhValue: kwhVal,
+            });
+          }
+        }
+      }
+    }
+
     if (transactionEvent.idToken) {
       if (isOcpp21) {
         response = await this._transactionService.authorizeOcpp21IdToken(
@@ -739,6 +762,7 @@ export class TransactionsModule extends AbstractModule {
           tenantId,
           transaction.connectorId,
           transaction.totalKwh,
+          ocppConnectionName,
         );
       }
 
@@ -780,6 +804,17 @@ export class TransactionsModule extends AbstractModule {
         tenantId,
         transaction.connectorId,
         transaction.totalKwh,
+        ocppConnectionName,
+      );
+    }
+
+    if (transactionEvent.eventType === 'Started' || transactionEvent.eventType === 'Ended') {
+      emitChargerStream(
+        this._logger,
+        ocppConnectionName,
+        'transactions',
+        'info',
+        `TransactionEvent(${transactionEvent.eventType}) txId=${transactionId} totalKwh=${Number(transaction?.totalKwh || 0).toFixed(3)} stopReason=${transactionEvent.transactionInfo?.stoppedReason || 'none'}`,
       );
     }
 
@@ -1148,6 +1183,11 @@ export class TransactionsModule extends AbstractModule {
               ) {
                 const unit = sv.unit || 'Wh';
                 extractedEnergy = unit === 'Wh' || unit === 'W' ? val / 1000.0 : val;
+                trackMeterAnomaly(this._logger, ocppConnectionName, {
+                  transactionId: activeTransaction.transactionId,
+                  connectorId: evseId,
+                  kwhValue: extractedEnergy,
+                });
               } else if (measurand === 'SoC' || measurand === 'StateOfCharge') {
                 extractedSoC = val;
               } else if (measurand === 'Power.Active.Import') {
@@ -1157,6 +1197,13 @@ export class TransactionsModule extends AbstractModule {
             }
           }
         }
+        emitChargerStream(
+          this._logger,
+          ocppConnectionName,
+          'transactions',
+          'info',
+          `MeterValues txId=${activeTransaction.transactionId} evseId=${evseId} kwh=${extractedEnergy !== undefined ? extractedEnergy.toFixed(3) : 'na'}${extractedSoC !== undefined ? ` soc=${extractedSoC}%` : ''}`,
+        );
 
         let finalEnergy = activeBooking.energy;
         let finalAmount = activeBooking.amount;
@@ -1597,6 +1644,11 @@ export class TransactionsModule extends AbstractModule {
                   ) {
                     const unit = sv.unit || 'Wh';
                     extractedEnergy = unit === 'Wh' || unit === 'W' ? value / 1000.0 : value;
+                    trackMeterAnomaly(this._logger, ocppConnectionName, {
+                      transactionId,
+                      connectorId,
+                      kwhValue: extractedEnergy,
+                    });
                   } else if (
                     (measurand === 'SoC' || measurand === 'StateOfCharge') &&
                     (location === 'EV' || location === 'Outlet' || !location)
@@ -1808,7 +1860,6 @@ export class TransactionsModule extends AbstractModule {
   }
 
   async _handleOcpp16StartTransaction(message) {
-    this._logger.info('[START_TX_DEBUG] ===== OCPP 1.6 StartTransaction RECEIVED =====');
     const tenantId = message.context.tenantId;
     const ocppConnectionName = message.context.ocppConnectionName;
     const request = message.payload;
@@ -1821,6 +1872,12 @@ export class TransactionsModule extends AbstractModule {
     );
 
     if (response.idTagInfo.status !== 'Accepted') {
+      recordAuthRejection(this._logger, ocppConnectionName, {
+        idToken: request.idTag,
+        status: response.idTagInfo.status,
+        connectorId: request.connectorId,
+        protocol: message.protocol,
+      });
       await this.sendCallResultWithMessage(message, response);
 
       try {
@@ -1875,6 +1932,13 @@ export class TransactionsModule extends AbstractModule {
       }
 
       await this.sendCallResultWithMessage(message, response);
+      emitChargerStream(
+        this._logger,
+        ocppConnectionName,
+        'transactions',
+        'info',
+        `StartTransaction(1.6) txId=${response.transactionId} connector=${request.connectorId} meterStart=${request.meterStart} status=${response.idTagInfo?.status}`,
+      );
 
       if (response.idTagInfo?.status === 'Accepted' && response.transactionId) {
         try {
@@ -2023,8 +2087,12 @@ export class TransactionsModule extends AbstractModule {
         });
 
       if (!transaction.isActive) {
-        this._logger.warn(
-          `[STOP_TX_DEBUG] Transaction ${request.transactionId} is already stopped. Ignoring duplicate stop.`,
+        emitChargerStream(
+          this._logger,
+          ocppConnectionName,
+          'transactions',
+          'warn',
+          `StopTransaction duplicate ignored txId=${request.transactionId}`,
         );
         return;
       }
@@ -2073,6 +2141,13 @@ export class TransactionsModule extends AbstractModule {
         stoppedReason: request.reason,
         endTime: request.timestamp,
       });
+      emitChargerStream(
+        this._logger,
+        ocppConnectionName,
+        'transactions',
+        'info',
+        `StopTransaction(1.6) txId=${request.transactionId} totalKwh=${Number(totalKwh).toFixed(3)} meterStop=${request.meterStop} reason=${request.reason || 'Local'}`,
+      );
 
       let physicalGunId;
       if (transaction.connectorId) {

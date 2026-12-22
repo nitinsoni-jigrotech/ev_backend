@@ -2,6 +2,7 @@ import http from 'node:http';
 import https from 'node:https';
 import tls from 'node:tls';
 import { WebSocket, WebSocketServer } from 'ws';
+import { hasDbPool, queryOne } from '../../common/db/index.js';
 import { CacheNamespace } from '../../common/integrations/cache.js';
 import {
   createIdentifier,
@@ -9,6 +10,7 @@ import {
   getStationIdFromIdentifier,
   getTenantIdFromIdentifier,
 } from '../base.js';
+import { emitChargerStream, reportChargerFault, trackPongTimeout } from '../utils/chargerFaultDetector.js';
 import { UpgradeAuthenticationError, getClientIdFromUrl } from './authenticator.js';
 import { TlsCredentialManager } from './TlsCertificateManager.js';
 
@@ -240,7 +242,12 @@ export class WebsocketNetworkConnection {
         : wsConfig.tenantId;
 
       if (resolvedTenantId === undefined) {
-        this._logger.warn?.(
+        const station = getClientIdFromUrl(req.url) || '_unassigned';
+        emitChargerStream(
+          this._logger,
+          station,
+          'connection',
+          'warn',
           `[OCPP AUTH ERROR] tenant/identifier mismatch for ${req.url}: no valid tenant path provided`,
         );
         throw new UpgradeAuthenticationError(
@@ -267,8 +274,13 @@ export class WebsocketNetworkConnection {
       } else {
         this._terminateConnectionInternalError(socket);
       }
-      this._logger.warn?.(
-        `Rejecting connection for ${getClientIdFromUrl(req.url)}: ${error?.message || error}`,
+      const station = getClientIdFromUrl(req.url) || '_unassigned';
+      emitChargerStream(
+        this._logger,
+        station,
+        'connection',
+        'warn',
+        `Rejecting connection for ${station}: ${error?.message || error} remoteIp=${req.socket?.remoteAddress || 'unknown'}`,
       );
     }
   }
@@ -292,8 +304,12 @@ export class WebsocketNetworkConnection {
     if (checker) {
       const exists = await checker(tenantId, ocppConnectionName);
       if (!exists && !wsConfig.allowUnknownChargingStations) {
-        this._logger.warn?.(
-          `Rejecting connection for ${ocppConnectionName} (tenant=${tenantId}): Unknown charging station`,
+        emitChargerStream(
+          this._logger,
+          ocppConnectionName,
+          'connection',
+          'warn',
+          `Rejecting connection for ${ocppConnectionName} (tenant=${tenantId}): Unknown charging station remoteIp=${req.socket?.remoteAddress || 'unknown'}`,
         );
         ws.close(1011, 'Unknown charging station');
         return;
@@ -376,8 +392,13 @@ export class WebsocketNetworkConnection {
 
       this._registerWebsocketEvents(identifier, ws, pingInterval);
       ws.resume?.();
-      this._logger.info?.(`Successfully connected new charging station ${identifier} (${ws.protocol})`);
-      this._logger.debug?.(`Client websocket connected: ${identifier}`);
+      emitChargerStream(
+        this._logger,
+        ocppConnectionName,
+        'connection',
+        'info',
+        `Successfully connected new charging station ${identifier} (${ws.protocol}) remoteIp=${req.socket?.remoteAddress || 'unknown'}`,
+      );
     } catch (err) {
       this._logger.error?.(`Failed setting up WS connection for ${identifier}:`, err);
       ws.close(1011, `Failed to subscribe to message broker for ${identifier}`);
@@ -424,9 +445,32 @@ export class WebsocketNetworkConnection {
   }
 
   async _handleWebsocketClose(identifier, code, reason) {
-    this._logger.info?.(
+    const stationId = getStationIdFromIdentifier(identifier);
+    emitChargerStream(
+      this._logger,
+      stationId,
+      'connection',
+      'info',
       `Connection closed for ${identifier} (code=${code ?? 'unknown'}, reason=${reason || 'none'})`,
     );
+    if (code !== 1000 && code !== 1001 && hasDbPool()) {
+      const closedTenantId = getTenantIdFromIdentifier(identifier);
+      queryOne(
+        `SELECT "transactionId" FROM "Transactions" WHERE "tenantId" = $1 AND "ocppConnectionName" = $2 AND "isActive" = true LIMIT 1`,
+        [closedTenantId, stationId],
+      )
+        .then((activeTx) => {
+          if (activeTx) {
+            reportChargerFault(this._logger, stationId, {
+              severity: 'error',
+              code: 'UNEXPECTED_DISCONNECT_ACTIVE_TX',
+              component: 'Websocket',
+              message: `Unexpected disconnect during active tx=${activeTx.transactionId} (code=${code ?? 'unknown'}, reason=${reason || 'none'})`,
+            });
+          }
+        })
+        .catch(() => {});
+    }
     this._closeHandlers.delete(identifier);
     const timer = this._pingTimers.get(identifier);
     if (timer) {
@@ -458,6 +502,7 @@ export class WebsocketNetworkConnection {
       this._pingTimers.delete(identifier);
       const pongTimeout = setTimeout(() => {
         this._pongTimeouts.delete(identifier);
+        trackPongTimeout(this._logger, getStationIdFromIdentifier(identifier), pingInterval);
         ws.terminate();
       }, pingInterval * 1000);
       if (typeof pongTimeout.unref === 'function') pongTimeout.unref();

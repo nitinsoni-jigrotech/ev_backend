@@ -23,6 +23,7 @@ import {
   OcppError,
 } from '../base.js';
 import { validateMessageContentType } from '../validators.js';
+import { checkFirmwareDiagnosticsFailure, trackBootLoop } from '../utils/chargerFaultDetector.js';
 import { BootNotificationService } from './BootNotificationService.js';
 import { DeviceModelService } from './DeviceModelService.js';
 
@@ -142,6 +143,12 @@ export class ConfigurationModule extends AbstractModule {
     );
 
     const confirmation = await this.sendCallResultWithMessage(message, bootNotificationResponse);
+    trackBootLoop(this._logger, ocppConnectionName, message.protocol, {
+      status: bootNotificationResponse.status,
+      vendor: chargingStation?.vendorName,
+      model: chargingStation?.model,
+      firmware: chargingStation?.firmwareVersion,
+    });
 
     (async () => {
       const connectionJson = await this._cache.get(
@@ -405,6 +412,9 @@ export class ConfigurationModule extends AbstractModule {
   }
 
   async _handleFirmwareStatusNotification(message) {
+    if (message.payload?.status) {
+      checkFirmwareDiagnosticsFailure(this._logger, message.context.ocppConnectionName, 'FirmwareStatusNotification', message.payload.status);
+    }
     if (!message.payload.requestId) {
       await this.sendCallErrorWithMessage(
         message,
@@ -611,6 +621,12 @@ export class ConfigurationModule extends AbstractModule {
     );
 
     const confirmation = await this.sendCallResultWithMessage(message, bootNotificationResponse);
+    trackBootLoop(this._logger, ocppConnectionName, message.protocol, {
+      status: bootNotificationResponse.status,
+      vendor: request?.chargePointVendor,
+      model: request?.chargePointModel,
+      firmware: request?.firmwareVersion,
+    });
     await this._locationRepository
       .updateAllConnectorsByQuery(tenantId, { status: 'Unavailable' }, { where: { ocppConnectionName } })
       .catch(() => {});
@@ -780,6 +796,9 @@ export class ConfigurationModule extends AbstractModule {
   }
 
   async _handleOcpp16FirmwareStatusNotification(message) {
+    if (message.payload?.status) {
+      checkFirmwareDiagnosticsFailure(this._logger, message.context.ocppConnectionName, 'Ocpp16FirmwareStatusNotification', message.payload.status);
+    }
     await this.sendCallResultWithMessage(message, {});
   }
 

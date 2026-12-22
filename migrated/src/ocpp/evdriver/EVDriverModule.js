@@ -19,6 +19,7 @@ import { OCPP1_6_Mapper, OCPP2_0_1_Mapper, OCPP2_1_Mapper } from '../mappers.js'
 import { validateIdToken, validateOcpp21IdToken } from '../validators.js';
 import { LocalAuthListService } from './LocalAuthListService.js';
 import { RealTimeAuthorizer } from './RealTimeAuthorizer.js';
+import { recordAuthRejection } from '../utils/chargerFaultDetector.js';
 
 export class EVDriverModule extends AbstractModule {
   constructor(
@@ -152,6 +153,11 @@ export class EVDriverModule extends AbstractModule {
       }
       if (response.certificateStatus !== 'Accepted') {
         response.idTokenInfo = { status: AuthorizationStatusEnum.Invalid };
+        recordAuthRejection(this._logger, context.ocppConnectionName, {
+          idToken: request.idToken?.idToken,
+          status: AuthorizationStatusEnum.Invalid,
+          protocol: message.protocol,
+        });
         await this.sendCallResultWithMessage(message, response);
         return;
       }
@@ -166,6 +172,11 @@ export class EVDriverModule extends AbstractModule {
     );
 
     if (!authorization) {
+      recordAuthRejection(this._logger, context.ocppConnectionName, {
+        idToken: request.idToken?.idToken,
+        status: response.idTokenInfo?.status || AuthorizationStatusEnum.Unknown,
+        protocol: message.protocol,
+      });
       await this.sendCallResultWithMessage(message, response);
       return;
     }
@@ -271,6 +282,12 @@ export class EVDriverModule extends AbstractModule {
         variable_name: 'Available',
         type: 'Actual',
       });
+    } else {
+      recordAuthRejection(this._logger, context.ocppConnectionName, {
+        idToken: request.idToken?.idToken,
+        status: response.idTokenInfo.status,
+        protocol: message.protocol,
+      });
     }
 
     await this.sendCallResultWithMessage(message, response);
@@ -314,6 +331,11 @@ export class EVDriverModule extends AbstractModule {
       }
       if (response.certificateStatus !== 'Accepted') {
         response.idTokenInfo = { status: AuthorizationStatusEnum.Invalid };
+        recordAuthRejection(this._logger, context.ocppConnectionName, {
+          idToken: request.idToken?.idToken,
+          status: AuthorizationStatusEnum.Invalid,
+          protocol: message.protocol,
+        });
         await this.sendCallResultWithMessage(message, response);
         return;
       }
@@ -328,6 +350,11 @@ export class EVDriverModule extends AbstractModule {
     );
 
     if (!authorization) {
+      recordAuthRejection(this._logger, context.ocppConnectionName, {
+        idToken: request.idToken?.idToken,
+        status: response.idTokenInfo?.status || AuthorizationStatusEnum.Unknown,
+        protocol: message.protocol,
+      });
       await this.sendCallResultWithMessage(message, response);
       return;
     }
@@ -444,6 +471,12 @@ export class EVDriverModule extends AbstractModule {
           response.tariff = tariffForResponse;
         }
       }
+    } else {
+      recordAuthRejection(this._logger, context.ocppConnectionName, {
+        idToken: request.idToken?.idToken,
+        status: response.idTokenInfo.status,
+        protocol: message.protocol,
+      });
     }
 
     await this.sendCallResultWithMessage(message, response);
@@ -666,6 +699,11 @@ export class EVDriverModule extends AbstractModule {
       );
       if (!authorizations || authorizations.length === 0) {
         response.idTagInfo.status = 'Invalid';
+        recordAuthRejection(this._logger, context.ocppConnectionName, {
+          idToken: request.idTag,
+          status: 'Invalid',
+          protocol: message.protocol,
+        });
         await this.sendCallResultWithMessage(message, response);
         return;
       }
@@ -700,6 +738,14 @@ export class EVDriverModule extends AbstractModule {
       }
     } catch (error) {
       this._logger.error?.(`Failed to retrieve authorization for idToken '${request.idTag}':`, error);
+    }
+
+    if (response.idTagInfo?.status && response.idTagInfo.status !== 'Accepted') {
+      recordAuthRejection(this._logger, context.ocppConnectionName, {
+        idToken: request.idTag,
+        status: response.idTagInfo.status,
+        protocol: message.protocol,
+      });
     }
 
     await this.sendCallResultWithMessage(message, response);

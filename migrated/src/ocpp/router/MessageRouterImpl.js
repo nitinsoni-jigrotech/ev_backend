@@ -4,6 +4,14 @@ import { createAppModels, LocationRepository } from '../../common/models/index.j
 import { RetryMessageError } from '../../common/integrations/queue.js';
 import { liveSessionEmitter } from '../../common/utils/validation.js';
 import {
+  clearCommandTimers,
+  completeCommand,
+  emitChargerStream,
+  recordCommandStart,
+  reportChargerFault,
+  trackHeartbeatCount,
+} from '../utils/chargerFaultDetector.js';
+import {
   AbstractMessageRouter,
   AbstractModule,
   BOOT_STATUS,
@@ -312,7 +320,13 @@ export class MessageRouterImpl extends AbstractMessageRouter {
     const message = [MessageTypeId.Call, correlationId, action, payload];
 
     if (!(await this._sendCallIsAllowed(identifier, protocol, message))) {
-      this._logger.info?.('RegistrationStatus Rejected, unable to send', identifier, message);
+      completeCommand(this._logger, correlationId, {
+        chargerId: ocppConnectionName,
+        action,
+        result: 'Rejected',
+        reason: 'RegistrationStatus Rejected',
+        rejected: true,
+      });
       return { success: false };
     }
 
@@ -351,15 +365,30 @@ export class MessageRouterImpl extends AbstractMessageRouter {
 
     const cacheTimestamp = new Date();
     const lockTtlSeconds = Math.min(15, this._config?.maxCallLengthSeconds || 15);
+    const timeoutMs = Math.max(20, Math.round((this._config?.maxCallLengthSeconds || 15) * 1000));
     await this._cache.set(
       correlationId,
       `${action}@${cacheTimestamp.toISOString()}`,
       transactionNamespace,
       lockTtlSeconds,
     );
-    this._logger.info?.(
-      `[OCPP COMMAND OUTBOUND] Station: ${ocppConnectionName} (Tenant: ${tenantId}) | Action: ${action} | MsgId: ${correlationId} | Payload:`,
-      JSON.stringify(payload),
+    recordCommandStart(correlationId, {
+      action,
+      chargerId: ocppConnectionName,
+      protocol,
+      logger: this._logger,
+      timeoutMs,
+    });
+    const rawEnabled = Boolean(this._logger?.isRawFramesEnabledFor?.(ocppConnectionName));
+    emitChargerStream(
+      this._logger,
+      ocppConnectionName,
+      'frames',
+      'info',
+      rawEnabled
+        ? `[OUTBOUND] Call action=${action} msgId=${correlationId} frame=${JSON.stringify(payload ?? {})}`
+        : `[OUTBOUND] Call action=${action} msgId=${correlationId}`,
+      { chargerId: ocppConnectionName },
     );
     const rawMessage = JSON.stringify(message);
 
@@ -373,8 +402,24 @@ export class MessageRouterImpl extends AbstractMessageRouter {
         rawMessage,
         message,
       );
+      if (!successTimestamp) {
+        completeCommand(this._logger, correlationId, {
+          chargerId: ocppConnectionName,
+          action,
+          result: 'Failed',
+          reason: 'Transport send returned failure',
+          rejected: true,
+        });
+      }
     } catch (error) {
       await this._cache.remove(correlationId, transactionNamespace);
+      completeCommand(this._logger, correlationId, {
+        chargerId: ocppConnectionName,
+        action,
+        result: 'Failed',
+        reason: error?.message || String(error),
+        rejected: true,
+      });
       this._logger.error?.(`[COMMAND ERROR] Exception sending call, lock removed for ${correlationId}`, error);
       throw error;
     }
@@ -478,6 +523,7 @@ export class MessageRouterImpl extends AbstractMessageRouter {
   }
 
   async shutdown() {
+    clearCommandTimers();
     this._webhookDispatcher?.shutdown?.();
     await this._sender?.shutdown?.();
     await this._handler?.shutdown?.();
@@ -489,10 +535,21 @@ export class MessageRouterImpl extends AbstractMessageRouter {
     const ocppConnectionName = getStationIdFromIdentifier(identifier);
     let action = message[2];
 
-    this._logger.info?.(
-      `[RAW INBOUND FROM CHARGER] Station: ${ocppConnectionName} (Tenant: ${tenantId}) | Action: ${action} | MsgId: ${messageId} | Frame:`,
-      JSON.stringify(message[3] ?? {}),
-    );
+    if (action === 'Heartbeat') {
+      trackHeartbeatCount(this._logger, ocppConnectionName);
+    } else {
+      const rawEnabled = Boolean(this._logger?.isRawFramesEnabledFor?.(ocppConnectionName));
+      emitChargerStream(
+        this._logger,
+        ocppConnectionName,
+        'frames',
+        'info',
+        rawEnabled
+          ? `[INBOUND] Call action=${action} msgId=${messageId} frame=${JSON.stringify(message[3] ?? {})}`
+          : `[INBOUND] Call action=${action} msgId=${messageId}`,
+        { chargerId: ocppConnectionName },
+      );
+    }
 
     action = mapToCallAction(protocol, action);
     const isAllowed = await this._onCallIsAllowed(action, identifier);
@@ -506,14 +563,27 @@ export class MessageRouterImpl extends AbstractMessageRouter {
         ? `${errors[0].instancePath || errors[0].schemaPath || 'payload'} ${errors[0].message || ''}`.trim()
         : 'unknown schema error';
       if (action === 'MeterValues') {
-        this._logger.warn?.(
-          'MeterValues schema validation failed — processing anyway for hardware compatibility',
-          { identifier, errors },
+        emitChargerStream(
+          this._logger,
+          ocppConnectionName,
+          'frames',
+          'warn',
+          `[OCPP SCHEMA WARN] MeterValues schema mismatch (${firstErr}) — processing for hardware compatibility`,
         );
       } else {
-        this._logger.warn?.(
-          `[OCPP SCHEMA FAILED] Station: ${ocppConnectionName} | Action: ${action} | Reason: schema validation failed (${firstErr})`,
+        emitChargerStream(
+          this._logger,
+          ocppConnectionName,
+          'frames',
+          'warn',
+          `[OCPP SCHEMA FAILED] action=${action} msgId=${messageId} reason=${firstErr} frame=${JSON.stringify(message[3] ?? {})}`,
         );
+        reportChargerFault(this._logger, ocppConnectionName, {
+          severity: 'warn',
+          code: 'SCHEMA_FORMAT_VIOLATION',
+          component: String(action),
+          message: `Inbound ${action} schema validation failed: ${firstErr}`,
+        });
         throw new OcppError(messageId, ErrorCode.FormatViolation, 'Invalid message format', { errors });
       }
     }
@@ -558,9 +628,21 @@ export class MessageRouterImpl extends AbstractMessageRouter {
     await this._cache.remove(messageId, OcppCacheNamespace.Transactions + identifier).catch(() => {});
 
     if (!cachedActionTimestamp) {
-      this._logger.warn?.(
-        `[OCPP COMMAND TIMEOUT] Station: ${getStationIdFromIdentifier(identifier)} | MsgId: ${messageId} | command timeout: CallResult arrived after expiry or unknown MsgId`,
+      const station = getStationIdFromIdentifier(identifier);
+      emitChargerStream(
+        this._logger,
+        station,
+        'frames',
+        'warn',
+        `[OCPP COMMAND TIMEOUT] msgId=${messageId} CallResult arrived after expiry or unknown MsgId frame=${JSON.stringify(message[2] ?? {})}`,
       );
+      completeCommand(this._logger, messageId, {
+        chargerId: station,
+        action: 'Unknown',
+        result: 'Timeout',
+        reason: 'CallResult arrived after expiry or unknown MsgId',
+        rejected: true,
+      });
       throw new OcppError(
         messageId,
         ErrorCode.InternalError,
@@ -573,11 +655,34 @@ export class MessageRouterImpl extends AbstractMessageRouter {
     const duration = timestamp.getTime() - new Date(cachedTimestamp).getTime();
     const tenantId = getTenantIdFromIdentifier(identifier);
     const ocppConnectionName = getStationIdFromIdentifier(identifier);
+    const respPayload = message[2];
+    const respStatus = respPayload?.status || (Array.isArray(respPayload) ? respPayload?.[0]?.status : undefined) || 'Accepted';
+    const isRejected = /reject|fail|block|fault|notsupported|unknown/i.test(String(respStatus));
+    const rawEnabled = Boolean(this._logger?.isRawFramesEnabledFor?.(ocppConnectionName));
 
-    this._logger.info?.(
-      `[CHARGER RESPONSE RECEIVED] Station: ${ocppConnectionName} (Tenant: ${tenantId}) | Action: ${action} | MsgId: ${messageId} | Latency: ${duration}ms | Response Payload:`,
-      JSON.stringify(message[2]),
-    );
+    if (action === 'Heartbeat') {
+      trackHeartbeatCount(this._logger, ocppConnectionName);
+    } else {
+      emitChargerStream(
+        this._logger,
+        ocppConnectionName,
+        'frames',
+        isRejected ? 'warn' : 'info',
+        rawEnabled || isRejected
+          ? `[INBOUND] CallResult action=${action} msgId=${messageId} status=${respStatus} latency=${duration}ms frame=${JSON.stringify(respPayload ?? {})}`
+          : `[INBOUND] CallResult action=${action} msgId=${messageId} status=${respStatus} latency=${duration}ms`,
+        { chargerId: ocppConnectionName },
+      );
+    }
+
+    completeCommand(this._logger, messageId, {
+      chargerId: ocppConnectionName,
+      action,
+      result: String(respStatus),
+      latencyMs: duration,
+      rejected: isRejected,
+      reason: isRejected ? (respPayload?.statusInfo?.reasonCode || respPayload?.statusInfo?.additionalInfo || String(respStatus)) : null,
+    });
 
     const mappedAction = mapToCallAction(protocol, action);
     const { isValid, errors } = this._validateCallResult(identifier, mappedAction, message, protocol);
@@ -608,9 +713,21 @@ export class MessageRouterImpl extends AbstractMessageRouter {
     await this._cache.remove(messageId, OcppCacheNamespace.Transactions + identifier).catch(() => {});
 
     if (!cachedActionTimestamp) {
-      this._logger.warn?.(
-        `[OCPP COMMAND TIMEOUT] Station: ${getStationIdFromIdentifier(identifier)} | MsgId: ${messageId} | command timeout: CallError arrived after expiry or unknown MsgId`,
+      const station = getStationIdFromIdentifier(identifier);
+      emitChargerStream(
+        this._logger,
+        station,
+        'frames',
+        'error',
+        `[CallError] [TIMEOUT/UNKNOWN] msgId=${messageId} code=${message[2]} desc=${message[3] || ''} details=${JSON.stringify(message[4] ?? {})}`,
       );
+      completeCommand(this._logger, messageId, {
+        chargerId: station,
+        action: 'Unknown',
+        result: `Timeout/${message[2]}`,
+        reason: message[3] || 'CallError arrived after expiry or unknown MsgId',
+        rejected: true,
+      });
       throw new OcppError(
         messageId,
         ErrorCode.InternalError,
@@ -621,13 +738,31 @@ export class MessageRouterImpl extends AbstractMessageRouter {
 
     const [action, cachedTimestamp] = cachedActionTimestamp.split(/@(.*)/);
     const duration = timestamp.getTime() - new Date(cachedTimestamp).getTime();
-    const tenantId = getTenantIdFromIdentifier(identifier);
     const ocppConnectionName = getStationIdFromIdentifier(identifier);
 
-    this._logger.error?.(
-      `[CHARGER RESPONSE ERROR] Station: ${ocppConnectionName} (Tenant: ${tenantId}) | Action: ${action} | MsgId: ${messageId} | Latency: ${duration}ms | charger rejected (${message[2]}: ${message[3] || 'no description'}) | Details:`,
-      JSON.stringify(message[4] ?? {}),
+    // CallError ALWAYS gets full frame in frames.log, commands.log failure, and fault alerts
+    emitChargerStream(
+      this._logger,
+      ocppConnectionName,
+      'frames',
+      'error',
+      `[CallError] action=${action} msgId=${messageId} latency=${duration}ms code=${message[2]} desc=${message[3] || 'no description'} details=${JSON.stringify(message[4] ?? {})}`,
+      { chargerId: ocppConnectionName },
     );
+    completeCommand(this._logger, messageId, {
+      chargerId: ocppConnectionName,
+      action,
+      result: `CallError(${message[2]})`,
+      latencyMs: duration,
+      reason: message[3] || String(message[2]),
+      rejected: true,
+    });
+    reportChargerFault(this._logger, ocppConnectionName, {
+      severity: 'error',
+      code: String(message[2] || 'CallError'),
+      component: String(action),
+      message: `${action} returned CallError (${message[2]}): ${message[3] || 'no description'}`,
+    });
 
     await this._routeCallError(
       identifier,

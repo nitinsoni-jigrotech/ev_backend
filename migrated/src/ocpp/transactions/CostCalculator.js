@@ -1,4 +1,5 @@
 import { Money } from '../../common/utils/decimal.js';
+import { reportChargerFault } from '../utils/chargerFaultDetector.js';
 
 export class CostCalculator {
   constructor(tariffRepository, transactionService, logger) {
@@ -10,9 +11,15 @@ export class CostCalculator {
   /**
    * Calculates the total cost for a transaction based on connectorId and totalKwh.
    */
-  async calculateTotalCost(tenantId, connectorId, totalKwh) {
+  async calculateTotalCost(tenantId, connectorId, totalKwh, ocppConnectionName = null) {
     if (connectorId == null) {
       this._logger?.error?.('Cannot calculate cost: connectorId is not set on transaction');
+      reportChargerFault(this._logger, ocppConnectionName || '_tariff', {
+        severity: 'warn',
+        code: 'TARIFF_COST_FAILURE',
+        component: 'CostCalculator',
+        message: 'Cannot calculate cost: connectorId is not set on transaction',
+      });
       return 0;
     }
     this._logger?.debug?.(`Calculating total cost for connector ${connectorId} and ${totalKwh} kWh`);
@@ -25,6 +32,13 @@ export class CostCalculator {
         .toNumber();
     }
     this._logger?.error?.(`Tariff not found for connector ${connectorId}`);
+    reportChargerFault(this._logger, ocppConnectionName || '_tariff', {
+      severity: 'warn',
+      code: 'TARIFF_COST_FAILURE',
+      component: 'CostCalculator',
+      connectorId,
+      message: `Tariff not found for connector ${connectorId}`,
+    });
     return 0;
   }
 }

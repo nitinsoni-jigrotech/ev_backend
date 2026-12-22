@@ -1,15 +1,22 @@
 import { LocalStorage } from '../../common/integrations/storage.js';
+import { checkCertificateError } from '../utils/chargerFaultDetector.js';
 
 export class TlsCredentialManager {
   constructor(config, fileStorage, logger = console) {
     this.config = config;
     this._fileStorage = fileStorage;
     this._logger = logger;
-    this._credentialsPromise = this._readFromStorage();
+    this._credentialsPromise = this._readFromStorage().catch((err) => {
+      checkCertificateError(this._logger, '_tls', 'TLS_CREDENTIAL_LOAD', err);
+      throw err;
+    });
   }
 
   async reload() {
-    this._credentialsPromise = this._readFromStorage();
+    this._credentialsPromise = this._readFromStorage().catch((err) => {
+      checkCertificateError(this._logger, '_tls', 'TLS_CREDENTIAL_RELOAD', err);
+      throw err;
+    });
     await this._credentialsPromise;
     this._logger.info?.('TLS credentials reloaded from storage');
   }

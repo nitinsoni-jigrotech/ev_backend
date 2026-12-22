@@ -7,6 +7,7 @@ import {
   updateDeviceModelResultByStationId,
 } from '../base.js';
 import { DeviceModelService } from '../configuration/DeviceModelService.js';
+import { checkFirmwareDiagnosticsFailure, checkSecurityEventFault } from '../utils/chargerFaultDetector.js';
 
 export class ReportingModule extends AbstractModule {
   constructor(
@@ -205,6 +206,7 @@ export class ReportingModule extends AbstractModule {
 
   async _handleSecurityEventNotification(message) {
     this._logger.debug('SecurityEventNotification received:', message);
+    checkSecurityEventFault(this._logger, message.context.ocppConnectionName, message.payload);
     await this._securityEventRepository.createByStationId(
       message.context.tenantId,
       message.payload,
@@ -216,6 +218,9 @@ export class ReportingModule extends AbstractModule {
 
   async _handleLogStatusNotification(message) {
     this._logger.debug('LogStatusNotification received:', message);
+    if (message.payload?.status) {
+      checkFirmwareDiagnosticsFailure(this._logger, message.context.ocppConnectionName, 'LogStatusNotification', message.payload.status);
+    }
     if (!message.payload?.requestId) {
       await this.sendCallErrorWithMessage(
         message,
@@ -324,6 +329,7 @@ export class ReportingModule extends AbstractModule {
       this._logger.info('GetLogRequest was accepted:', status, message.payload);
     } else {
       this._logger.error('Failed to get log:', status, message.payload.statusInfo);
+      checkFirmwareDiagnosticsFailure(this._logger, message.context.ocppConnectionName, 'GetLog', status, message.payload.statusInfo);
     }
   }
 
@@ -337,6 +343,9 @@ export class ReportingModule extends AbstractModule {
 
   async _handleDiagnosticsStatusNotification(message) {
     this._logger.debug('DiagnosticsStatusNotification received:', message);
+    if (message.payload?.status) {
+      checkFirmwareDiagnosticsFailure(this._logger, message.context.ocppConnectionName, 'DiagnosticsStatusNotification', message.payload.status);
+    }
     const messageConfirmation = await this.sendCallResultWithMessage(message, {});
     this._logger.debug('DiagnosticsStatusNotification response sent:', messageConfirmation);
   }

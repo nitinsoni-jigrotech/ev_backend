@@ -25,6 +25,7 @@ export class CostNotifier extends Scheduler {
       tenantId,
       transaction.connectorId,
       transaction.totalKwh,
+      transaction.ocppConnectionName,
     );
 
     await this._transactionEventRepository.updateTransactionTotalCostById(

@@ -7,6 +7,7 @@ import { createAppModels } from '../../common/models/index.js';
 import { sendPushNotification } from '../../common/integrations/firebase.js';
 import { GlobalResponse, liveSessionEmitter } from '../../common/utils/validation.js';
 import { emitDomainLog, logWalletTxn } from '../../common/utils/logger.js';
+import { reportChargerFault } from '../../ocpp/utils/chargerFaultDetector.js';
 import { CacheNamespace } from '../../common/integrations/cache.js';
 import { createIdentifier } from '../../ocpp/base.js';
 import { calculateSessionFinancials, resolveCommissionAndFeeRates } from '../../payments/settlement/financialUtils.js';
@@ -2647,6 +2648,12 @@ export class EvBookingChargingService {
             emitDomainLog(this.logger, 'charging', 'warn', `[AUTO-STOP] Charger ${stationId} stayed disconnected for >60s. Auto-stopping session ${ab.id}.`, {
               chargerId: String(stationId),
               bookingId: String(ab.id),
+            });
+            reportChargerFault(this.logger, stationId, {
+              severity: 'error',
+              code: 'CHARGER_OFFLINE_ACTIVE_SESSION',
+              component: 'Session',
+              message: `Charger offline >60s during active session booking=${ab.id}; auto-stopped`,
             });
             await this.safeFinalizeBookingWithRefund(ab.id, Number(ab.energy || 0));
           }

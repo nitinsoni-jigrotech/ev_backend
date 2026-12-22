@@ -9,6 +9,7 @@ import {
 } from '../base.js';
 import { DeviceModelService } from '../configuration/DeviceModelService.js';
 import { MonitoringService } from './MonitoringService.js';
+import { checkNotifyEventFault } from '../utils/chargerFaultDetector.js';
 
 export class MonitoringModule extends AbstractModule {
   constructor(
@@ -115,6 +116,7 @@ export class MonitoringModule extends AbstractModule {
     const events = message.payload.eventData || [];
 
     for (const event of events) {
+      checkNotifyEventFault(this._logger, ocppConnectionName, event);
       const [component, variable] =
         await this._deviceModelRepository.findOrCreateEvseAndComponentAndVariable(
           tenantId,

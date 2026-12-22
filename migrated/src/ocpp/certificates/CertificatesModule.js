@@ -5,6 +5,7 @@ import { AbstractModule, ErrorCode, MessageOrigin, OcppError } from '../base.js'
 import { CertificateAuthorityService } from './CertificateAuthorityService.js';
 import { parseCSRForVerification, sendOCSPRequest, validatePEMEncodedCSR } from './CertificateUtil.js';
 import { InstallCertificateHelperService } from './InstallCertificateHelperService.js';
+import { checkCertificateError } from '../utils/chargerFaultDetector.js';
 
 export class CertificatesModule extends AbstractModule {
   constructor(
@@ -112,6 +113,7 @@ export class CertificatesModule extends AbstractModule {
 
     const validationResult = validatePEMEncodedCSR(message.payload.csr);
     if (!validationResult.isValid) {
+      checkCertificateError(this._logger, ocppConnectionName, 'SignCertificate', 'Invalid CSR format');
       await this.sendCallErrorWithMessage(
         message,
         new OcppError(message.context.correlationId, ErrorCode.FormatViolation, 'Invalid CSR format.'),
@@ -131,6 +133,7 @@ export class CertificatesModule extends AbstractModule {
       );
     } catch (error) {
       this._logger.error?.('Sign certificate failed:', error);
+      checkCertificateError(this._logger, ocppConnectionName, 'SignCertificate', error);
       return;
     }
 
@@ -174,6 +177,7 @@ export class CertificatesModule extends AbstractModule {
         requestId = originalRequest.message?.[3]?.requestId ?? undefined;
       }
     }
+    checkCertificateError(this._logger, ocppConnectionName, 'CertificateSigned', message.payload?.status);
     await this.installCertificateHelperService.finalizeInstalledCertificate(
       tenantId,
       ocppConnectionName,
@@ -195,6 +199,7 @@ export class CertificatesModule extends AbstractModule {
       { status: message.payload.status },
       pending.id,
     );
+    checkCertificateError(this._logger, ocppConnectionName, 'DeleteCertificate', message.payload?.status);
     if (message.payload.status === 'Accepted') {
       await this.installedCertificateRepository.deleteAllByQuery(tenantId, {
         where: {
@@ -263,6 +268,7 @@ export class CertificatesModule extends AbstractModule {
   }
 
   async _handleInstallCertificate(message) {
+    checkCertificateError(this._logger, message.context.ocppConnectionName, 'InstallCertificate', message.payload?.status);
     await this.installCertificateHelperService.finalizeInstalledCertificate(
       message.context.tenantId,
       message.context.ocppConnectionName,

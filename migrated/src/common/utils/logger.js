@@ -660,7 +660,7 @@ export class AppLogger {
   getSubLogger(opts = {}) {
     return new AppLogger({
       name: opts.name || this.name,
-      minLevel: opts.minLevel ?? process.env.LOG_LEVEL,
+      minLevel: opts.minLevel ?? (process.env.LOG_LEVEL || this.minLevel),
       type: this.type,
       logDir: this.logDir,
       enableFileTransport: this.enableFileTransport,
@@ -865,7 +865,7 @@ export class AppLogger {
   chargerEvent(chargerId, stream, level, message, meta = {}) {
     const levelNum = typeof level === 'number' ? level : parseLevel(level, LEVELS.info);
     if (levelNum < this._effectiveMinLevel('chargers')) return;
-    const id = chargerId || meta?.chargerId || '_unassigned';
+    const id = sanitizeChargerName(chargerId || meta?.chargerId || '_unassigned');
     const ctx = this._resolveContext({ ...meta, chargerId: id });
     const cleanMsg = redactString(message);
     const stack = meta?.error instanceof Error ? extractCompactStack([meta.error]) : null;

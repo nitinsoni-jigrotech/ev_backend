@@ -4,6 +4,8 @@ import crypto from 'node:crypto';
 import { queryOne } from '../common/db/index.js';
 import { CacheNamespace } from '../common/integrations/cache.js';
 import { OCPPVersion, OCPP_CallAction, DEFAULT_TENANT_ID } from '../common/config/constants.js';
+import { getLogContext } from '../common/utils/logger.js';
+import { completeCommand, emitChargerStream, recordCommandStart, reportChargerFault } from './utils/chargerFaultDetector.js';
 import { OCPPValidator } from './validation/ocppValidator.js';
 
 export const BOOT_STATUS = 'boot_status';
@@ -597,32 +599,81 @@ export class AbstractModule {
 
     const connection = await this._cache.get(identifier, CacheNamespace.Connections);
     if (!connection) {
-      this._logger.error?.('Failed sending call. No connection found for identifier:', identifier);
-      return { success: false, payload: `No connection found for identifier: ${identifier}` };
+      const reason = `No connection found for identifier: ${identifier}`;
+      completeCommand(this._logger, _correlationId, {
+        chargerId: ocppConnectionName,
+        action,
+        result: 'Failed',
+        reason,
+        rejected: true,
+      });
+      return { success: false, payload: reason };
     }
     const websocketConnection = typeof connection === 'string' ? JSON.parse(connection) : connection;
     if (websocketConnection.protocol !== protocol) {
-      this._logger.error?.(
-        `Failed sending call. Requested protocol: '${protocol}', connection protocol: '${websocketConnection.protocol}' for identifier: ${identifier}`,
-      );
+      const reason = `Requested protocol: '${protocol}', connection protocol: '${websocketConnection.protocol}' for identifier: '${identifier}'`;
+      completeCommand(this._logger, _correlationId, {
+        chargerId: ocppConnectionName,
+        action,
+        result: 'Failed',
+        reason,
+        rejected: true,
+      });
       return {
         success: false,
-        payload: `Requested protocol: '${protocol}', connection protocol: '${websocketConnection.protocol}' for identifier: '${identifier}'`,
+        payload: reason,
       };
     }
 
-    return this._sender.sendRequest(
-      RequestBuilder.buildCall(
-        ocppConnectionName,
-        _correlationId,
-        tenantId,
+    const callerId = getLogContext().userId || 'system';
+    recordCommandStart(_correlationId, {
+      who: callerId,
+      action,
+      chargerId: ocppConnectionName,
+      protocol,
+      logger: this._logger,
+    });
+
+    try {
+      const sent = await this._sender.sendRequest(
+        RequestBuilder.buildCall(
+          ocppConnectionName,
+          _correlationId,
+          tenantId,
+          action,
+          sanitized,
+          this._eventGroup,
+          origin,
+          protocol,
+        ),
+      );
+      if (!sent?.success) {
+        completeCommand(this._logger, _correlationId, {
+          chargerId: ocppConnectionName,
+          action,
+          result: 'Failed',
+          reason: typeof sent?.payload === 'string' ? sent.payload : 'AMQP sendRequest failed',
+          rejected: true,
+        });
+      }
+      return sent;
+    } catch (err) {
+      completeCommand(this._logger, _correlationId, {
+        chargerId: ocppConnectionName,
         action,
-        sanitized,
-        this._eventGroup,
-        origin,
-        protocol,
-      ),
-    );
+        result: 'Failed',
+        reason: err?.message || String(err),
+        rejected: true,
+      });
+      reportChargerFault(this._logger, ocppConnectionName, {
+        severity: 'error',
+        code: 'COMMAND_SEND_FAILED',
+        component: String(action),
+        message: `Failed sending ${action}: ${err?.message || err}`,
+      });
+      emitChargerStream(this._logger, ocppConnectionName, 'frames', 'error', `[OUTBOUND ERROR] action=${action} msgId=${_correlationId} err=${err?.message || err}`);
+      throw err;
+    }
   }
 
   async sendCallResult(
