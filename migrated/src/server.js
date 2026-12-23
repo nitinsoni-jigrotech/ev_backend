@@ -177,6 +177,7 @@ export class EvCmsServer {
           this.connectionManager,
           this.systemConfig.maxCallLengthSeconds || 30,
           this.logger,
+          this.channelManager,
         );
       }
       return {

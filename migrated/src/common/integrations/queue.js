@@ -15,6 +15,9 @@ export class RabbitMQConnectionManager extends EventEmitter {
     this._maxReconnectDelayMs = maxReconnectDelaySeconds * 1000;
     this._logger = logger;
     this._connection = null;
+    this._connectPromise = null;
+    this._reconnectTimer = null;
+    this._connListeners = null;
     this._closing = false;
     this._reconnectAttempts = 0;
   }
@@ -27,59 +30,113 @@ export class RabbitMQConnectionManager extends EventEmitter {
     return this._connection;
   }
 
+  _detachConnListeners() {
+    if (!this._connListeners) return;
+    const { conn, onError, onClose } = this._connListeners;
+    try {
+      conn?.off?.('error', onError);
+      conn?.off?.('close', onClose);
+    } catch {
+      // ignore
+    }
+    this._connListeners = null;
+  }
+
   async connect() {
     if (this._connection) return this._connection;
-    try {
-      const conn = await amqp.connect(this._url);
-      this._connection = conn;
-      this._reconnectAttempts = 0;
+    if (this._connectPromise) return this._connectPromise;
 
-      conn.on('error', (err) => {
-        this._logger.error?.('RabbitMQ connection error:', err?.message || err);
+    if (this._reconnectTimer) {
+      clearTimeout(this._reconnectTimer);
+      this._reconnectTimer = null;
+    }
+
+    this._connectPromise = (async () => {
+      try {
+        const conn = await amqp.connect(this._url);
+        if (this._closing) {
+          await conn.close().catch(() => {});
+          return null;
+        }
+        this._detachConnListeners();
+        this._connection = conn;
+        this._reconnectAttempts = 0;
+
+        const onError = (err) => {
+          this._logger.error?.('RabbitMQ connection error:', err?.message || err);
+          if (this.listenerCount('error') > 0) this.emit('error', err);
+        };
+
+        const onClose = () => {
+          if (this._connection === conn) {
+            this._connection = null;
+          }
+          if (this._connListeners?.conn === conn) {
+            this._detachConnListeners();
+          }
+          this.emit('disconnected');
+          if (!this._closing) {
+            this._scheduleReconnect();
+          }
+        };
+
+        this._connListeners = { conn, onError, onClose };
+        conn.on('error', onError);
+        conn.on('close', onClose);
+
+        this.emit('connected', conn);
+        return conn;
+      } catch (err) {
+        this._logger.error?.('RabbitMQ connect failed:', err?.message || err);
         if (this.listenerCount('error') > 0) this.emit('error', err);
-      });
-
-      conn.on('close', () => {
-        this._connection = null;
-        this.emit('disconnected');
         if (!this._closing) {
           this._scheduleReconnect();
         }
-      });
-
-      this.emit('connected', conn);
-      return conn;
-    } catch (err) {
-      this._logger.error?.('RabbitMQ connect failed:', err?.message || err);
-      if (this.listenerCount('error') > 0) this.emit('error', err);
-      if (!this._closing) {
-        this._scheduleReconnect();
+        return null;
+      } finally {
+        this._connectPromise = null;
       }
-      return null;
-    }
+    })();
+
+    return this._connectPromise;
   }
 
   _scheduleReconnect() {
+    if (this._reconnectTimer) {
+      clearTimeout(this._reconnectTimer);
+      this._reconnectTimer = null;
+    }
     this._reconnectAttempts += 1;
     const base = Math.min(1000 * 2 ** (this._reconnectAttempts - 1), this._maxReconnectDelayMs);
     const delay = 1000 + Math.floor(Math.random() * base);
-    const t = setTimeout(() => {
+    this._reconnectTimer = setTimeout(() => {
+      this._reconnectTimer = null;
       if (!this._closing) {
         this.connect().catch(() => {});
       }
     }, delay);
-    t.unref?.();
+    this._reconnectTimer.unref?.();
   }
 
   async close() {
     this._closing = true;
-    if (this._connection) {
+    if (this._reconnectTimer) {
+      clearTimeout(this._reconnectTimer);
+      this._reconnectTimer = null;
+    }
+    const pendingConnect = this._connectPromise;
+    if (pendingConnect) {
+      await pendingConnect.catch(() => {});
+    }
+    const conn = this._connection;
+    this._connection = null;
+    this._detachConnListeners();
+    if (conn) {
       try {
-        await this._connection.close();
+        await conn.close();
       } catch {
         // ignore close errors
       }
-      this._connection = null;
     }
   }
 }
@@ -90,11 +147,42 @@ export class RabbitMQChannelManager {
     this._logger = logger;
     this._channels = new Map();
     this._pending = new Map();
+    this._channelCleanups = new Map();
+    this._connectedHooks = new Set();
+    this._managerAttached = false;
 
-    this._connectionManager.on('disconnected', () => {
+    this._onConnected = (conn) => {
+      for (const hook of [...this._connectedHooks]) {
+        try {
+          hook(conn);
+        } catch (err) {
+          this._logger.error?.('RabbitMQ connected hook failed:', err?.message || err);
+        }
+      }
+    };
+    this._onDisconnected = () => {
       this._channels.clear();
       this._pending.clear();
-    });
+    };
+
+    this._attachManagerListeners();
+  }
+
+  _attachManagerListeners() {
+    if (this._managerAttached || !this._connectionManager) return;
+    this._connectionManager.on?.('connected', this._onConnected);
+    this._connectionManager.on?.('disconnected', this._onDisconnected);
+    this._managerAttached = true;
+  }
+
+  registerConnectedHook(fn) {
+    if (typeof fn !== 'function') return;
+    this._attachManagerListeners();
+    this._connectedHooks.add(fn);
+  }
+
+  unregisterConnectedHook(fn) {
+    this._connectedHooks.delete(fn);
   }
 
   async getChannel(channelId = 'default') {
@@ -110,13 +198,23 @@ export class RabbitMQChannelManager {
     const createPromise = conn
       .createChannel()
       .then((ch) => {
-        ch.on('close', () => {
+        const cleanup = () => {
+          ch.off?.('close', onClose);
+          ch.off?.('error', onError);
+          this._channelCleanups.delete(channelId);
+        };
+        const onClose = () => {
+          cleanup();
           this._channels.delete(channelId);
-        });
-        ch.on('error', (err) => {
+        };
+        const onError = (err) => {
           this._logger.error?.(`RabbitMQ channel ${channelId} error:`, err?.message || err);
+          cleanup();
           this._channels.delete(channelId);
-        });
+        };
+        ch.on('close', onClose);
+        ch.on('error', onError);
+        this._channelCleanups.set(channelId, cleanup);
         this._channels.set(channelId, ch);
         return ch;
       })
@@ -129,11 +227,19 @@ export class RabbitMQChannelManager {
   }
 
   async closeAll() {
-    for (const ch of this._channels.values()) {
+    for (const [channelId, ch] of this._channels.entries()) {
+      this._channelCleanups.get(channelId)?.();
       await ch.close().catch(() => {});
     }
+    this._channelCleanups.clear();
     this._channels.clear();
     this._pending.clear();
+    this._connectedHooks.clear();
+    if (this._managerAttached && this._connectionManager) {
+      this._connectionManager.off?.('connected', this._onConnected);
+      this._connectionManager.off?.('disconnected', this._onDisconnected);
+      this._managerAttached = false;
+    }
   }
 }
 
@@ -195,20 +301,27 @@ export class RabbitMqSender {
 }
 
 export class BrokerAwareMessageSender {
-  constructor(innerSender, connectionManager, maxCallLengthSeconds = 30, logger = console) {
+  constructor(innerSender, connectionManager, maxCallLengthSeconds = 30, logger = console, channelManager = null) {
     this._inner = innerSender;
     this._connectionManager = connectionManager;
+    this._channelManager = channelManager;
     this._maxCallLengthSeconds = maxCallLengthSeconds;
     this._logger = logger;
     this._buffer = [];
     this._callTimeouts = new Map();
     this.onCallTimeout = null;
 
-    this._connectionManager.on('connected', () => {
+    this._onConnected = () => {
       this._flushBuffer().catch((err) => {
         this._logger.error?.('Error flushing buffered RabbitMQ messages:', err);
       });
-    });
+    };
+
+    if (typeof this._channelManager?.registerConnectedHook === 'function') {
+      this._channelManager.registerConnectedHook(this._onConnected);
+    } else {
+      this._connectionManager?.on?.('connected', this._onConnected);
+    }
   }
 
   async sendRequest(message, payload) {
@@ -258,6 +371,8 @@ export class BrokerAwareMessageSender {
   }
 
   async shutdown() {
+    this._channelManager?.unregisterConnectedHook?.(this._onConnected);
+    this._connectionManager?.off?.('connected', this._onConnected);
     for (const timer of this._callTimeouts.values()) {
       clearTimeout(timer);
     }
@@ -279,14 +394,21 @@ export class RabbitMqReceiver {
     this._consumedQueues = new Map();
     this._queueLocks = new Map();
     this._trackedChannel = null;
+    this._onChannelClose = null;
 
-    this._channelManager?._connectionManager?.on?.('connected', () => {
+    this._onConnected = () => {
       if (this._subscriptions.length > 0) {
         this._reestablishSubscriptions().catch((err) => {
           this._logger.error?.('Failed to re-establish RabbitMQ subscriptions:', err);
         });
       }
-    });
+    };
+
+    if (typeof this._channelManager?.registerConnectedHook === 'function') {
+      this._channelManager.registerConnectedHook(this._onConnected);
+    } else {
+      this._channelManager?._connectionManager?.on?.('connected', this._onConnected);
+    }
   }
 
   async _reestablishSubscriptions() {
@@ -323,16 +445,20 @@ export class RabbitMqReceiver {
     const ch = await this._channelManager.getChannel('receiver');
     if (!ch) return null;
     if (this._trackedChannel !== ch) {
+      if (this._trackedChannel && this._onChannelClose) {
+        this._trackedChannel.off?.('close', this._onChannelClose);
+      }
       this._trackedChannel = ch;
       this._consumedQueues.clear();
       this._routerQueue = null;
-      ch.once('close', () => {
+      this._onChannelClose = () => {
         if (this._trackedChannel === ch) {
           this._consumedQueues.clear();
           this._routerQueue = null;
           this._trackedChannel = null;
         }
-      });
+      };
+      ch.once('close', this._onChannelClose);
     }
     return ch;
   }
@@ -433,5 +559,15 @@ export class RabbitMqReceiver {
     }
   }
 
-  async shutdown() {}
+  async shutdown() {
+    this._channelManager?.unregisterConnectedHook?.(this._onConnected);
+    this._channelManager?._connectionManager?.off?.('connected', this._onConnected);
+    if (this._trackedChannel && this._onChannelClose) {
+      this._trackedChannel.off?.('close', this._onChannelClose);
+    }
+    this._onChannelClose = null;
+    this._trackedChannel = null;
+    this._consumedQueues.clear();
+    this._routerQueue = null;
+  }
 }
