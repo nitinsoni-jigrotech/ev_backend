@@ -4,14 +4,22 @@ import tls from 'node:tls';
 import { WebSocket, WebSocketServer } from 'ws';
 import { hasDbPool, queryOne } from '../../common/db/index.js';
 import { CacheNamespace } from '../../common/integrations/cache.js';
+import { getLogContext } from '../../common/utils/logger.js';
 import {
   createIdentifier,
   getCacheTenantPathMappingKey,
   getStationIdFromIdentifier,
   getTenantIdFromIdentifier,
 } from '../base.js';
-import { emitChargerStream, reportChargerFault, trackPongTimeout } from '../utils/chargerFaultDetector.js';
-import { UpgradeAuthenticationError, getClientIdFromUrl } from './authenticator.js';
+import {
+  emitChargerStream,
+  getLastDisconnectInfo,
+  recordChargerConnected,
+  recordChargerDisconnect,
+  recordRejectedConnection,
+  trackPongTimeout,
+} from '../utils/chargerFaultDetector.js';
+import { UpgradeAuthenticationError, UpgradeUnknownError, getClientIdFromUrl } from './authenticator.js';
 import { TlsCredentialManager } from './TlsCertificateManager.js';
 
 export class WebsocketNetworkConnection {
@@ -38,6 +46,7 @@ export class WebsocketNetworkConnection {
     this._connectionManager = connectionManager;
 
     this._identifierConnections = new Map();
+    this._connMeta = new Map();
     this._pingTimers = new Map();
     this._pongTimeouts = new Map();
     this._closeHandlers = new Map();
@@ -153,9 +162,17 @@ export class WebsocketNetworkConnection {
     });
   }
 
-  async disconnect(tenantId, ocppConnectionName) {
+  async disconnect(tenantId, ocppConnectionName, opts = {}) {
     const identifier = createIdentifier(tenantId, ocppConnectionName);
     const ws = this._identifierConnections.get(identifier);
+    const meta = this._connMeta.get(identifier);
+    if (meta && !meta.closeContext) {
+      meta.closeContext = {
+        initiator: 'admin/API forced disconnect',
+        userId: opts.userId || getLogContext().userId || 'admin',
+        reasonOverride: opts.reason || 'Disconnected by admin request',
+      };
+    }
     ws?.close(1000, 'Disconnected by admin request');
     const deregistered = await this._router?.deregisterConnection?.(tenantId, ocppConnectionName);
     return !!ws && Boolean(deregistered);
@@ -169,13 +186,121 @@ export class WebsocketNetworkConnection {
         ws.removeListener('close', handler);
         this._closeHandlers.delete(identifier);
       }
+      const meta = this._connMeta.get(identifier);
+      if (meta && !meta.closeContext) {
+        meta.closeContext = {
+          initiator: 'server shutdown',
+          reasonOverride: 'Server shutting down',
+        };
+      }
       ws.close(1001, 'Server shutting down');
       closePromises.push(this._handleWebsocketClose(identifier, 1001, 'Server shutting down'));
     }
     await Promise.all(closePromises);
     for (const srv of this._httpServersMap.values()) {
       srv.closeIdleConnections?.();
-      await new Promise((resolve) => srv.close(() => resolve()));
+      await new Promise((resolve) => {
+        let settled = false;
+        const finish = () => {
+          if (settled) return;
+          settled = true;
+          resolve();
+        };
+        srv.close(finish);
+        const timer = setTimeout(() => {
+          srv.closeAllConnections?.();
+          finish();
+        }, 250);
+        if (typeof timer.unref === 'function') timer.unref();
+      });
+    }
+  }
+
+  _getRemoteIp(reqOrSocket) {
+    const xff = reqOrSocket?.headers?.['x-forwarded-for'];
+    const raw = (typeof xff === 'string' && xff.split(',')[0]?.trim())
+      || reqOrSocket?.socket?.remoteAddress
+      || reqOrSocket?.remoteAddress
+      || 'unknown';
+    return String(raw).replace(/^::ffff:/, '');
+  }
+
+  async _isKnownStationSafe(tenantId, stationId) {
+    if (!stationId) return false;
+    const checker =
+      this._doesChargingStationExistByStationId ||
+      this._router?.doesChargingStationExistByStationId?.bind(this._router);
+    if (!checker) return false;
+    try {
+      return Boolean(await checker(tenantId ?? 1, stationId));
+    } catch {
+      return false;
+    }
+  }
+
+  async _lookupActiveSessionContext(tenantId, stationId) {
+    if (!hasDbPool() || !stationId) return null;
+    try {
+      const lookup = (async () => {
+        const tx = await queryOne(
+          `SELECT "transactionId", "id" FROM "Transactions" WHERE "tenantId" = $1 AND "ocppConnectionName" = $2 AND "isActive" = true ORDER BY "updatedAt" DESC LIMIT 1`,
+          [tenantId, stationId],
+        ).catch(() => null);
+        const bk = await queryOne(
+          `SELECT "id", "userId", "status" FROM "Bookings" WHERE ("chargerId" = $1 OR "stationId" = $1) AND "status" IN ('active', 'ongoing', 'Charging', 'starting') ORDER BY "updatedAt" DESC LIMIT 1`,
+          [stationId],
+        ).catch(() => null);
+        if (!tx && !bk) return null;
+        return {
+          transactionId: tx?.transactionId || null,
+          bookingId: bk?.id || null,
+          userId: bk?.userId || null,
+          bookingStatus: bk?.status || null,
+        };
+      })();
+      return await Promise.race([
+        lookup,
+        new Promise((resolve) => setTimeout(() => resolve(null), 500).unref?.()),
+      ]);
+    } catch {
+      return null;
+    }
+  }
+
+  async _lookupReconnectTxOutcome(tenantId, stationId, prevDisconnect) {
+    if (!prevDisconnect?.hadActiveTx) return null;
+    if (!hasDbPool()) {
+      return `txId=${prevDisconnect.txId || 'none'} bookingId=${prevDisconnect.bookingId || 'none'} pending_check`;
+    }
+    try {
+      const check = (async () => {
+        let txActive = false;
+        if (prevDisconnect.txId) {
+          const txRow = await queryOne(
+            `SELECT "isActive" FROM "Transactions" WHERE "tenantId" = $1 AND "ocppConnectionName" = $2 AND "transactionId" = $3 LIMIT 1`,
+            [tenantId, stationId, String(prevDisconnect.txId)],
+          ).catch(() => null);
+          txActive = Boolean(txRow?.isActive);
+        }
+        let bkStatus = null;
+        if (prevDisconnect.bookingId) {
+          const bkRow = await queryOne(
+            `SELECT "status" FROM "Bookings" WHERE "id" = $1 LIMIT 1`,
+            [prevDisconnect.bookingId],
+          ).catch(() => null);
+          bkStatus = bkRow?.status || null;
+        }
+        const isResumed = txActive || ['active', 'ongoing', 'Charging', 'starting'].includes(String(bkStatus || ''));
+        return isResumed
+          ? `txId=${prevDisconnect.txId || 'none'} bookingId=${prevDisconnect.bookingId || 'none'} resumed`
+          : `txId=${prevDisconnect.txId || 'none'} bookingId=${prevDisconnect.bookingId || 'none'} stopped(${bkStatus || 'ended'})`;
+      })();
+      return await Promise.race([
+        check,
+        new Promise((resolve) => setTimeout(() => resolve(null), 400).unref?.()),
+      ]);
+    } catch {
+      return null;
     }
   }
 
@@ -210,28 +335,69 @@ export class WebsocketNetworkConnection {
     }
   }
 
-  _handleProtocols(protocols, _req, wsServerProtocols = [], forceProtocol) {
+  _handleProtocols(protocols, req, wsServerProtocols = [], forceProtocol, wsConfig = null) {
     if (forceProtocol) {
       if (protocols.has(forceProtocol) && wsServerProtocols.includes(forceProtocol)) {
         return forceProtocol;
       }
-      this._logger.warn?.(
-        `Protocol mismatch: requested=[${Array.from(protocols || []).join(',')}] expected=${forceProtocol}`,
-      );
+      const reason = `Protocol mismatch: requested=[${Array.from(protocols || []).join(',')}] expected=${forceProtocol}`;
+      if (req?.url) {
+        const station = getClientIdFromUrl(req.url);
+        const tenantId = req.__resolvedTenantId ?? wsConfig?.tenantId ?? 1;
+        this._isKnownStationSafe(tenantId, station).then((isKnownStation) => {
+          recordRejectedConnection(this._logger, {
+            chargerId: station,
+            isKnownStation,
+            reason,
+            remoteIp: this._getRemoteIp(req),
+            securityProfile: wsConfig?.securityProfile,
+            tenantId,
+            url: req.url,
+          });
+        }).catch(() => {});
+      } else {
+        this._logger.warn?.(reason);
+      }
       return false;
     }
     for (const proto of wsServerProtocols) {
       if (protocols.has(proto)) return proto;
     }
-    this._logger.warn?.(
-      `Protocol mismatch: requested=[${Array.from(protocols || []).join(',')}] supported=[${wsServerProtocols.join(',')}]`,
-    );
+    const reason = `Protocol mismatch: requested=[${Array.from(protocols || []).join(',')}] supported=[${wsServerProtocols.join(',')}]`;
+    if (req?.url) {
+      const station = getClientIdFromUrl(req.url);
+      const tenantId = req.__resolvedTenantId ?? wsConfig?.tenantId ?? 1;
+      this._isKnownStationSafe(tenantId, station).then((isKnownStation) => {
+        recordRejectedConnection(this._logger, {
+          chargerId: station,
+          isKnownStation,
+          reason,
+          remoteIp: this._getRemoteIp(req),
+          securityProfile: wsConfig?.securityProfile,
+          tenantId,
+          url: req.url,
+        });
+      }).catch(() => {});
+    } else {
+      this._logger.warn?.(reason);
+    }
     return false;
   }
 
   async _upgradeRequest(req, socket, head, wss, wsConfig) {
+    const remoteIp = this._getRemoteIp(req);
+    const station = getClientIdFromUrl(req.url);
     if (this._connectionManager && !this._connectionManager.isConnected()) {
-      this._logger.warn?.(`Rejecting connection for ${getClientIdFromUrl(req.url)}: RabbitMQ broker disconnected`);
+      const isKnownStation = await this._isKnownStationSafe(wsConfig.tenantId ?? 1, station);
+      recordRejectedConnection(this._logger, {
+        chargerId: station,
+        isKnownStation,
+        reason: 'RabbitMQ broker disconnected',
+        remoteIp,
+        securityProfile: wsConfig.securityProfile,
+        tenantId: wsConfig.tenantId,
+        url: req.url,
+      });
       this._terminateConnectionServiceUnavailable(socket);
       return;
     }
@@ -242,17 +408,12 @@ export class WebsocketNetworkConnection {
         : wsConfig.tenantId;
 
       if (resolvedTenantId === undefined) {
-        const station = getClientIdFromUrl(req.url) || '_unassigned';
-        emitChargerStream(
-          this._logger,
-          station,
-          'connection',
-          'warn',
-          `[OCPP AUTH ERROR] tenant/identifier mismatch for ${req.url}: no valid tenant path provided`,
-        );
-        throw new UpgradeAuthenticationError(
+        const isKnownStation = await this._isKnownStationSafe(wsConfig.tenantId ?? 1, station);
+        const err = new UpgradeAuthenticationError(
           'Tenant resolution failed: no valid tenant path provided',
         );
+        err.__isKnownStation = isKnownStation;
+        throw err;
       }
 
       req.__resolvedTenantId = resolvedTenantId;
@@ -274,29 +435,42 @@ export class WebsocketNetworkConnection {
       } else {
         this._terminateConnectionInternalError(socket);
       }
-      const station = getClientIdFromUrl(req.url) || '_unassigned';
-      emitChargerStream(
-        this._logger,
-        station,
-        'connection',
-        'warn',
-        `Rejecting connection for ${station}: ${error?.message || error} remoteIp=${req.socket?.remoteAddress || 'unknown'}`,
-      );
+      const isKnownStation =
+        error instanceof UpgradeUnknownError
+          ? false
+          : (error.__isKnownStation ?? await this._isKnownStationSafe(req.__resolvedTenantId ?? wsConfig.tenantId ?? 1, station));
+      recordRejectedConnection(this._logger, {
+        chargerId: station,
+        isKnownStation,
+        reason: error?.message || String(error),
+        remoteIp,
+        securityProfile: wsConfig.securityProfile,
+        tenantId: req.__resolvedTenantId ?? wsConfig.tenantId,
+        url: req.url,
+      });
     }
   }
 
   async _onConnection(ws, wsConfig, pingInterval, req) {
+    const remoteIp = this._getRemoteIp(req);
+    const ocppConnectionName = getClientIdFromUrl(req.url);
+    const tenantId = req.__resolvedTenantId ?? wsConfig.tenantId;
     if (!ws.protocol) {
-      this._logger.warn?.(
-        `Rejecting connection for ${getClientIdFromUrl(req.url)}: Protocol not specified`,
-      );
+      const isKnownStation = await this._isKnownStationSafe(tenantId, ocppConnectionName);
+      recordRejectedConnection(this._logger, {
+        chargerId: ocppConnectionName,
+        isKnownStation,
+        reason: 'Protocol not specified',
+        remoteIp,
+        securityProfile: wsConfig.securityProfile,
+        tenantId,
+        url: req.url,
+      });
       ws.close(1002, 'Protocol not specified');
       return;
     }
 
     ws.pause?.();
-    const ocppConnectionName = getClientIdFromUrl(req.url);
-    const tenantId = req.__resolvedTenantId ?? wsConfig.tenantId;
     const checker =
       this._doesChargingStationExistByStationId ||
       this._router?.doesChargingStationExistByStationId?.bind(this._router);
@@ -304,13 +478,16 @@ export class WebsocketNetworkConnection {
     if (checker) {
       const exists = await checker(tenantId, ocppConnectionName);
       if (!exists && !wsConfig.allowUnknownChargingStations) {
-        emitChargerStream(
-          this._logger,
-          ocppConnectionName,
-          'connection',
-          'warn',
-          `Rejecting connection for ${ocppConnectionName} (tenant=${tenantId}): Unknown charging station remoteIp=${req.socket?.remoteAddress || 'unknown'}`,
-        );
+        recordRejectedConnection(this._logger, {
+          chargerId: ocppConnectionName,
+          isKnownStation: false,
+          reason: 'Unknown charging station',
+          remoteIp,
+          protocol: ws.protocol,
+          securityProfile: wsConfig.securityProfile,
+          tenantId,
+          url: req.url,
+        });
         ws.close(1011, 'Unknown charging station');
         return;
       }
@@ -323,6 +500,16 @@ export class WebsocketNetworkConnection {
       if (typeof maxConn === 'number' && maxConn > 0) {
         const count = this._tenantConnectionCounts.get(tenantId) ?? 0;
         if (count >= maxConn) {
+          recordRejectedConnection(this._logger, {
+            chargerId: ocppConnectionName,
+            isKnownStation: true,
+            reason: 'Tenant connection limit exceeded',
+            remoteIp,
+            protocol: ws.protocol,
+            securityProfile: wsConfig.securityProfile,
+            tenantId,
+            url: req.url,
+          });
           ws.close(1013, 'Tenant connection limit exceeded');
           return;
         }
@@ -335,6 +522,13 @@ export class WebsocketNetworkConnection {
       if (staleClose) {
         staleWs.removeListener('close', staleClose);
         this._closeHandlers.delete(identifier);
+      }
+      const staleMeta = this._connMeta.get(identifier);
+      if (staleMeta && !staleMeta.closeContext) {
+        staleMeta.closeContext = {
+          initiator: 'replaced by a newer connection from the same charger',
+          reasonOverride: 'Replaced by new connection',
+        };
       }
       staleWs.terminate();
       await this._handleWebsocketClose(identifier, 1006, 'Replaced by new connection');
@@ -379,12 +573,32 @@ export class WebsocketNetworkConnection {
         );
         if (!registered) {
           await this._cache?.remove?.(identifier, CacheNamespace.Connections).catch(() => {});
+          recordRejectedConnection(this._logger, {
+            chargerId: ocppConnectionName,
+            isKnownStation: true,
+            reason: 'Failed to register connection in message router',
+            remoteIp,
+            protocol: ws.protocol,
+            securityProfile: wsConfig.securityProfile,
+            tenantId,
+          });
           ws.close(1011, 'Failed to register connection in message router');
           return;
         }
       }
 
       this._identifierConnections.set(identifier, ws);
+      this._connMeta.set(identifier, {
+        connectedAt: Date.now(),
+        remoteIp,
+        protocol: ws.protocol,
+        securityProfile: wsConfig.securityProfile ?? 0,
+        tenantId: tenantId ?? 1,
+        lastMessageAt: null,
+        lastMessageAction: null,
+        lastHeartbeatAt: null,
+        closeContext: null,
+      });
       this._tenantConnectionCounts.set(
         tenantId,
         (this._tenantConnectionCounts.get(tenantId) ?? 0) + 1,
@@ -392,13 +606,20 @@ export class WebsocketNetworkConnection {
 
       this._registerWebsocketEvents(identifier, ws, pingInterval);
       ws.resume?.();
-      emitChargerStream(
-        this._logger,
-        ocppConnectionName,
-        'connection',
-        'info',
-        `Successfully connected new charging station ${identifier} (${ws.protocol}) remoteIp=${req.socket?.remoteAddress || 'unknown'}`,
-      );
+
+      const prevDisc = getLastDisconnectInfo(ocppConnectionName);
+      const prevTxOutcome = prevDisc?.hadActiveTx
+        ? await this._lookupReconnectTxOutcome(tenantId ?? 1, ocppConnectionName, prevDisc)
+        : null;
+      recordChargerConnected(this._logger, {
+        chargerId: ocppConnectionName,
+        identifier,
+        protocol: ws.protocol,
+        remoteIp,
+        securityProfile: wsConfig.securityProfile ?? 0,
+        tenantId: tenantId ?? 1,
+        prevTxOutcome,
+      });
     } catch (err) {
       this._logger.error?.(`Failed setting up WS connection for ${identifier}:`, err);
       ws.close(1011, `Failed to subscribe to message broker for ${identifier}`);
@@ -406,9 +627,31 @@ export class WebsocketNetworkConnection {
   }
 
   _registerWebsocketEvents(identifier, ws, pingInterval) {
+    const captureNetErr = (errObj, fallbackMsg) => {
+      const meta = this._connMeta.get(identifier);
+      const errCode = errObj?.code ? String(errObj.code) : '';
+      const msg = errObj?.message || fallbackMsg || 'Socket error';
+      if (meta && !meta.closeContext) {
+        meta.closeContext = {
+          initiator: errCode ? `network error (${errCode})` : 'network error',
+          reasonOverride: msg,
+        };
+      }
+    };
+
+    ws._socket?.once?.('error', (err) => {
+      captureNetErr(err, 'Socket error');
+    });
+
     ws.onerror = (event) => {
-      this._logger.error?.('WS error', identifier, event?.message);
-      ws.close(1011, event?.message || 'Socket error');
+      const errObj = event?.error || event;
+      captureNetErr(errObj, event?.message || 'Socket error');
+      this._logger.error?.('WS error', identifier, event?.message || errObj?.message || 'Socket error');
+      try {
+        ws.close(1011, errObj?.message || event?.message || 'Socket error');
+      } catch {
+        ws.terminate?.();
+      }
     };
     ws.onmessage = (event) => {
       this._onMessage(identifier, event.data.toString(), ws.protocol);
@@ -437,6 +680,26 @@ export class WebsocketNetworkConnection {
   }
 
   _onMessage(identifier, message, protocol) {
+    const meta = this._connMeta.get(identifier);
+    if (meta) {
+      const nowMs = Date.now();
+      meta.lastMessageAt = nowMs;
+      let action = 'Frame';
+      try {
+        const parsed = JSON.parse(message);
+        if (Array.isArray(parsed)) {
+          if (parsed[0] === 2 && parsed[2]) action = String(parsed[2]);
+          else if (parsed[0] === 3) action = 'CallResult';
+          else if (parsed[0] === 4) action = 'CallError';
+        }
+      } catch {
+        // non-JSON ignored; router will handle
+      }
+      meta.lastMessageAction = action;
+      if (action === 'Heartbeat') {
+        meta.lastHeartbeatAt = nowMs;
+      }
+    }
     this._router?.onMessage?.(identifier, message, new Date(), protocol);
     const stationId = getStationIdFromIdentifier(identifier);
     if (stationId && this._cache?.set) {
@@ -446,31 +709,10 @@ export class WebsocketNetworkConnection {
 
   async _handleWebsocketClose(identifier, code, reason) {
     const stationId = getStationIdFromIdentifier(identifier);
-    emitChargerStream(
-      this._logger,
-      stationId,
-      'connection',
-      'info',
-      `Connection closed for ${identifier} (code=${code ?? 'unknown'}, reason=${reason || 'none'})`,
-    );
-    if (code !== 1000 && code !== 1001 && hasDbPool()) {
-      const closedTenantId = getTenantIdFromIdentifier(identifier);
-      queryOne(
-        `SELECT "transactionId" FROM "Transactions" WHERE "tenantId" = $1 AND "ocppConnectionName" = $2 AND "isActive" = true LIMIT 1`,
-        [closedTenantId, stationId],
-      )
-        .then((activeTx) => {
-          if (activeTx) {
-            reportChargerFault(this._logger, stationId, {
-              severity: 'error',
-              code: 'UNEXPECTED_DISCONNECT_ACTIVE_TX',
-              component: 'Websocket',
-              message: `Unexpected disconnect during active tx=${activeTx.transactionId} (code=${code ?? 'unknown'}, reason=${reason || 'none'})`,
-            });
-          }
-        })
-        .catch(() => {});
-    }
+    const closedTenantId = getTenantIdFromIdentifier(identifier);
+    const meta = this._connMeta.get(identifier) || null;
+    this._connMeta.delete(identifier);
+
     this._closeHandlers.delete(identifier);
     const timer = this._pingTimers.get(identifier);
     if (timer) {
@@ -483,7 +725,6 @@ export class WebsocketNetworkConnection {
       this._pongTimeouts.delete(identifier);
     }
 
-    const closedTenantId = getTenantIdFromIdentifier(identifier);
     const prev = this._tenantConnectionCounts.get(closedTenantId);
     if (prev !== undefined) {
       if (prev <= 1) this._tenantConnectionCounts.delete(closedTenantId);
@@ -491,8 +732,54 @@ export class WebsocketNetworkConnection {
     }
     this._identifierConnections.delete(identifier);
 
-    await this._cache?.remove?.(identifier, CacheNamespace.Connections).catch(() => {});
-    await this._router?.deregisterConnection?.(closedTenantId, getStationIdFromIdentifier(identifier)).catch(() => {});
+    // Free cache lock & router subscription immediately so rapid charger reconnects
+    // are not spuriously rejected while active-session context is queried.
+    const deregisterPromise = Promise.all([
+      this._cache?.remove?.(identifier, CacheNamespace.Connections).catch(() => {}),
+      this._router?.deregisterConnection?.(closedTenantId, stationId).catch(() => {}),
+    ]);
+
+    const activeTx = await this._lookupActiveSessionContext(closedTenantId, stationId);
+    const closeCtx = meta?.closeContext || {};
+    const who = closeCtx.initiator || 'charger';
+    const effectiveReason = (reason && String(reason).trim() !== '' ? String(reason).trim() : closeCtx.reasonOverride) || '';
+
+    let nextAction = 'deregistered';
+    if (who === 'server shutdown') {
+      nextAction = activeTx
+        ? 'deregistered, server shutting down (active session interrupted)'
+        : 'deregistered, server shutting down';
+    } else if (who === 'replaced by a newer connection from the same charger') {
+      nextAction = activeTx
+        ? 'replaced by newer connection (active session preserved)'
+        : 'replaced by newer connection';
+    } else if (activeTx) {
+      nextAction = 'grace timer started, auto-stop scheduled (60s), session marked interrupted';
+    } else if (Number(code) !== 1000 && Number(code) !== 1001) {
+      nextAction = 'deregistered (waiting for reconnect)';
+    }
+
+    recordChargerDisconnect(this._logger, {
+      chargerId: stationId,
+      identifier,
+      who,
+      userId: closeCtx.userId || null,
+      code,
+      reason: effectiveReason,
+      connectedAt: meta?.connectedAt || null,
+      lastMessageAt: meta?.lastMessageAt || null,
+      lastMessageAction: meta?.lastMessageAction || null,
+      lastHeartbeatAt: meta?.lastHeartbeatAt || null,
+      remoteIp: meta?.remoteIp || 'unknown',
+      protocol: meta?.protocol || 'unknown',
+      securityProfile: meta?.securityProfile ?? 0,
+      tenantId: meta?.tenantId ?? closedTenantId ?? 1,
+      activeTx,
+      nextAction,
+      faultAlreadyReported: Boolean(closeCtx.faultAlreadyReported),
+    });
+
+    await deregisterPromise;
   }
 
   _ping(identifier, ws, pingInterval, applyJitter) {
@@ -502,6 +789,14 @@ export class WebsocketNetworkConnection {
       this._pingTimers.delete(identifier);
       const pongTimeout = setTimeout(() => {
         this._pongTimeouts.delete(identifier);
+        const meta = this._connMeta.get(identifier);
+        if (meta && !meta.closeContext) {
+          meta.closeContext = {
+            initiator: 'ping-pong timeout',
+            reasonOverride: `No pong within ${pingInterval}s`,
+            faultAlreadyReported: true,
+          };
+        }
         trackPongTimeout(this._logger, getStationIdFromIdentifier(identifier), pingInterval);
         ws.terminate();
       }, pingInterval * 1000);
@@ -516,6 +811,13 @@ export class WebsocketNetworkConnection {
       this._redisRetry(() =>
         this._cache.updateExpiration(identifier, pingInterval * 3, CacheNamespace.Connections),
       ).catch(() => {
+        const meta = this._connMeta.get(identifier);
+        if (meta && !meta.closeContext) {
+          meta.closeContext = {
+            initiator: 'server',
+            reasonOverride: 'Failed to update cache expiration',
+          };
+        }
         ws.close(1011, 'Failed to update cache expiration');
       });
     }
@@ -580,10 +882,24 @@ export class WebsocketNetworkConnection {
         ? https.createServer(await this._generateServerOptions(wsConfig), this._onHttpRequest.bind(this))
         : http.createServer(this._onHttpRequest.bind(this));
 
+    if (wsConfig.securityProfile > 1) {
+      httpServer.on('tlsClientError', (err, tlsSocket) => {
+        const cleanMsg = String(err?.message || err?.code || 'unknown').replace(/[\r\n]+/g, ' ').trim();
+        recordRejectedConnection(this._logger, {
+          chargerId: null,
+          isKnownStation: false,
+          reason: `TLS handshake error: ${cleanMsg}`,
+          remoteIp: this._getRemoteIp(tlsSocket),
+          securityProfile: wsConfig.securityProfile,
+          tenantId: wsConfig.tenantId,
+        });
+      });
+    }
+
     const wss = new WebSocketServer({
       noServer: true,
       handleProtocols: (protocols, req) =>
-        this._handleProtocols(protocols, req, wsConfig.protocols, wsConfig.forceProtocol),
+        this._handleProtocols(protocols, req, wsConfig.protocols, wsConfig.forceProtocol, wsConfig),
       clientTracking: false,
     });
 

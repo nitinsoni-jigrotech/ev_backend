@@ -986,8 +986,9 @@ export function createOcppRouter(container) {
     asyncHandler(async (req, res) => {
       const { tenantId } = parseOcppIdentifiers(req.query);
       const ocppConnectionName = String(req.query.ocppConnectionName);
+      const actorUserId = req.user?.id || req.user?.userId || req.user?.sub || 'admin';
       if (container.networkConnection?.disconnect) {
-        await container.networkConnection.disconnect(tenantId, ocppConnectionName);
+        await container.networkConnection.disconnect(tenantId, ocppConnectionName, { userId: String(actorUserId) });
       } else if (modules.ocpprouter?.deregisterConnection) {
         await modules.ocpprouter.deregisterConnection(tenantId, ocppConnectionName);
       }

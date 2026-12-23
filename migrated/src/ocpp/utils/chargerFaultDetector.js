@@ -1,9 +1,294 @@
-import { emitDomainLog, getLogContext, getRootLogger } from '../../common/utils/logger.js';
+import { emitDomainLog, getLogContext, getRootLogger, redactString } from '../../common/utils/logger.js';
 
 const heartbeatStats = new Map();
 const bootHistoryByCharger = new Map();
 const meterStateBySession = new Map();
 const pendingCommands = new Map();
+const connectionHistoryByCharger = new Map();
+
+const WS_CLOSE_MEANINGS = {
+  1000: 'normal closure',
+  1001: 'endpoint going away (shutdown/reboot)',
+  1002: 'protocol error',
+  1003: 'unsupported data',
+  1005: 'no status code present',
+  1006: 'abnormal closure, no close frame, likely network or power loss',
+  1007: 'invalid frame payload data',
+  1008: 'policy violation',
+  1009: 'message too big',
+  1010: 'missing extension',
+  1011: 'internal server error',
+  1012: 'service restart',
+  1013: 'try again later',
+  1015: 'TLS handshake failure',
+};
+
+export function describeCloseCode(code) {
+  if (code === undefined || code === null || code === '') return 'unknown close code';
+  const n = Number(code);
+  if (Number.isFinite(n) && WS_CLOSE_MEANINGS[n]) return WS_CLOSE_MEANINGS[n];
+  return `close code ${code}`;
+}
+
+export function formatDurationCompact(ms) {
+  const sec = Math.max(0, Math.round(Number(ms || 0) / 1000));
+  if (sec < 60) return `${sec}s`;
+  const min = Math.floor(sec / 60);
+  const remSec = sec % 60;
+  if (min < 60) return remSec > 0 ? `${min}m${remSec}s` : `${min}m`;
+  const hr = Math.floor(min / 60);
+  const remMin = min % 60;
+  return remMin > 0 ? `${hr}h${remMin}m` : `${hr}h`;
+}
+
+function sanitizeHistoryKey(chargerId) {
+  return String(chargerId || '_unassigned').replace(/[^A-Za-z0-9._-]/g, '_').slice(0, 80) || '_unassigned';
+}
+
+function getOrInitConnectionHistory(chargerId) {
+  const key = sanitizeHistoryKey(chargerId);
+  let rec = connectionHistoryByCharger.get(key);
+  if (!rec) {
+    rec = {
+      lastDisconnect: null,
+      disconnectsWindow: [],
+      reconnectsWindow: [],
+      lastFlapAlertAt: 0,
+    };
+    if (connectionHistoryByCharger.size >= 5000) {
+      const oldestKey = connectionHistoryByCharger.keys().next().value;
+      connectionHistoryByCharger.delete(oldestKey);
+    }
+    connectionHistoryByCharger.set(key, rec);
+  }
+  return rec;
+}
+
+export function recordChargerConnected(logger, {
+  chargerId,
+  identifier,
+  protocol = 'unknown',
+  remoteIp = 'unknown',
+  securityProfile = 0,
+  tenantId = 1,
+  prevTxOutcome = null,
+} = {}) {
+  const id = sanitizeHistoryKey(chargerId);
+  const now = Date.now();
+  const hist = getOrInitConnectionHistory(id);
+  const oneHourCutoff = now - 3600_000;
+  hist.reconnectsWindow = hist.reconnectsWindow.filter((ts) => ts >= oneHourCutoff);
+
+  let reconnectDetails = '';
+  if (hist.lastDisconnect) {
+    hist.reconnectsWindow.push(now);
+    const offlineFor = formatDurationCompact(now - hist.lastDisconnect.at);
+    const prevWho = hist.lastDisconnect.who || 'unknown';
+    const prevCode = hist.lastDisconnect.code ?? 'unknown';
+    const prevTxStr = prevTxOutcome
+      || (hist.lastDisconnect.hadActiveTx
+        ? `txId=${hist.lastDisconnect.txId || 'none'} bookingId=${hist.lastDisconnect.bookingId || 'none'} unknown`
+        : 'none');
+    reconnectDetails =
+      ` reconnected=true offlineFor=${offlineFor} reconnects1h=${hist.reconnectsWindow.length}` +
+      ` prevDisconnect=${JSON.stringify(`${prevWho} (code=${prevCode})`)} prevTx=${prevTxStr}`;
+  }
+
+  emitChargerStream(
+    logger,
+    id,
+    'connection',
+    'info',
+    `Successfully connected new charging station ${identifier || id} (${protocol}) remoteIp=${remoteIp || 'unknown'} securityProfile=${securityProfile ?? 0} tenant=${tenantId ?? 1}${reconnectDetails}`,
+    { chargerId: id },
+  );
+  return {
+    isReconnect: Boolean(hist.lastDisconnect),
+    reconnects1h: hist.reconnectsWindow.length,
+    lastDisconnect: hist.lastDisconnect,
+  };
+}
+
+export function getLastDisconnectInfo(chargerId) {
+  const key = sanitizeHistoryKey(chargerId);
+  return connectionHistoryByCharger.get(key)?.lastDisconnect || null;
+}
+
+export function recordChargerDisconnect(logger, {
+  chargerId,
+  identifier,
+  who = 'charger',
+  userId = null,
+  code = null,
+  reason = '',
+  connectedAt = null,
+  lastMessageAt = null,
+  lastMessageAction = null,
+  lastHeartbeatAt = null,
+  remoteIp = 'unknown',
+  protocol = 'unknown',
+  securityProfile = 0,
+  tenantId = 1,
+  activeTx = null,
+  nextAction = 'deregistered',
+  faultAlreadyReported = false,
+} = {}) {
+  const id = sanitizeHistoryKey(chargerId);
+  const now = Date.now();
+  const hist = getOrInitConnectionHistory(id);
+
+  const whoLabel = userId && String(who).startsWith('admin/API forced disconnect')
+    ? `${who} (userId=${userId})`
+    : who;
+  const meaning = describeCloseCode(code);
+  const cleanReason = reason && String(reason).trim() !== '' ? String(reason).trim() : 'none';
+  const connectedFor = connectedAt ? formatDurationCompact(now - connectedAt) : '0s';
+  const lastMsgStr = lastMessageAt
+    ? `${formatDurationCompact(now - lastMessageAt)} ago (${lastMessageAction || 'Message'})`
+    : 'none';
+  const lastHbStr = lastHeartbeatAt ? `${formatDurationCompact(now - lastHeartbeatAt)} ago` : 'none';
+  const txStr = activeTx
+    ? `txId=${activeTx.transactionId || 'none'} bookingId=${activeTx.bookingId || 'none'} userId=${activeTx.userId || 'none'}`
+    : 'none';
+
+  const isCleanNormal =
+    (who === 'charger' && (Number(code) === 1000 || Number(code) === 1001) && !activeTx) ||
+    (who === 'server shutdown' && !activeTx) ||
+    (String(who).startsWith('admin/API forced disconnect') && !activeTx);
+  const isAbnormal = !isCleanNormal;
+
+  const line =
+    `Connection closed for ${identifier || id} who=${JSON.stringify(whoLabel)} ` +
+    `code=${code ?? 'unknown'} (${meaning}) reason=${JSON.stringify(cleanReason)} ` +
+    `connectedFor=${connectedFor} lastMsg=${lastMsgStr} lastHeartbeat=${lastHbStr} ` +
+    `remoteIp=${remoteIp || 'unknown'} protocol=${protocol || 'unknown'} securityProfile=${securityProfile ?? 0} tenant=${tenantId ?? 1} ` +
+    `tx=${txStr} next=${JSON.stringify(nextAction || 'deregistered')}`;
+
+  emitChargerStream(
+    logger,
+    id,
+    'connection',
+    isAbnormal ? 'warn' : 'info',
+    line,
+    {
+      chargerId: id,
+      userId: activeTx?.userId || userId || undefined,
+      bookingId: activeTx?.bookingId || undefined,
+      transactionId: activeTx?.transactionId || undefined,
+    },
+  );
+
+  if (isAbnormal && (!faultAlreadyReported || activeTx)) {
+    let faultCode = `ABNORMAL_DISCONNECT_${code ?? 'ERR'}`;
+    let severity = Number(code) === 1006 || String(who).startsWith('network error') || Boolean(activeTx) ? 'error' : 'warn';
+    if (activeTx) {
+      faultCode = String(who).startsWith('admin/API forced disconnect')
+        ? 'FORCED_DISCONNECT_ACTIVE_TX'
+        : who === 'server shutdown'
+          ? 'SHUTDOWN_ACTIVE_TX'
+          : 'UNEXPECTED_DISCONNECT_ACTIVE_TX';
+    } else if (who === 'replaced by a newer connection from the same charger') {
+      faultCode = 'DUPLICATE_CONNECTION_REPLACED';
+      severity = 'warn';
+    } else if (String(who).startsWith('network error')) {
+      faultCode = 'NETWORK_ERROR_DISCONNECT';
+      severity = 'error';
+    } else if (who === 'TLS or handshake error') {
+      faultCode = 'TLS_HANDSHAKE_ERROR';
+      severity = 'error';
+    } else if (who === 'auth or security-profile failure') {
+      faultCode = 'AUTH_DISCONNECT';
+      severity = 'warn';
+    }
+
+    reportChargerFault(logger, id, {
+      severity,
+      code: faultCode,
+      component: 'Websocket',
+      message: `${whoLabel} (code=${code ?? 'unknown'}: ${meaning}, reason=${cleanReason}) remoteIp=${remoteIp || 'unknown'} tx=${txStr} next=${nextAction || 'deregistered'}`,
+      meta: {
+        chargerId: id,
+        userId: activeTx?.userId || userId || undefined,
+        bookingId: activeTx?.bookingId || undefined,
+        transactionId: activeTx?.transactionId || undefined,
+      },
+    });
+  }
+
+  // Record last disconnect & inspect flapping window
+  hist.lastDisconnect = {
+    at: now,
+    who: whoLabel,
+    code,
+    meaning,
+    reason: cleanReason,
+    hadActiveTx: Boolean(activeTx),
+    txId: activeTx?.transactionId || null,
+    bookingId: activeTx?.bookingId || null,
+    userId: activeTx?.userId || null,
+  };
+
+  const flapThreshold = Math.max(1, Number(process.env.LOG_FLAP_THRESHOLD || 5));
+  const flapWindowMin = Math.max(1, Number(process.env.LOG_FLAP_WINDOW_MIN || 10));
+  const windowMs = flapWindowMin * 60_000;
+  hist.disconnectsWindow = hist.disconnectsWindow.filter((d) => now - d.at <= windowMs);
+  hist.disconnectsWindow.push({ at: now, who, code });
+
+  if (hist.disconnectsWindow.length > flapThreshold) {
+    if (!hist.lastFlapAlertAt || now - hist.lastFlapAlertAt >= windowMs) {
+      hist.lastFlapAlertAt = now;
+      const reasonCounts = new Map();
+      for (const d of hist.disconnectsWindow) {
+        const key = `${d.who}:${d.code ?? 'unknown'}`;
+        reasonCounts.set(key, (reasonCounts.get(key) || 0) + 1);
+      }
+      const summary = [...reasonCounts.entries()].map(([k, v]) => `${k} x${v}`).join(', ');
+      reportChargerFault(logger, id, {
+        severity: 'error',
+        code: 'CHARGER_FLAPPING',
+        component: 'Websocket',
+        message: `CHARGER_FLAPPING disconnects=${hist.disconnectsWindow.length} (>${flapThreshold}) in ${flapWindowMin}m reasons=[${summary}]`,
+        meta: { chargerId: id },
+      });
+    }
+  }
+}
+
+export function recordRejectedConnection(logger, {
+  chargerId = null,
+  isKnownStation = false,
+  reason = 'Rejected',
+  remoteIp = 'unknown',
+  protocol = null,
+  securityProfile = null,
+  tenantId = null,
+  url = null,
+} = {}) {
+  const cleanReason = redactString(String(reason || 'Rejected'));
+  const cleanUrl = url ? redactString(String(url).split('?')[0]) : null;
+  const parts = [
+    isKnownStation && chargerId ? `Connection rejected for ${sanitizeHistoryKey(chargerId)}` : `Connection rejected station=${chargerId ? sanitizeHistoryKey(chargerId) : '_unknown'}`,
+    `reason=${JSON.stringify(cleanReason)}`,
+    `remoteIp=${remoteIp || 'unknown'}`,
+    protocol ? `protocol=${protocol}` : '',
+    securityProfile !== null && securityProfile !== undefined ? `securityProfile=${securityProfile}` : '',
+    tenantId !== null && tenantId !== undefined ? `tenant=${tenantId}` : '',
+    cleanUrl ? `path=${cleanUrl}` : '',
+  ].filter(Boolean).join(' ');
+
+  if (isKnownStation && chargerId && String(chargerId).trim() !== '') {
+    const safeId = sanitizeHistoryKey(chargerId);
+    emitChargerStream(logger, safeId, 'connection', 'warn', parts, { chargerId: safeId });
+    return;
+  }
+
+  const active = resolveActiveLogger(logger);
+  if (typeof active?.rejectedConnection === 'function') {
+    active.rejectedConnection('warn', parts);
+    return;
+  }
+  logger?.warn?.(`[REJECTED] ${parts}`);
+}
 
 function resolveActiveLogger(logger) {
   if (logger && typeof logger.chargerEvent === 'function' && typeof logger.fault === 'function') {
@@ -387,6 +672,7 @@ export function resetFaultDetectorStateForTests() {
   heartbeatStats.clear();
   bootHistoryByCharger.clear();
   meterStateBySession.clear();
+  connectionHistoryByCharger.clear();
   clearCommandTimers();
 }
 

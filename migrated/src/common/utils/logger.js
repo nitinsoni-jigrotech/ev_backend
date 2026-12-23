@@ -748,6 +748,9 @@ export class AppLogger {
 
   _targetFileFor(category, now, chargerOpts = null) {
     const dateStr = formatDateYmd(now);
+    if (chargerOpts?.isRejectedFeed) {
+      return path.join(this.logDir, 'chargers', '_rejected.log');
+    }
     if (chargerOpts?.stream) {
       const safeId = sanitizeChargerName(chargerOpts.chargerId);
       const useSubdir = this.sink?.canCreateChargerDir(safeId);
@@ -877,6 +880,24 @@ export class AppLogger {
       stack,
       chargerOpts: { chargerId: id, stream },
       skipDedupe: Boolean(meta?.skipDedupe),
+    });
+  }
+
+  rejectedConnection(level, message, meta = {}) {
+    const levelNum = typeof level === 'number' ? level : parseLevel(level, LEVELS.warn);
+    if (levelNum < this._effectiveMinLevel('chargers')) return;
+    const ctx = this._resolveContext(meta);
+    const cleanMsg = redactString(message);
+    const stack = meta?.error instanceof Error ? extractCompactStack([meta.error]) : null;
+    this._emitWithDedupe({
+      levelNum,
+      category: 'chargers',
+      message: cleanMsg,
+      ctx,
+      stack,
+      chargerOpts: { chargerId: '_rejected', isRejectedFeed: true },
+      skipDedupe: Boolean(meta?.skipDedupe),
+      skipConsole: Boolean(meta?.skipConsole),
     });
   }
 

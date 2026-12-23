@@ -2,7 +2,6 @@ import { CacheNamespace } from '../../common/integrations/cache.js';
 import { queryOne, hasDbPool } from '../../common/db/index.js';
 import { createIdentifier } from '../base.js';
 import { CryptoUtils } from '../../common/utils/crypto.js';
-import { emitChargerStream } from '../utils/chargerFaultDetector.js';
 
 export function getClientIdFromUrl(url = '') {
   return String(url).split('?')[0].split('/').filter(Boolean).pop() || '';
@@ -183,15 +182,6 @@ export class NetworkProfileFilter extends AuthenticatorFilter {
         allowed = true;
       }
     }
-    if (!allowed) {
-      emitChargerStream(
-        this._logger,
-        identifier,
-        'connection',
-        'warn',
-        `Station ${identifier} unable to connect with security profile ${securityProfile}`,
-      );
-    }
     return allowed;
   }
 }
@@ -233,7 +223,6 @@ export class BasicAuthenticationFilter extends AuthenticatorFilter {
     if (rows && rows[0]?.value) {
       return CryptoUtils.isPasswordMatch(password, String(rows[0].value));
     }
-    emitChargerStream(this._logger, username, 'connection', 'warn', `Has no BasicAuth password configured for ${username}`);
     return false;
   }
 }
