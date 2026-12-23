@@ -7,6 +7,7 @@ import { createAppModels } from '../../common/models/index.js';
 import { sendPasswordUpdateEmail } from '../../common/integrations/email.js';
 import { sendPushNotification } from '../../common/integrations/firebase.js';
 import { liveSessionEmitter } from '../../common/utils/validation.js';
+import { emitDomainLog } from '../../common/utils/logger.js';
 import { LegacyPortalAuthService } from '../../auth/services/LegacyPortalAuthService.js';
 import { calculateSessionMetrics } from '../../ev-app/stations/EvStationService.js';
 import { calculateSessionFinancials } from '../../payments/settlement/financialUtils.js';
@@ -4948,7 +4949,9 @@ export class StationOwnerService {
     const recipientEmail = user.email || user.userName;
     if (recipientEmail && String(recipientEmail).includes('@')) {
       this.sendPasswordUpdateEmailFn(String(recipientEmail), user.name || user.fullName).catch((err) => {
-        this.logger.error?.('Failed to send station owner password update email:', err);
+        emitDomainLog(this.logger, 'integrations', 'error', `Failed to send station owner password update email: ${err?.message || err}`, {
+          error: err instanceof Error ? err : undefined,
+        });
       });
     }
 

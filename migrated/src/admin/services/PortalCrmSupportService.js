@@ -10,6 +10,7 @@ import { provisionOcppCoreForApprovedCharger } from '../../common/models/appMode
 import { sendEmailCustom, sendPasswordUpdateEmail } from '../../common/integrations/email.js';
 import { escapeHtml } from '../../common/utils/escape.js';
 import { liveSessionEmitter } from '../../common/utils/validation.js';
+import { emitDomainLog, maskEmailValue } from '../../common/utils/logger.js';
 import { LegacyPortalAuthService } from '../../auth/services/LegacyPortalAuthService.js';
 import { calculateSessionFinancials, parseEnergy } from '../../payments/settlement/financialUtils.js';
 import { AdminDashboardAuthService } from './AdminDashboardAuthService.js';
@@ -394,7 +395,9 @@ export class PortalCrmSupportService {
         emailSent = true;
       } catch (err) {
         emailError = err?.message || String(err);
-        this.logger.error(`[Support Ticket Reply] Email dispatch failed to ${recipientEmail}:`, err);
+        emitDomainLog(this.logger, 'integrations', 'error', `[Support Ticket Reply] Email dispatch failed to ${maskEmailValue(recipientEmail)}: ${emailError}`, {
+          error: err instanceof Error ? err : undefined,
+        });
       }
     }
 

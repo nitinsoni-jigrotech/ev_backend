@@ -790,9 +790,13 @@ export class MessageRouterImpl extends AbstractMessageRouter {
     try {
       await this._networkHook(identifier, rawMessage);
     } catch (error) {
-      this._logger.warn?.(
-        `[4G SOCKET RETRY] Initial network send failed for ${identifier} (${action}). Retrying in 1.5s...`,
-        error,
+      const stationId = getStationIdFromIdentifier(identifier);
+      emitChargerStream(
+        this._logger,
+        stationId,
+        'connection',
+        'warn',
+        `[4G SOCKET RETRY] Initial network send failed for ${identifier} (${action}): ${error?.message || error}. Retrying in 1.5s...`,
       );
       await new Promise((resolve) => setTimeout(resolve, 1500));
       try {
@@ -802,7 +806,11 @@ export class MessageRouterImpl extends AbstractMessageRouter {
         const offlineHint = /not found|not ready|cannot identify|closed/i.test(reason)
           ? 'charger not connected'
           : 'socket send failure';
-        this._logger.error?.(
+        emitChargerStream(
+          this._logger,
+          stationId,
+          'connection',
+          'error',
           `[OCPP SEND FAILED] Station: ${identifier} | Action: ${action} | ${offlineHint}: ${reason}`,
         );
         return undefined;
@@ -824,7 +832,7 @@ export class MessageRouterImpl extends AbstractMessageRouter {
         protocol,
         rpcMessage,
       )
-      .catch((err) => this._logger.error?.('dispatchMessageSent failed', err));
+      .catch(() => {});
     return sentTimestamp;
   }
 

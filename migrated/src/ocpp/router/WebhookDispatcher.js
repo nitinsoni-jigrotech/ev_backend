@@ -5,6 +5,7 @@ import {
   getTenantIdFromIdentifier,
   MessageOrigin,
 } from '../base.js';
+import { emitChargerStream } from '../utils/chargerFaultDetector.js';
 
 export class WebhookDispatcher {
   static SUBSCRIPTION_REFRESH_INTERVAL_MS = 3 * 60 * 1000;
@@ -41,7 +42,7 @@ export class WebhookDispatcher {
       );
       this._identifiers.add(identifier);
     } catch (error) {
-      this._logger.error?.(`Failed to register ${identifier}`, error);
+      emitChargerStream(this._logger, ocppConnectionName, 'connection', 'error', `Failed to register ${identifier}: ${error?.message || error}`);
     }
   }
 
@@ -57,7 +58,7 @@ export class WebhookDispatcher {
       this._onMessageCallbacks.delete(identifier);
       this._sentMessageCallbacks.delete(identifier);
     } catch (error) {
-      this._logger.error?.(`Failed to deregister ${identifier}`, error);
+      emitChargerStream(this._logger, ocppConnectionName, 'connection', 'error', `Failed to deregister ${identifier}: ${error?.message || error}`);
     }
   }
 
@@ -98,7 +99,7 @@ export class WebhookDispatcher {
       promises.push(messagePromise);
       await Promise.all(promises);
     } catch (error) {
-      this._logger.error?.(`Failed to dispatch message received for ${identifier}`, error);
+      emitChargerStream(this._logger, ocppConnectionName, 'connection', 'error', `Failed to dispatch message received for ${identifier}: ${error?.message || error}`);
     }
   }
 
@@ -152,7 +153,7 @@ export class WebhookDispatcher {
         ),
       );
     } catch (err) {
-      this._logger.error?.(`Failed to dispatch message received for ${identifier} : ${err}`);
+      emitChargerStream(this._logger, ocppConnectionName, 'connection', 'error', `Failed to dispatch message received for ${identifier}: ${err?.message || err}`);
     }
   }
 
@@ -194,7 +195,7 @@ export class WebhookDispatcher {
       );
       await Promise.all([...promises, messageRecordPromise]);
     } catch (err) {
-      this._logger.error?.(`Failed to dispatch message sent for ${identifier} : ${err}`);
+      emitChargerStream(this._logger, ocppConnectionName, 'connection', 'error', `Failed to dispatch message sent for ${identifier}: ${err?.message || err}`);
     }
   }
 
@@ -303,14 +304,22 @@ export class WebhookDispatcher {
       });
       if (!response.ok) {
         const errorText = await response.text();
-        this._logger.error?.(
+        emitChargerStream(
+          this._logger,
+          requestBody.ocppConnectionName,
+          'connection',
+          'error',
           `Route to subscription ${url} on charging station ${requestBody.ocppConnectionName} failed. Event: ${requestBody.event}, ${response.status} ${response.statusText} - ${errorText}`,
         );
       }
       return response.ok;
     } catch (error) {
-      this._logger.error?.(
-        `Route to subscription ${url} on charging station ${requestBody.ocppConnectionName} failed. Event: ${requestBody.event}, ${error}`,
+      emitChargerStream(
+        this._logger,
+        requestBody.ocppConnectionName,
+        'connection',
+        'error',
+        `Route to subscription ${url} on charging station ${requestBody.ocppConnectionName} failed. Event: ${requestBody.event}, ${error?.message || error}`,
       );
       return false;
     }

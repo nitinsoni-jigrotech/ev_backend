@@ -1962,7 +1962,7 @@ export class TransactionsModule extends AbstractModule {
             await Booking.updateByPk(activeBooking.id, bindPayload).catch(() => {});
           }
         } catch (syncErr) {
-          this._logger.warn('[START_TX_DEBUG] Failed to sync transactionId to active booking:', syncErr);
+          this._logger.warn(`Failed to sync transactionId to active booking on ${ocppConnectionName}: ${syncErr?.message || syncErr}`);
         }
 
         try {
@@ -2167,7 +2167,7 @@ export class TransactionsModule extends AbstractModule {
           );
         }
       } catch (connErr) {
-        this._logger.warn('[STOP_TX_DEBUG] Failed to update connector status to Available:', connErr);
+        this._logger.warn(`Failed to update connector status to Available on ${ocppConnectionName}: ${connErr?.message || connErr}`);
       }
     }
 

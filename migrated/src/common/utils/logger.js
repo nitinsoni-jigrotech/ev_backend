@@ -296,7 +296,7 @@ function compactFormatArg(val) {
   if (typeof val === 'object' && val !== null) {
     try {
       const s = JSON.stringify(redactValue(val));
-      return s.length > 1500 ? `${s.slice(0, 1500)}...(truncated)` : s;
+      return s.length > 400 ? `${s.slice(0, 400)}...(truncated)` : s;
     } catch {
       return '[UnserializableObject]';
     }
