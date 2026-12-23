@@ -14,7 +14,7 @@ Branch: `migration/nodejs-express`
 | **Step 3d** | Per-charger `chargers/<id>/*`, `_faults.log`, 13 fault detectors, Heartbeat suppression, `commands.log` (`tests/logging-chargers-faults.test.js`) | `1848f2d` | Done (CI `51125048014`) |
 | **Step 3e** | Remove `[START_TX_DEBUG]`/`[STOP_TX_DEBUG]` banners & direct `console.*`, mask ticket email PII, route OCPP errors cleanly | `6da700b` | Done (CI `51254260089`) |
 | **Step 4** | CLI inspection tools `logs:tail`, `logs:charger`, `logs:faults`, `logs:errors`, `logs:cleanup`, `logs:stats` (`infra/scripts/logs-cli.js`, `tests/logging-tools.test.js`) | `f57e163` | Done (CI `51256146924`) |
-| **Step 5** | Live 10-min re-audit (`docs/logging/LOG_RESULT.md`: idle `120.2 -> 0.66 KB/hr`, `-99.5%`, `0` leaks), `.env.example`, `RUN_GUIDE.md`, `PROGRESS.md`, `FINAL_REPORT.md` & full gate | *(this commit)* | Done |
+| **Step 5** | Live 10-min re-audit (`docs/logging/LOG_RESULT.md`: idle `120.2 -> 0.66 KB/hr`, `-99.5%`, `0` leaks), string `LOG_LEVEL` config fix (`defaultConfig.js`), `.env.example`, `RUN_GUIDE.md`, `PROGRESS.md`, `FINAL_REPORT.md` & full gate | `2782f9b`, *(this commit)* | Done |
 
 ## Phase 9 Refactor Execution (Phases 0–5 Complete)
 

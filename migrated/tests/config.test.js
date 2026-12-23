@@ -64,6 +64,15 @@ describe('config module', () => {
     assert.equal(sys.util.messageBroker.amqp.exchange, 'custom_exchange');
   });
 
+  it('parses string and numeric LOG_LEVEL values cleanly without NaN schema failures', () => {
+    assert.equal(createDefaultConfig({ LOG_LEVEL: 'info' }).logLevel, 3);
+    assert.equal(createDefaultConfig({ LOG_LEVEL: 'debug' }).logLevel, 2);
+    assert.equal(createDefaultConfig({ LOG_LEVEL: 'WARN' }).logLevel, 4);
+    assert.equal(createDefaultConfig({ LOG_LEVEL: 'error' }).logLevel, 5);
+    assert.equal(createDefaultConfig({ LOG_LEVEL: '4' }).logLevel, 4);
+    assert.equal(createDefaultConfig({ LOG_LEVEL: 'invalid' }).logLevel, 2);
+  });
+
   it('throws when JWT_SECRET is missing', () => {
     assert.throws(() => getJwtSecret({}), /JWT_SECRET/);
     assert.equal(getJwtSecret({ JWT_SECRET: 'test-secret' }), 'test-secret');

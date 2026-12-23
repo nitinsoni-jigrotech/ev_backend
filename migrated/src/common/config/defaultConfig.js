@@ -15,6 +15,26 @@ import { defineConfig } from './defineConfig.js';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
+const LOG_LEVEL_MAP = {
+  silly: 0,
+  trace: 1,
+  debug: 2,
+  info: 3,
+  warn: 4,
+  warning: 4,
+  error: 5,
+  fatal: 6,
+};
+
+function parseConfiguredLogLevel(raw, fallback = 2) {
+  if (raw === undefined || raw === null || String(raw).trim() === '') return fallback;
+  const trimmed = String(raw).trim().toLowerCase();
+  if (trimmed in LOG_LEVEL_MAP) return LOG_LEVEL_MAP[trimmed];
+  const num = Number(trimmed);
+  if (Number.isFinite(num)) return Math.min(6, Math.max(0, Math.trunc(num)));
+  return fallback;
+}
+
 export function createDefaultConfig(env = process.env) {
   const isProd = env.NODE_ENV === 'production' || env.APP_ENV === 'production';
   const amqpUrl = env.AMQP_URL || 'amqp://guest:guest@localhost:5672/ev_cms';
@@ -237,7 +257,7 @@ export function createDefaultConfig(env = process.env) {
           },
         },
       },
-      logLevel: env.LOG_LEVEL ? Number(env.LOG_LEVEL) : 2,
+      logLevel: parseConfiguredLogLevel(env.LOG_LEVEL, 2),
       maxCallLengthSeconds: 30,
       maxCachingSeconds: 30,
       maxReconnectDelay: 30,
