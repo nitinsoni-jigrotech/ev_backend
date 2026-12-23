@@ -1,4 +1,4 @@
-import { getRootLogger } from './logger.js';
+import { formatLogTimestamp, getRootLogger } from './logger.js';
 
 export function isSafeTestMode(env = process.env) {
   return String(env?.SAFE_TEST_MODE || '').toLowerCase() === 'true';
@@ -30,14 +30,15 @@ export function maskToken(raw) {
 export function logSafeMode(action, target, detail = '', logger = console) {
   const suffix = detail ? ` (${detail})` : '';
   const msg = `[SAFE_MODE] would send ${action} to ${target}${suffix}`;
+  const formattedConsoleLine = `[${formatLogTimestamp()}] [INFO] [integrations] ${msg}`;
   if (typeof logger?.logTo === 'function') {
     logger.logTo('integrations', 'info', msg, {}, { skipConsole: true });
-    console.info(msg);
+    console.info(formattedConsoleLine);
   } else {
-    if (typeof logger?.info === 'function') {
-      logger.info(msg);
+    if (typeof logger?.info === 'function' && logger !== console) {
+      logger.info(formattedConsoleLine);
     } else {
-      console.info(msg);
+      console.info(formattedConsoleLine);
     }
     try {
       getRootLogger().logTo('integrations', 'info', msg, {}, { skipConsole: true });

@@ -39,6 +39,13 @@ export function getAuditDiff() {
   return logContextStorage.getStore()?.audit || null;
 }
 
+export const LOG_TIMESTAMP_FIELD = 'time';
+
+export function formatLogTimestamp(date = new Date()) {
+  const d = date instanceof Date ? date : new Date(date);
+  return Number.isNaN(d.getTime()) ? new Date().toISOString() : d.toISOString();
+}
+
 export const LEVELS = {
   silly: 0,
   trace: 1,
@@ -426,7 +433,7 @@ class AsyncFileSink {
     this.queue.length = 0;
     if (!this.warnedUnwritable) {
       this.warnedUnwritable = true;
-      console.warn(`[Logger] File logging disabled for "${this.logDir}" (${err?.code || err?.message || 'unwritable'}); falling back to console only.`);
+      console.warn(`[${formatLogTimestamp()}] [WARN] [system] [Logger] File logging disabled for "${this.logDir}" (${err?.code || err?.message || 'unwritable'}); falling back to console only.`);
     }
   }
 
@@ -724,9 +731,10 @@ export class AppLogger {
   }
 
   _formatOutputLine(now, levelName, category, message, ctx, extraJson = {}) {
+    const isoTs = formatLogTimestamp(now);
     if (this.type === 'json') {
       return `${JSON.stringify({
-        time: now.toISOString(),
+        [LOG_TIMESTAMP_FIELD]: isoTs,
         level: levelName,
         category,
         logger: this.name,
@@ -736,7 +744,7 @@ export class AppLogger {
       })}\n`;
     }
     const ctxTag = this._formatContextTag(ctx);
-    return `[${now.toISOString()}] [${levelName}] [${category}] ${ctxTag}${message}\n`;
+    return `[${isoTs}] [${levelName}] [${category}] ${ctxTag}${message}\n`;
   }
 
   _writeToConsole(levelNum, formattedLine) {
@@ -757,7 +765,7 @@ export class AppLogger {
       const dirName = useSubdir ? safeId : '_overflow';
       if (!useSubdir && !this._overflowWarned && this.sink && !this.sink.disabled) {
         this._overflowWarned = true;
-        console.warn(`[Logger] Max charger directories exceeded; routing extra charger "${safeId}" to chargers/_overflow/`);
+        console.warn(`[${formatLogTimestamp()}] [WARN] [system] [Logger] Max charger directories exceeded; routing extra charger "${safeId}" to chargers/_overflow/`);
       }
       return path.join(this.logDir, 'chargers', dirName, `${chargerOpts.stream}-${dateStr}.log`);
     }
