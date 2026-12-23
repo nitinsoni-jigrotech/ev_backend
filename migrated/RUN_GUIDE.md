@@ -244,3 +244,61 @@ To capture live OCPP WebSocket frames from a real physical charger (or `tools/oc
    node tools/ocpp-replay.mjs --file recordings/ocpp-real-capture.ndjson --target ws://127.0.0.1:9081
    ```
    (Add `--password <CHARGER_PASSWORD>` if targeting port `9082` Profile 1 / `9443` Profile 2 Basic Auth.) Non-zero diffs exit with code `1` and print exact expected vs actual frames.
+
+---
+
+## 10. Structured Logging & Inspection CLI (Phase 10)
+
+Logs are written asynchronously under `LOG_DIR` (default `./logs`, daily rotated, gzip-compressed after rollover when `LOG_COMPRESS=true`, auto-purged after `LOG_RETENTION_DAYS`, size-capped at `LOG_MAX_SIZE_MB`). Secrets, tokens, JWTs, OTPs, passwords, PayU hashes/salts, cards/bank fields, query tokens, and phones/emails are centrally redacted before hitting disk.
+
+### A. Domain & Directory Layout
+```text
+<LOG_DIR>/
+├── system/system-YYYY-MM-DD.log                 # startup, shutdown, config, health state transitions, DB/AMQP/cache
+├── error/error-YYYY-MM-DD.log                   # centralized error stream (single stack trace, source category, reqId)
+├── http/http-YYYY-MM-DD.log                     # HTTP access logs (skips /health*, /docs*, static, OPTIONS; slow > LOG_SLOW_MS warns)
+├── auth/auth-YYYY-MM-DD.log                     # login, OTP, MPIN, refresh, logout, rate limits, RBAC denies (masked PII)
+├── charging/charging-YYYY-MM-DD.log             # booking -> start, set-limit, pause, resume, stop, finalize, refund, auto-stop
+├── payment/payment-YYYY-MM-DD.log               # PayU/JigroPay initiate, redirect, webhook, verify, top-ups, settlements
+├── wallet/wallet-YYYY-MM-DD.log                 # wallet debits/credits with before/after balance & reference ID
+├── cron/cron-YYYY-MM-DD.log                     # emits only when jobs find/update work or fail, plus hourly idle summary
+├── integrations/integrations-YYYY-MM-DD.log     # SMS, Email, FCM, Google Maps, S3 calls & [SAFE_MODE] entries
+├── audit/audit-YYYY-MM-DD.log                   # admin/superadmin/owner/technician write mutations (actor, action, target, summary)
+└── chargers/
+    ├── _faults.log                              # combined fault & alarm feed across all chargers
+    └── <ocppConnectionName>/                    # sanitized per-charger folder (bounded by LOG_MAX_CHARGER_DIRS)
+        ├── connection-YYYY-MM-DD.log            # connect, close code/reason, auth fail, subprotocol, pong timeout, remote IP
+        ├── frames-YYYY-MM-DD.log                # 1-line Call summary by default; full payload for CallError or when enabled
+        ├── faults-YYYY-MM-DD.log                # per-charger fault feed (with first-seen / repeated xN dedupe)
+        ├── transactions-YYYY-MM-DD.log          # transaction start, meter summary, energy kWh, cost, stop reason
+        └── commands-YYYY-MM-DD.log              # outbound commands (actor, action, result, latency, timeout/reject reason)
+```
+
+*Legacy compatibility:* Preserved grep prefixes (`[OCPP]`, `[AUTO-STOP-GRACE]`, `[AUTH FAILURE]`, `[CRON]`, `[SAFE_MODE]`). Set `LOG_LEGACY_CHARGER_LOGS=true` only if an external tool explicitly reads the old flat `charger-logs/` directory.
+
+### B. How to Read Charger Logs & Enable Raw Frames for One Charger
+- **Read today's logs for one charger:**
+  ```powershell
+  cd d:\Node\JAKHAR_JS\migrated
+  npm run logs:charger -- CP001
+  ```
+- **Inspect faults or raw/summary frames on a specific date:**
+  ```powershell
+  npm run logs:charger -- CP001 --date 2026-12-23 --faults
+  npm run logs:charger -- CP001 --date 2026-12-23 --frames
+  ```
+  (Other stream filters supported: `--connection`, `--commands`, `--transactions`.)
+- **Enable full raw OCPP JSON payloads for specific chargers only (without flooding disk for the whole fleet):**
+  Set `LOG_FRAMES_FOR=CP001,CP002` in `.env` (keep `LOG_RAW_FRAMES=false` globally) and restart/reload. Set `LOG_RAW_FRAMES=true` only during short debugging windows when full frames across all chargers are required. Wait-free Heartbeats and WebSocket ping/pong remain suppressed unless `LOG_RAW_FRAMES=true`, `LOG_FRAMES_FOR` matches, or `LOG_LEVEL_OCPP=debug`.
+
+### C. CLI Log Inspection & Maintenance Commands
+```powershell
+cd d:\Node\JAKHAR_JS\migrated
+npm run logs:tail -- system                      # tail last 100 lines of any category (--lines N, --date YYYY-MM-DD, -f)
+npm run logs:charger -- CP001                    # inspect a single charger's streams (--faults, --frames, --commands, --transactions, --connection)
+npm run logs:faults -- --since 24h               # view combined charger faults from chargers/_faults.log
+npm run logs:errors -- --since 1h                # group recent error/ entries by normalized message with counts
+npm run logs:stats                               # show byte sizes & line counts per category/charger and top noisy lines
+npm run logs:cleanup                             # run gzip compression & LOG_RETENTION_DAYS cleanup manually
+```
+

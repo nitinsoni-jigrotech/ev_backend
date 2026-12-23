@@ -2,6 +2,20 @@
 
 Branch: `migration/nodejs-express`
 
+## Phase 10 Logging Overhaul (Steps 1–5 Complete)
+
+| Step | Scope | Key Commits | Status |
+|---|---|---|---|
+| **Step 1** | Controlled live + idle 10-min log audit (`docs/logging/LOG_AUDIT.md`) | `f4a707a` | Done (CI `51055097062`) |
+| **Step 2** | Structured logger & 11-category + per-charger layout design (`docs/logging/LOG_DESIGN.md`) | `6fbadb2` | Done (CI `51057470310`) |
+| **Step 3a** | Core async `AppLogger`, redaction, daily/size rotation, gzip, retention, dedupe (`src/common/utils/logger.js`, `tests/logging-core.test.js`) | `5099de3` | Done (CI `51060050172`) |
+| **Step 3b** | `http/`, `auth/`, `error/`, `system/` + `AsyncLocalStorage` context (`tests/logging-http-auth.test.js`) | `fd9156b`, `e7f20c7` | Done (CI `51111504470`) |
+| **Step 3c** | `charging/`, `payment/`, `wallet/`, `cron/`, `integrations/`, `audit/` (`tests/logging-domains.test.js`) | `8515fd0` | Done (CI `51118604272`) |
+| **Step 3d** | Per-charger `chargers/<id>/*`, `_faults.log`, 13 fault detectors, Heartbeat suppression, `commands.log` (`tests/logging-chargers-faults.test.js`) | `1848f2d` | Done (CI `51125048014`) |
+| **Step 3e** | Remove `[START_TX_DEBUG]`/`[STOP_TX_DEBUG]` banners & direct `console.*`, mask ticket email PII, route OCPP errors cleanly | `6da700b` | Done (CI `51254260089`) |
+| **Step 4** | CLI inspection tools `logs:tail`, `logs:charger`, `logs:faults`, `logs:errors`, `logs:cleanup`, `logs:stats` (`infra/scripts/logs-cli.js`, `tests/logging-tools.test.js`) | `f57e163` | Done (CI `51256146924`) |
+| **Step 5** | Live 10-min re-audit (`docs/logging/LOG_RESULT.md`: idle `120.2 -> 0.66 KB/hr`, `-99.5%`, `0` leaks), `.env.example`, `RUN_GUIDE.md`, `PROGRESS.md`, `FINAL_REPORT.md` & full gate | *(this commit)* | Done |
+
 ## Phase 9 Refactor Execution (Phases 0–5 Complete)
 
 | Phase | Scope | Key Commits | Status |

@@ -1,5 +1,17 @@
 # Final Migration, Phase 6 & Phase 7 Verification Report (`migrated/`)
 
+## Phase 10 Logging Overhaul Verification on 23 December 2026
+
+Phase 10 overhauled logging cleanly across all 11 domains and per-charger directories (`src/common/utils/logger.js`, `src/ocpp/utils/chargerFaultDetector.js`, `infra/scripts/logs-cli.js`, plus domain wiring) with zero changes to API URLs, response shapes, status codes, middleware order, OCPP frames, or business logic.
+
+| Check | Verified Result | Report / Evidence |
+|---|---|---|
+| Controlled 10-Min Live Re-Audit (`Step 1` vs `Step 5`) | 10-min idle volume reduced from `168 lines` (`20,564 B`, `120.2 KB/hr`, `>2.2 MB/hr` @ 100 chargers) to **`1 line` (`113 B`, `0.66 KB/hr`, `-99.5%`)** (`1` legitimate pending-topup `cron/` event; `0` `/health*`, `0` `Heartbeat`, `0` `found 0` cron lines). Full session: `250 -> 96` lines (`-61.6%`), `31.67 KB -> 15.99 KB` (`-49.5%`), `23` structured files across `11` categories + per-charger subdirs, `0` JWT/PII leaks. | [LOG_AUDIT.md](file:///d:/Node/JAKHAR_JS/migrated/docs/logging/LOG_AUDIT.md), [LOG_RESULT.md](file:///d:/Node/JAKHAR_JS/migrated/docs/logging/LOG_RESULT.md), [LOG_DESIGN.md](file:///d:/Node/JAKHAR_JS/migrated/docs/logging/LOG_DESIGN.md) |
+| Lint & Full Test Suite (with disposable PG `5434` clone) | `npm run lint` (`216` JS files OK); `node --test --test-concurrency=2 tests/*.test.js` passed **`186 / 186`** across `60` suites (`0` failed, `0` skipped), including all 5 new logging suites (`logging-core`, `logging-http-auth`, `logging-domains`, `logging-chargers-faults`, `logging-tools`), route coverage, brand snapshots, characterization, and Swagger `/docs` (`1,317` ops). | [tests/logging-core.test.js](file:///d:/Node/JAKHAR_JS/migrated/tests/logging-core.test.js), [tests/logging-chargers-faults.test.js](file:///d:/Node/JAKHAR_JS/migrated/tests/logging-chargers-faults.test.js), [tests/logging-tools.test.js](file:///d:/Node/JAKHAR_JS/migrated/tests/logging-tools.test.js) |
+| CLI Log Inspection & Maintenance Tools | Added `npm run logs:tail`, `logs:charger`, `logs:faults`, `logs:errors`, `logs:cleanup`, and `logs:stats` with zero new HTTP routes (route inventory diff `= 0`). | [infra/scripts/logs-cli.js](file:///d:/Node/JAKHAR_JS/migrated/infra/scripts/logs-cli.js), [RUN_GUIDE.md](file:///d:/Node/JAKHAR_JS/migrated/RUN_GUIDE.md) |
+
+---
+
 ## Phase 8 verification on 16 December 2026
 
 Phase 8 ran against disposable PostgreSQL clones restored from the Docker copy of `jakhar_ev_new` (source copy on `5433` restored to Docker `5434`, `116 / 116` tables, `53 / 53` sequences, and `17 / 17` key-table MD5 checksums matched) and isolated RabbitMQ vhosts. The native Windows PostgreSQL instance on `5432` was left untouched. Test mutations ran only on disposable clones, never on `jakhar_ev_new` or the original legacy database.

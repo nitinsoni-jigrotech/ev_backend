@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { AppLogger, runWithLogContext } from '../src/common/utils/logger.js';
+import { AbstractModule } from '../src/ocpp/base.js';
 import { OCPPVersion, RegistrationStatusEnum } from '../src/common/config/constants.js';
 import { MessageRouterImpl } from '../src/ocpp/router/MessageRouterImpl.js';
 import { StatusNotificationService } from '../src/ocpp/transactions/StatusNotificationService.js';
@@ -221,6 +222,80 @@ describe('logging per-charger folders, frames gating, commands log, and all 13 f
         assert.ok(faultText.includes(expectedCode), `Expected charger faults.log to contain ${expectedCode}`);
         assert.ok(combinedFaults.includes(expectedCode), `Expected _faults.log to contain ${expectedCode}`);
       }
+    } finally {
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    }
+  });
+
+  it('attributes commands.log entries to admin, station-owner, and EV app callers via AbstractModule + MessageRouterImpl', async () => {
+    resetFaultDetectorStateForTests();
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ev-log-cmd-actors-'));
+    try {
+      const logger = new AppLogger({ logDir: tmpDir, dedupeWindowSec: 0 });
+      const cache = makeMemoryCache();
+      await cache.set('1:CP-ACT', JSON.stringify({ protocol: OCPPVersion.OCPP1_6 }), 'Connections');
+
+      const fakeRepo = {
+        doesChargingStationExistByStationId: async () => true,
+        updateChargingStationTimestamp: async () => {},
+      };
+      const router = new MessageRouterImpl(
+        { maxCallLengthSeconds: 5 },
+        cache,
+        { sendRequest: async () => ({ success: true }), shutdown: async () => {} },
+        { subscribe: async () => true, shutdown: async () => {} },
+        { dispatchMessageSent: async () => {}, register: () => {}, shutdown: async () => {} },
+        async () => true,
+        logger,
+        null,
+        fakeRepo,
+        { Charger: { findAll: async () => [] } },
+      );
+      router._validateCall = () => ({ isValid: true, errors: null });
+      router._validateCallResult = () => ({ isValid: true, errors: null });
+      router._emitMessage = async () => ({ success: true });
+
+      const mod = new AbstractModule(
+        { maxCachingSeconds: 60 },
+        cache,
+        { subscribe: async () => true, shutdown: async () => {} },
+        {
+          sendRequest: async (reqMsg) => {
+            await router.sendCall(
+              reqMsg.context.ocppConnectionName,
+              reqMsg.context.tenantId,
+              reqMsg.protocol,
+              reqMsg.action,
+              reqMsg.payload,
+              reqMsg.context.correlationId,
+            );
+            return { success: true };
+          },
+        },
+        'Configuration',
+        logger,
+        { sanitizeOCPPPayload: (p) => p, validateOCPPRequest: () => ({ isValid: true, errors: null }) },
+      );
+
+      for (const [actorId, action, payload, msgId] of [
+        ['ADM-401', 'Reset', { type: 'Soft' }, 'adm-reset-1'],
+        ['OWN-202', 'UnlockConnector', { connectorId: 1 }, 'own-unlock-1'],
+        ['EV-909', 'RemoteStartTransaction', { connectorId: 1, idTag: 'TAG1' }, 'ev-start-1'],
+      ]) {
+        await runWithLogContext({ reqId: `req-${actorId}`, userId: actorId }, async () => {
+          await mod.sendCall('CP-ACT', 1, OCPPVersion.OCPP1_6, action, payload, undefined, msgId);
+        });
+        await router._onCallResult('1:CP-ACT', [3, msgId, { status: 'Accepted' }], new Date(), OCPPVersion.OCPP1_6);
+      }
+
+      await router.shutdown();
+      await logger.flush();
+
+      const d = todayStr();
+      const cmdText = fs.readFileSync(path.join(tmpDir, 'chargers', 'CP-ACT', `commands-${d}.log`), 'utf8');
+      assert.match(cmdText, /\[CMD\] who=ADM-401 action=Reset msgId=adm-reset-1 result=Accepted/);
+      assert.match(cmdText, /\[CMD\] who=OWN-202 action=UnlockConnector msgId=own-unlock-1 result=Accepted/);
+      assert.match(cmdText, /\[CMD\] who=EV-909 action=RemoteStartTransaction msgId=ev-start-1 result=Accepted/);
     } finally {
       fs.rmSync(tmpDir, { recursive: true, force: true });
     }
