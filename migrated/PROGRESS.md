@@ -2,7 +2,7 @@
 
 Branch: `migration/nodejs-express`
 
-## Phase 10 Logging Overhaul (Steps 1–5 Complete)
+## Phase 10 Logging Overhaul (Steps 1–5 + Follow-Up Items 0–6 Complete)
 
 | Step | Scope | Key Commits | Status |
 |---|---|---|---|
@@ -14,7 +14,14 @@ Branch: `migration/nodejs-express`
 | **Step 3d** | Per-charger `chargers/<id>/*`, `_faults.log`, 13 fault detectors, Heartbeat suppression, `commands.log` (`tests/logging-chargers-faults.test.js`) | `1848f2d` | Done (CI `51125048014`) |
 | **Step 3e** | Remove `[START_TX_DEBUG]`/`[STOP_TX_DEBUG]` banners & direct `console.*`, mask ticket email PII, route OCPP errors cleanly | `6da700b` | Done (CI `51254260089`) |
 | **Step 4** | CLI inspection tools `logs:tail`, `logs:charger`, `logs:faults`, `logs:errors`, `logs:cleanup`, `logs:stats` (`infra/scripts/logs-cli.js`, `tests/logging-tools.test.js`) | `f57e163` | Done (CI `51256146924`) |
-| **Step 5** | Live 10-min re-audit (`docs/logging/LOG_RESULT.md`: idle `120.2 -> 0.66 KB/hr`, `-99.5%`, `0` leaks), string `LOG_LEVEL` config fix (`defaultConfig.js`), `.env.example`, `RUN_GUIDE.md`, `PROGRESS.md`, `FINAL_REPORT.md` & full gate | `2782f9b`, *(this commit)* | Done |
+| **Step 5** | Live 10-min re-audit (`docs/logging/LOG_RESULT.md`), `defaultConfig.js` fix, `.env.example`, `RUN_GUIDE.md`, `PROGRESS.md`, `FINAL_REPORT.md` | `2782f9b`, `2fa29cd` | Done (CI `51283249674`) |
+| **Item 0** | Charger disconnect reasons (who, close codes, tx context, reconnect, flapping, `_rejected.log`, admin disconnect) | `1f3bc0a` | Done (CI `51322011049`) |
+| **Item 1** | Fix `RabbitMQConnectionManager` listener leak (flat across 50 connect/disconnect cycles) | `35b0630` | Done (CI `51335349523`) |
+| **Item 2** | Uniform UTC ISO-Z timestamps & canonical `"time"` JSON field (`tests/logging-timestamps.test.js`) | `4a04e36` | Done (CI `51337657081`) |
+| **Item 3** | Sequential `--test-concurrency=1`, `0` local skips, explicit `(CI-only skip: ...)` labels | `b942e17` | Done (CI `51514316868`) |
+| **Item 4** | Collapse high-frequency numbered lines via `LOG_SUMMARY_INTERVAL_SEC` & `normalizeMessageForDedupe` | `307912b` | Done (CI `51519473991`) |
+| **Item 6** | Completeness check: status transitions, Boot fw/reason/serial/changed, `summary.json`/`--summary`, `LOG_CLOCK_DRIFT_SEC`, `[SESSION SUMMARY]`, `[CMD]` source+payload, charger CRUD/approval audit diffs, `logs:trace`, `--timeline`, `[STARTUP CONFIG]`, `LOG_MAX_TOTAL_GB`, integration/security telemetry | `2b13919` | Done (CI `51530170442`) |
+| **Item 5/Final** | Final 10-min benchmark (`-68.5%` overall, `-99.9%+` 100-charger idle), `.env.example`, `LOG_RESULT.md`, `RUN_GUIDE.md`, `PROGRESS.md`, `FINAL_REPORT.md` | *(this commit)* | Done |
 
 ## Phase 9 Refactor Execution (Phases 0–5 Complete)
 

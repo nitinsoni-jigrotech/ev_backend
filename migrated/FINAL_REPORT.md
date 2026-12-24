@@ -1,5 +1,14 @@
 # Final Migration, Phase 6 & Phase 7 Verification Report (`migrated/`)
 
+## Phase 10 Follow-Up Verification on 24 December 2026 (Items 0–6)
+
+Completed all Phase 10 follow-up improvements without altering API URLs, response shapes, status codes, middleware order, OCPP frames, or business logic:
+- **Charger Disconnect Telemetry & Listener Hygiene (`1f3bc0a`, `35b0630`, `4a04e36`, `b942e17`, `307912b`):** Full disconnect reason attribution (`who`, close code + meaning, durations, last msg/hb, IP, protocol, active tx/booking, next action, reconnect summary, flapping `CHARGER_FLAPPING`, `_rejected.log`), RabbitMQ listener leak fix (`MaxListenersExceededWarning` eliminated across 50 connect/disconnect cycles), uniform UTC ISO-Z timestamps & `"time"` JSON field, sequential `--test-concurrency=1` with `0` local skips & explicit `(CI-only skip: ...)` markers, and normalized collapsing of high-frequency numbered lines via `LOG_SUMMARY_INTERVAL_SEC`.
+- **Completeness & Traceability (`2b13919` + final 10-min benchmark):** Status transition logs (`previous -> new`), BootNotification `reason`/`vendor`/`model`/`serial`/`fw` + `firmware changed`, quiet per-charger `summary.json` (`--summary`), `LOG_CLOCK_DRIFT_SEC` warnings, `[SESSION SUMMARY]`, `[CMD]` `source` + `payload`, charger CRUD/approval `[AUDIT]` `before`/`after` diffs, `npm run logs:trace -- <id>`, `logs:charger -- <name> --timeline`, `[STARTUP CONFIG]`, security repeated-login & rate-limit alerts, integration error+latency logs, and `LOG_MAX_TOTAL_GB` disk budget safety.
+- **Verified Gate:** `npm run lint` (`221` JS files OK), `npm run test:parity` (`6/6`), local sequential `tests/*.test.js` (`204/204` pass, `0` fail, `0` skipped on PG `5434`), `ocpp-golden.mjs` (`57/57`, `Diffs=0`), `ocpp-charging-e2e.mjs` (`OldvsNewDiffs=0`), `phase8-ocpp-modules-parity.mjs` (`112/112`), live boot smoke (`/health/ready`, `/docs`, `/socket.io`, OCPP WS), and 10-minute session benchmark (`189.0 -> 59.59 KB/hr` total `-68.5%`, `250 -> 60` lines `-76.0%`, `0` secret leaks).
+
+---
+
 ## Phase 10 Logging Overhaul Verification on 23 December 2026
 
 Phase 10 overhauled logging cleanly across all 11 domains and per-charger directories (`src/common/utils/logger.js`, `src/ocpp/utils/chargerFaultDetector.js`, `infra/scripts/logs-cli.js`, plus domain wiring) with zero changes to API URLs, response shapes, status codes, middleware order, OCPP frames, or business logic.

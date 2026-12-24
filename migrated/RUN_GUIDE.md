@@ -43,7 +43,7 @@ Start karne se pehle check karein ki aapke system par yeh services installed aur
    npm run setup
    ```
    **`npm run setup` ([infra/scripts/setup.js](file:///d:/Node/JAKHAR_JS/migrated/infra/scripts/setup.js)) kya karta hai?**
-   - `logs/` (4 sub-folders ke saath: `system`, `charging`, `charger-logs`, `payment`), `uploads/`, aur `data/` directories create karta hai.
+   - `logs/` (categorized structured folders: `system/`, `error/`, `http/`, `auth/`, `charging/`, `payment/`, `wallet/`, `cron/`, `integrations/`, `audit/`, and `chargers/<id>/`), `uploads/`, aur `data/` directories create karta hai.
    - PostgreSQL mein `jakhar_ev_new` DB + `postgis` + `pgcrypto` extensions check/provision karta hai (legacy `citrine` DB ko kabhi modify nahi karta).
    - RabbitMQ par isolated vhost `/jakhar_ev_new` aur user permissions ensure karta hai.
 
@@ -96,14 +96,7 @@ npm run start:local
 
 ## 5. Logs Kahan Milenge
 
-Console ke alawa daily log files **`migrated/logs/`** ke andar 4 alag folders mein likhi jaati hain:
-
-| Folder | Kya Log Hota Hai |
-|---|---|
-| `migrated/logs/system/` | Server boot, DB/RabbitMQ connect, startup auto-heal, cron jobs, graceful shutdown, warnings/errors |
-| `migrated/logs/charging/` | EV booking create/start/stop/cancel, charging telemetry, auto-stop aur reconciliation |
-| `migrated/logs/charger-logs/` | Raw inbound/outbound OCPP frames (`BootNotification`, `Heartbeat`, `MeterValues`, `TransactionEvent`) |
-| `migrated/logs/payment/` | PayU/JigroPay checkout initiate, webhooks, checksum verification, wallet credit, settlements/payouts |
+Daily structured log files **`migrated/logs/`** ke andar Section 10 mein bataye `11` category folders aur `chargers/<ocppConnectionName>/` mein likhi jaati hain (purana 4-folder layout sirf tab banta hai jab `LOG_LEGACY_CHARGER_LOGS=true` set ho). Detailed commands ke liye neeche Section 10 dekhein.
 
 PM2 use karne par combined logs `migrated/logs/pm2-out.log` aur `migrated/logs/pm2-error.log` mein milte hain.
 
@@ -266,39 +259,61 @@ Logs are written asynchronously under `LOG_DIR` (default `./logs`, daily rotated
 ├── audit/audit-YYYY-MM-DD.log                   # admin/superadmin/owner/technician write mutations (actor, action, target, summary)
 └── chargers/
     ├── _faults.log                              # combined fault & alarm feed across all chargers
+    ├── _rejected.log                            # rejected connections for unknown chargers / TLS / tenant mismatch
     └── <ocppConnectionName>/                    # sanitized per-charger folder (bounded by LOG_MAX_CHARGER_DIRS)
-        ├── connection-YYYY-MM-DD.log            # connect, close code/reason, auth fail, subprotocol, pong timeout, remote IP
+        ├── connection-YYYY-MM-DD.log            # connect, disconnect reason, close code, boot/fw changes, pong timeout, IP
+        ├── status-YYYY-MM-DD.log                # every StatusNotification transition (previous -> new) with errorCode/info
         ├── frames-YYYY-MM-DD.log                # 1-line Call summary by default; full payload for CallError or when enabled
-        ├── faults-YYYY-MM-DD.log                # per-charger fault feed (with first-seen / repeated xN dedupe)
-        ├── transactions-YYYY-MM-DD.log          # transaction start, meter summary, energy kWh, cost, stop reason
-        └── commands-YYYY-MM-DD.log              # outbound commands (actor, action, result, latency, timeout/reject reason)
+        ├── faults-YYYY-MM-DD.log                # per-charger fault feed (CLOCK_DRIFT, CHARGER_FLAPPING, abnormal disconnects, etc.)
+        ├── transactions-YYYY-MM-DD.log          # StartTransaction, StopTransaction & [SESSION SUMMARY] (energy, cost, endedBy)
+        ├── commands-YYYY-MM-DD.log              # outbound commands (who, source, action, result, latency, payload, timeout)
+        └── summary.json                         # quiet persisted last-seen state (heartbeat count, fw, connector states)
 ```
 
 *Legacy compatibility:* Preserved grep prefixes (`[OCPP]`, `[AUTO-STOP-GRACE]`, `[AUTH FAILURE]`, `[CRON]`, `[SAFE_MODE]`). Set `LOG_LEGACY_CHARGER_LOGS=true` only if an external tool explicitly reads the old flat `charger-logs/` directory.
 
-### B. How to Read Charger Logs & Enable Raw Frames for One Charger
-- **Read today's logs for one charger:**
-  ```powershell
-  cd d:\Node\JAKHAR_JS\migrated
-  npm run logs:charger -- CP001
-  ```
-- **Inspect faults or raw/summary frames on a specific date:**
-  ```powershell
-  npm run logs:charger -- CP001 --date 2026-12-23 --faults
-  npm run logs:charger -- CP001 --date 2026-12-23 --frames
-  ```
-  (Other stream filters supported: `--connection`, `--commands`, `--transactions`.)
-- **Enable full raw OCPP JSON payloads for specific chargers only (without flooding disk for the whole fleet):**
-  Set `LOG_FRAMES_FOR=CP001,CP002` in `.env` (keep `LOG_RAW_FRAMES=false` globally) and restart/reload. Set `LOG_RAW_FRAMES=true` only during short debugging windows when full frames across all chargers are required. Wait-free Heartbeats and WebSocket ping/pong remain suppressed unless `LOG_RAW_FRAMES=true`, `LOG_FRAMES_FOR` matches, or `LOG_LEVEL_OCPP=debug`.
+### B. How to Find Why a Charger Disconnected, Trace One Booking, & Enable Raw Frames
+
+1. **Find why a charger disconnected (and its full chronological timeline):**
+   ```powershell
+   cd d:\Node\JAKHAR_JS\migrated
+   # Quiet last-seen summary (firmware, IP, heartbeat count, last disconnect reason, connector states):
+   npm run logs:charger -- CP001 --summary
+   # Merged chronological timeline (connection + status + faults + commands + transactions):
+   npm run logs:charger -- CP001 --timeline --date 2026-12-24
+   # Focused connection or status history:
+   npm run logs:charger -- CP001 --connection --date 2026-12-24
+   npm run logs:charger -- CP001 --status --date 2026-12-24
+   ```
+   - `connection-*.log` records `who=` (`charger` | `server` | `ping-pong timeout` | `replaced by a newer connection` | `server shutdown` | `admin/API forced disconnect (userId=...)` | `network error (...)`), WebSocket close code + human meaning (e.g. `1006 = abnormal closure, no close frame, likely network or power loss`), `connectedFor`, `lastMsg`, `lastHeartbeat`, active transaction (`txId`, `bookingId`, `userId`), and `next=`.
+   - On reconnect, it records `offlineFor`, `reconnects1h`, `prevDisconnect`, and whether the previous transaction resumed or was stopped.
+   - Repeated disconnects (`> LOG_FLAP_THRESHOLD` within `LOG_FLAP_WINDOW_MIN`) trigger `CHARGER_FLAPPING` in `chargers/<id>/faults-*.log` and `chargers/_faults.log`.
+   - Rejected handshakes appear in `chargers/<id>/connection-*.log` (known station) or `chargers/_rejected.log` (unknown station / tenant / TLS handshake failure).
+
+2. **Trace one booking across all categories (`http`, `charging`, `payment`, `wallet`, `chargers`, `audit`, `error`):**
+   ```powershell
+   npm run logs:trace -- <bookingId|transactionId|txnid|requestId>
+   ```
+   Prints every matching log line (and correlated request IDs) sorted chronologically across every log category and charger folder.
+
+3. **Turn on raw OCPP JSON frames for one specific charger (without flooding fleet logs):**
+   Set `LOG_FRAMES_FOR=CP001,CP002` in `.env` (keep `LOG_RAW_FRAMES=false` globally) and restart/reload. Set `LOG_RAW_FRAMES=true` only during short debugging windows when full frames across all chargers are needed. Heartbeats and WebSocket ping/pong remain suppressed unless `LOG_RAW_FRAMES=true`, `LOG_FRAMES_FOR` matches, or `LOG_LEVEL_OCPP=debug`.
+
+4. **Threshold & safety tuning variables (`.env` defaults):**
+   - `LOG_FLAP_THRESHOLD=5` / `LOG_FLAP_WINDOW_MIN=10` (flapping fault detection window)
+   - `LOG_SUMMARY_INTERVAL_SEC=60` (collapses numbered high-frequency info updates such as `packet #N` into `[SUMMARY]`)
+   - `LOG_CLOCK_DRIFT_SEC=60` (`CLOCK_DRIFT` warning threshold)
+   - `LOG_MAX_TOTAL_GB=5` (total `LOG_DIR` disk safety warning threshold)
 
 ### C. CLI Log Inspection & Maintenance Commands
 ```powershell
 cd d:\Node\JAKHAR_JS\migrated
 npm run logs:tail -- system                      # tail last 100 lines of any category (--lines N, --date YYYY-MM-DD, -f)
-npm run logs:charger -- CP001                    # inspect a single charger's streams (--faults, --frames, --commands, --transactions, --connection)
+npm run logs:charger -- CP001                    # inspect a single charger (--summary, --timeline, --status, --faults, --frames, --commands, --transactions, --connection)
+npm run logs:trace -- <id>                       # trace one bookingId, transactionId, txnid, or requestId across all logs chronologically
 npm run logs:faults -- --since 24h               # view combined charger faults from chargers/_faults.log
 npm run logs:errors -- --since 1h                # group recent error/ entries by normalized message with counts
-npm run logs:stats                               # show byte sizes & line counts per category/charger and top noisy lines
+npm run logs:stats                               # show byte sizes & line counts per category + per-charger breakdown and top noisy lines
 npm run logs:cleanup                             # run gzip compression & LOG_RETENTION_DAYS cleanup manually
 ```
 

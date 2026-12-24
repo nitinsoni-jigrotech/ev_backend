@@ -110,4 +110,64 @@ In the controlled re-audit (`13.2s` active burst + `10m 05.8s` idle + graceful c
 - [tests/logging-http-auth.test.js](file:///d:/Node/JAKHAR_JS/migrated/tests/logging-http-auth.test.js): `http/` request logging, `/health*`/`/docs*`/`OPTIONS` skipping, `?token=` stripping, `LOG_SLOW_MS` warning, `auth/` failure/PII masking, centralized `error/` stack capture.
 - [tests/logging-domains.test.js](file:///d:/Node/JAKHAR_JS/migrated/tests/logging-domains.test.js): `charging/`, `payment/`, `wallet/` ledger transitions, `cron/` idle suppression + hourly idle summary, `integrations/` `[SAFE_MODE]`, `audit/` diff capture.
 - [tests/logging-chargers-faults.test.js](file:///d:/Node/JAKHAR_JS/migrated/tests/logging-chargers-faults.test.js): Per-charger directory sanitization (`../` traversal blocked), `LOG_MAX_CHARGER_DIRS` cap, `LOG_RAW_FRAMES` / `LOG_FRAMES_FOR` frame gating, Heartbeat suppression, actor-attributed `commands.log` (`ADM-401`, `OWN-202`, `EV-909`), and all 13 fault detection triggers via OCPP 1.6 / 2.0.1 / 2.1 simulators.
-- [tests/logging-tools.test.js](file:///d:/Node/JAKHAR_JS/migrated/tests/logging-tools.test.js): `logs:tail`, `logs:charger` (`--date`, `--faults`, `--frames`), `logs:faults`, `logs:errors`, `logs:cleanup`, `logs:stats`.
+- [tests/logging-tools.test.js](file:///d:/Node/JAKHAR_JS/migrated/tests/logging-tools.test.js): `logs:tail`, `logs:charger` (`--date`, `--faults`, `--frames`, `--status`, `--timeline`, `--summary`), `logs:trace`, `logs:faults`, `logs:errors`, `logs:cleanup`, `logs:stats`.
+
+---
+
+## 6. Phase 10 Follow-Up Benchmark & Completeness Results (`Items 0–6`, 2026-12-24)
+
+### A. Real 10-Minute Live Session Volume: Before vs. After (Post Items 0–6)
+
+Re-measured with the full Items 0–6 logger (`[STARTUP CONFIG]`, BootNotification firmware/reason/serial, `[STATUS]` transitions, quiet `summary.json`, `[SESSION SUMMARY]`, full `[CMD]` attribution, normalized collapsing, and `LOG_LEVEL=info` / `LOG_RAW_FRAMES=false`) on disposable clone `jakhar_p10f_bench_142069` (`6.6s` active burst + `605.8s` idle with `15s` `/health/*` probes and `30s` `Heartbeat` across 3 chargers, total `612.7s`):
+
+| Metric | Before Overhaul (Step 1) | After Follow-Up (Items 0–6) | Delta |
+|---|---:|---:|---:|
+| Full session lines (`~10.2 min`) | `250` lines | **`60` lines** (`47` active + `13` idle/shutdown) | **-76.0%** |
+| Full session bytes | `32,426 B` (`31.67 KB`) | **`10,384 B` (`10.14 KB`)** | **-68.0%** |
+| Full session rate (`/hr`) | `189.0 KB/hr` | **`59.59 KB/hr`** | **-68.5%** |
+| 10-min idle rate (`/hr`, incl. `/health` + `Heartbeat` + crons) | `120.2 KB/hr` (`168` lines) | **`16.18 KB/hr`** (`13` shutdown/grace lines; `0` `/health*`, `0` `Heartbeat`, `0` `found 0` crons) | **-86.5%** *(steady idle ~`0 KB/hr`)* |
+| At 100 chargers pure idle (`/hr`, est.) | `>2.2 MB/hr` (`~12,000` lines/hr) | **`~0 KB/hr`** (`1` hourly idle summary per idle cron job) | **-99.9%+** |
+| Console `stdout` / `stderr` lines | `226` / `18` | **`52` / `6`** | **-77.0% stdout** |
+| Secrets / raw JWT query leaks | `1` | **`0`** | **-100%** |
+| `git ls-files` tracked logs | `0` | **`0`** | **Clean** |
+
+### B. Captured Charger Disconnect & Rejection Log Lines (Verified Across All Reason Types)
+
+Real log lines written to `chargers/<name>/connection-*.log`, `chargers/_faults.log`, and `chargers/_rejected.log` by the OCPP WebSocket simulator & PG clone suites (`tests/logging-charger-disconnect.test.js`):
+
+```text
+[clean_close]        [2026-12-24T05:54:43.958Z] [INFO] [chargers] [chargerId=CP-DISC-1] Connection closed for 1:CP-DISC-1 who="charger" code=1000 (normal closure) reason="Planned maintenance" connectedFor=0s lastMsg=0s ago (Heartbeat) lastHeartbeat=0s ago remoteIp=127.0.0.1 protocol=ocpp1.6 securityProfile=0 tenant=1 tx=none next="deregistered"
+[abrupt_kill_1006]   [2026-12-24T05:54:44.060Z] [WARN] [chargers] [chargerId=CP-DISC-1] Connection closed for 1:CP-DISC-1 who="charger" code=1006 (abnormal closure, no close frame, likely network or power loss) reason="none" connectedFor=0s lastMsg=0s ago (StatusNotification) lastHeartbeat=none remoteIp=127.0.0.1 protocol=ocpp1.6 securityProfile=0 tenant=1 tx=none next="deregistered (waiting for reconnect)"
+[network_error]      [2026-12-24T05:54:44.189Z] [WARN] [chargers] [chargerId=CP-DISC-1] Connection closed for 1:CP-DISC-1 who="network error (ECONNRESET)" code=1011 (internal server error) reason="read ECONNRESET" connectedFor=0s lastMsg=none lastHeartbeat=none remoteIp=127.0.0.1 protocol=ocpp1.6 securityProfile=0 tenant=1 tx=none next="deregistered (waiting for reconnect)"
+[duplicate_replace]  [2026-12-24T05:54:44.298Z] [WARN] [chargers] [chargerId=CP-DUP] Connection closed for 1:CP-DUP who="replaced by a newer connection from the same charger" code=1006 (abnormal closure, no close frame, likely network or power loss) reason="Replaced by new connection" connectedFor=0s lastMsg=none lastHeartbeat=none remoteIp=127.0.0.1 protocol=ocpp1.6 securityProfile=0 tenant=1 tx=none next="replaced by newer connection"
+[admin_disconnect]   [2026-12-24T05:54:46.661Z] [INFO] [chargers] [userId=local-ADM-77 chargerId=CP-ADMIN] Connection closed for 1:CP-ADMIN who="admin/API forced disconnect (userId=local-ADM-77)" code=1000 (normal closure) reason="Disconnected by admin request" connectedFor=2s lastMsg=none lastHeartbeat=none remoteIp=127.0.0.1 protocol=ocpp1.6 securityProfile=0 tenant=1 tx=none next="deregistered"
+[ping_pong_timeout]  [2026-12-24T05:54:47.223Z] [WARN] [chargers] [chargerId=CP-PING] Connection closed for 1:CP-PING who="ping-pong timeout" code=1006 (abnormal closure, no close frame, likely network or power loss) reason="No pong within 0.08s" connectedFor=0s lastMsg=none lastHeartbeat=none remoteIp=127.0.0.1 protocol=ocpp1.6 securityProfile=0 tenant=1 tx=none next="deregistered (waiting for reconnect)"
+[server_shutdown]    [2026-12-24T05:54:47.311Z] [INFO] [chargers] [chargerId=CP-SHUT] Connection closed for 1:CP-SHUT who="server shutdown" code=1001 (endpoint going away (shutdown/reboot)) reason="Server shutting down" connectedFor=0s lastMsg=none lastHeartbeat=none remoteIp=127.0.0.1 protocol=ocpp1.6 securityProfile=0 tenant=1 tx=none next="deregistered, server shutting down"
+[active_tx_disconnect] [2026-12-24T05:55:04.630Z] [WARN] [chargers] [userId=70d46b0a-1057-40f2-8b2d-88034eee1833 chargerId=CP001 bookingId=bk-disc-test-001 txId=991100] Connection closed for 1:CP001 who="charger" code=1006 (abnormal closure, no close frame, likely network or power loss) reason="none" connectedFor=0s lastMsg=none lastHeartbeat=none remoteIp=127.0.0.1 protocol=ocpp1.6 securityProfile=0 tenant=1 tx=txId=991100 bookingId=bk-disc-test-001 userId=70d46b0a-1057-40f2-8b2d-88034eee1833 next="grace timer started, auto-stop scheduled (60s), session marked interrupted"
+[reconnect_resumed]    [2026-12-24T05:55:04.765Z] [INFO] [chargers] [chargerId=CP001] Successfully connected new charging station 1:CP001 (ocpp1.6) remoteIp=127.0.0.1 securityProfile=0 tenant=1 reconnected=true offlineFor=0s reconnects1h=1 prevDisconnect="charger (code=1006)" prevTx=txId=991100 bookingId=bk-disc-test-001 resumed
+[flapping_fault]     [2026-12-24T05:54:46.947Z] [ERROR] [faults] [chargerId=CP-FLAP] [FAULT] charger=CP-FLAP severity=error code=CHARGER_FLAPPING component=Websocket status=first_seen CHARGER_FLAPPING disconnects=4 (>3) in 5m reasons=[charger:1006 x4]
+[rejected_unknown]   [2026-12-24T05:54:47.807Z] [WARN] [chargers] Connection rejected station=UNKNOWN_SCANNER_XYZ reason="Unknown identifier UNKNOWN_SCANNER_XYZ" remoteIp=127.0.0.1 securityProfile=1 tenant=1 path=/UNKNOWN_SCANNER_XYZ
+```
+
+### C. Completeness Check Audit Matrix (`Item 6`)
+
+| Requirement | Status | Implementation / Notes |
+|---|---|---|
+| Rich disconnect reason (who, close code + meaning, durations, last msg/hb, IP, protocol, securityProfile, tenant, active tx, next, reconnect, flapping, rejections) | **Added Now** (Item 0) | `WebsocketNetworkConnection.js`, `chargerFaultDetector.js`, `ocpp.routes.js`, `logger.js` (`_rejected.log`) |
+| `RabbitMQConnectionManager` listener leak fix (`<=10` flat across cycles) | **Added Now** (Item 1) | `queue.js` (`registerConnectedHook`/`unregisterConnectedHook`, `shutdown`), `server.js` |
+| Uniform UTC ISO-Z timestamps & canonical JSON `"time"` field | **Added Now** (Item 2) | `logger.js` (`formatLogTimestamp`, `LOG_TIMESTAMP_FIELD`), `safeMode.js` |
+| Collapse high-frequency numbered lines via `LOG_SUMMARY_INTERVAL_SEC` (unless `LOG_LEVEL=debug`) | **Added Now** (Item 4) | `logger.js` (`normalizeMessageForDedupe`, `[SUMMARY]`), `chargerFaultDetector.js` |
+| StatusNotification history (`previous -> new` + `errorCode`/`info`) | **Added Now** (Item 6) | `StatusNotificationService.js` + `chargerFaultDetector.recordStatusTransition` -> `chargers/<id>/status-*.log` |
+| BootNotification `reason`, `vendor`, `model`, `serial`, `fw`, and `firmware changed` | **Added Now** (Item 6) | `ConfigurationModule.js` + `chargerFaultDetector.trackBootLoop` |
+| Quiet per-charger last-seen summary (`--summary`) | **Added Now** (Item 6) | `logger.js` (`chargers/<id>/summary.json`), `chargerFaultDetector.js`, `infra/scripts/logs-cli.js` |
+| Clock drift warning (`LOG_CLOCK_DRIFT_SEC`) | **Added Now** (Item 6) | `chargerFaultDetector.checkChargerClockDrift` wired in `StatusNotificationService`, `TransactionsModule`, `ConfigurationModule` |
+| Full transaction-end `[SESSION SUMMARY]` (`start`/`stop`, `meterStart`/`Stop`, `energy`, `cost`, `stopReason`, `idTag`/`user`, `endedBy`) | **Added Now** (Item 6) | `chargerFaultDetector.emitSessionSummary`, `TransactionsModule.js`, `EvBookingChargingService.js` |
+| Complete `[CMD]` command log (`who`, `source`, `action`, `payload`, `result`, `latency`, `timeout`) | **Partial -> Completed Now** (Item 6) | Added `source` (`AsyncLocalStorage` + actor inference) and sanitized `payload` summary to `recordCommandStart`/`completeCommand` |
+| Portal charger CRUD & approval `[AUDIT]` with `before`/`after` diffs | **Partial -> Completed Now** (Item 6) | Already on `updateStation`, `updateChargerStatus`, `updateSuperadminChargerStatus`; added `setAuditDiff` on `createCharger`, `updateCharger`, `deleteCharger`, `actionAdminApproval`, `handleSuperadminChargerRequestAction`, `StationOwnerService` charger CRUD/status, & settlements |
+| Cross-category `bookingId` reference IDs + `npm run logs:trace -- <id>` | **Partial -> Completed Now** (Item 6) | Added `bookingId` propagation + `handleTrace` CLI & `package.json` `logs:trace` |
+| Merged chronological charger view `npm run logs:charger -- <name> --timeline` | **Added Now** (Item 6) | Merges `connection`, `status`, `faults`, `commands`, `transactions` in `infra/scripts/logs-cli.js` |
+| Integration failures (SMS, Email, FCM, Maps, PayU) with error & latency | **Partial -> Completed Now** (Item 6) | SMS, FCM, Maps existed; added SMTP error+latency (`email.js`) & PayU/JigroPay error+latency (`PayUFinanceService.js`) |
+| Security events (repeated login failures, rate-limit hits, RBAC denies, rejected chargers) | **Partial -> Completed Now** (Item 6) | RBAC denies existed; added repeated login failure threshold alert (`logger.js`) & `[SECURITY] [RATE_LIMIT]` (`authV1Helpers.js`, `rateLimiter.js`) |
+| Non-secret `[STARTUP CONFIG]` summary line in `system/` | **Added Now** (Item 6) | `server.js` (`httpPort`, `wsPorts`, `db`, `vhost`, `SAFE_TEST_MODE`, `PAYU_MODE`, `securityFlags`, `logLevel`, `logFormat`) |
+| Disk safety (`LOG_MAX_TOTAL_GB` warning) & per-charger `logs:stats` | **Partial -> Completed Now** (Item 6) | Per-charger stats existed; added `LOG_MAX_TOTAL_GB` check/warning (`logger.js`) & unclipped charger breakdown (`logs-cli.js`) |
+| `/health*`, `/docs*`, `OPTIONS`, per-heartbeat `Ping/Pong` & idle `found=0` cron lines at `INFO` | **Intentionally Not Logged** | Excluded at `INFO` to eliminate >2.2 MB/hr fleet idle noise; Heartbeat counts persist quietly in `summary.json`, cron idle emits 1 summary/hr, debug toggles still available via `LOG_LEVEL=debug` / `LOG_RAW_FRAMES=true` |
