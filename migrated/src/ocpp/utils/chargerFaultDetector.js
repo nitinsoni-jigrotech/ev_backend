@@ -1,10 +1,53 @@
-import { emitDomainLog, getLogContext, getRootLogger, redactString } from '../../common/utils/logger.js';
+import {
+  emitDomainLog,
+  formatLogTimestamp,
+  getLogContext,
+  getRootLogger,
+  redactString,
+  sanitizeAuditSummary,
+  updateChargerSummary,
+} from '../../common/utils/logger.js';
 
 const heartbeatStats = new Map();
 const bootHistoryByCharger = new Map();
 const meterStateBySession = new Map();
 const pendingCommands = new Map();
 const connectionHistoryByCharger = new Map();
+const connectorStatusByCharger = new Map();
+const firmwareByCharger = new Map();
+const sessionEndOriginMap = new Map();
+
+export function recordSessionEndOrigin(key, endedBy) {
+  if (!key || !endedBy) return;
+  sessionEndOriginMap.set(String(key), { endedBy: String(endedBy), at: Date.now() });
+  if (sessionEndOriginMap.size > 5000) {
+    const oldest = sessionEndOriginMap.keys().next().value;
+    if (oldest) sessionEndOriginMap.delete(oldest);
+  }
+}
+
+export function resolveSessionEndOrigin({ bookingId = null, transactionId = null, stopReason = null } = {}) {
+  for (const k of [bookingId, transactionId]) {
+    if (!k) continue;
+    const rec = sessionEndOriginMap.get(String(k));
+    if (rec && Date.now() - rec.at < 3600_000) {
+      sessionEndOriginMap.delete(String(k));
+      return rec.endedBy;
+    }
+  }
+  const r = String(stopReason || '').trim().toLowerCase();
+  if (!r) return 'charger stop';
+  if (['emergencystop', 'groundfault', 'overcurrent', 'overvoltage', 'undervoltage', 'reboot', 'other', 'fault'].includes(r)) {
+    return 'fault';
+  }
+  if (['powerloss', 'weaksignal', 'disconnect'].includes(r)) return 'disconnect';
+  if (r === 'remote') return 'remote stop';
+  return 'charger stop';
+}
+
+function resolveLogDirFromLogger(logger) {
+  return logger?.logDir || getRootLogger()?.logDir;
+}
 
 const WS_CLOSE_MEANINGS = {
   1000: 'normal closure',
@@ -101,6 +144,21 @@ export function recordChargerConnected(logger, {
     'info',
     `Successfully connected new charging station ${identifier || id} (${protocol}) remoteIp=${remoteIp || 'unknown'} securityProfile=${securityProfile ?? 0} tenant=${tenantId ?? 1}${reconnectDetails}`,
     { chargerId: id, skipDedupe: true },
+  );
+  updateChargerSummary(
+    resolveLogDirFromLogger(logger),
+    id,
+    {
+      online: true,
+      protocol: protocol || 'unknown',
+      remoteIp: remoteIp || 'unknown',
+      securityProfile: securityProfile ?? 0,
+      tenantId: tenantId ?? 1,
+      lastConnectedAt: formatLogTimestamp(now),
+      lastSeenAt: formatLogTimestamp(now),
+      reconnects1h: hist.reconnectsWindow.length,
+    },
+    { flushImmediate: true },
   );
   return {
     isReconnect: Boolean(hist.lastDisconnect),
@@ -228,6 +286,19 @@ export function recordChargerDisconnect(logger, {
     bookingId: activeTx?.bookingId || null,
     userId: activeTx?.userId || null,
   };
+  updateChargerSummary(
+    resolveLogDirFromLogger(logger),
+    id,
+    {
+      online: false,
+      lastDisconnectedAt: formatLogTimestamp(now),
+      lastDisconnectReason: `${whoLabel} (code=${code ?? 'unknown'}: ${meaning}, reason=${cleanReason})`,
+      lastDisconnectNextAction: nextAction || 'deregistered',
+      lastSeenAt: formatLogTimestamp(now),
+      activeTx: activeTx ? `${activeTx.transactionId || 'none'}` : null,
+    },
+    { flushImmediate: true },
+  );
 
   const flapThreshold = Math.max(1, Number(process.env.LOG_FLAP_THRESHOLD || 5));
   const flapWindowMin = Math.max(1, Number(process.env.LOG_FLAP_WINDOW_MIN || 10));
@@ -334,12 +405,30 @@ export function trackHeartbeatCount(logger, chargerId) {
   }
   entry.count += 1;
   entry.lastAt = now;
+  updateChargerSummary(resolveLogDirFromLogger(logger), id, {
+    online: true,
+    heartbeatCount: entry.count,
+    lastHeartbeatAt: formatLogTimestamp(now),
+    lastSeenAt: formatLogTimestamp(now),
+    lastMessageAction: 'Heartbeat',
+    lastMessageAt: formatLogTimestamp(now),
+  });
   // Debug-only if explicitly requested; default info stays completely silent per heartbeat
   const active = resolveActiveLogger(logger);
   if (active && typeof active.debug === 'function' && String(process.env.LOG_LEVEL || '').toLowerCase() === 'debug') {
     emitChargerStream(active, id, 'connection', 'debug', `Heartbeat count=${entry.count}`);
   }
   return entry.count;
+}
+
+export function recordChargerActivity(logger, chargerId, { action } = {}) {
+  const id = String(chargerId || '_unassigned');
+  const ts = formatLogTimestamp();
+  updateChargerSummary(resolveLogDirFromLogger(logger), id, {
+    online: true,
+    lastSeenAt: ts,
+    ...(action ? { lastMessageAction: String(action), lastMessageAt: ts } : {}),
+  });
 }
 
 export function getHeartbeatStats(chargerId) {
@@ -376,13 +465,46 @@ export function trackBootLoop(logger, chargerId, protocol, info = {}) {
   hist.push(now);
   bootHistoryByCharger.set(id, hist);
 
+  const histKey = sanitizeHistoryKey(id);
+  const nextFw = info.firmware ? String(info.firmware).trim() : '';
+  const prevFw = info.prevFirmware ? String(info.prevFirmware).trim() : (firmwareByCharger.get(histKey) || '');
+  const fwChanged = Boolean(prevFw && nextFw && prevFw !== nextFw);
+  if (nextFw) {
+    firmwareByCharger.set(histKey, nextFw);
+  }
+
+  const parts = [
+    `BootNotification protocol=${protocol || 'unknown'}`,
+    `status=${info.status || 'Accepted'}`,
+    `reason=${info.reason || 'PowerUp'}`,
+    `vendor=${info.vendor || 'unknown'}`,
+    `model=${info.model || 'unknown'}`,
+    `serial=${info.serial || 'unknown'}`,
+    `fw=${nextFw || 'unknown'}`,
+    fwChanged ? `firmware changed (${prevFw} -> ${nextFw})` : '',
+  ].filter(Boolean);
+
   emitChargerStream(
     logger,
     id,
     'connection',
     'info',
-    `BootNotification protocol=${protocol || 'unknown'} status=${info.status || 'Accepted'} vendor=${info.vendor || ''} model=${info.model || ''} fw=${info.firmware || ''}`,
+    parts.join(' '),
+    { chargerId: histKey, skipDedupe: fwChanged },
   );
+
+  updateChargerSummary(resolveLogDirFromLogger(logger), id, {
+    online: true,
+    protocol: protocol || undefined,
+    bootStatus: info.status || 'Accepted',
+    bootReason: info.reason || undefined,
+    vendor: info.vendor || undefined,
+    model: info.model || undefined,
+    serial: info.serial || undefined,
+    firmware: nextFw || undefined,
+    lastBootAt: formatLogTimestamp(now),
+    lastSeenAt: formatLogTimestamp(now),
+  });
 
   if (hist.length >= threshold) {
     reportChargerFault(logger, id, {
@@ -392,6 +514,108 @@ export function trackBootLoop(logger, chargerId, protocol, info = {}) {
       message: `Repeated BootNotification detected (${hist.length} boots within ${windowSec}s — possible reboot loop)`,
     });
   }
+}
+
+export function recordStatusTransition(logger, chargerId, connectorId = 0, {
+  prevStatus = null,
+  nextStatus = 'Unknown',
+  errorCode = null,
+  info = null,
+  vendorErrorCode = null,
+} = {}) {
+  const id = sanitizeHistoryKey(chargerId);
+  const connKey = `${id}:${connectorId ?? 0}`;
+  const existing = connectorStatusByCharger.get(connKey);
+  const resolvedPrev = existing || (prevStatus ? String(prevStatus) : 'Unknown');
+  const resolvedNext = String(nextStatus || 'Unknown');
+  connectorStatusByCharger.set(connKey, resolvedNext);
+
+  const errClean = errorCode && String(errorCode).trim() !== '' ? String(errorCode).trim() : 'NoError';
+  const msgParts = [
+    `[STATUS] connector=${connectorId ?? 0}`,
+    `${resolvedPrev} -> ${resolvedNext}`,
+    `errorCode=${errClean}`,
+    info ? `info=${JSON.stringify(redactString(String(info)))}` : '',
+    vendorErrorCode ? `vendorCode=${redactString(String(vendorErrorCode))}` : '',
+  ].filter(Boolean);
+
+  const isWarn = /fault|unavail/i.test(resolvedNext) || (errClean && errClean.toLowerCase() !== 'noerror');
+  emitChargerStream(logger, id, 'status', isWarn ? 'warn' : 'info', msgParts.join(' '), {
+    chargerId: id,
+    skipDedupe: true,
+  });
+
+  updateChargerSummary(resolveLogDirFromLogger(logger), id, {
+    online: true,
+    lastSeenAt: formatLogTimestamp(),
+    connectors: {
+      [String(connectorId ?? 0)]: {
+        status: resolvedNext,
+        previousStatus: resolvedPrev,
+        errorCode: errClean,
+        info: info ? redactString(String(info)) : undefined,
+        updatedAt: formatLogTimestamp(),
+      },
+    },
+  });
+}
+
+export function checkChargerClockDrift(logger, chargerId, chargerTimestamp, { action = 'Message' } = {}) {
+  if (!chargerTimestamp) return false;
+  const parsedMs = new Date(chargerTimestamp).getTime();
+  if (!Number.isFinite(parsedMs)) return false;
+
+  const thresholdSec = Math.max(1, Number(process.env.LOG_CLOCK_DRIFT_SEC || 60));
+  const diffMs = parsedMs - Date.now();
+  const absSec = Math.round(Math.abs(diffMs) / 1000);
+  if (absSec <= thresholdSec) return false;
+
+  const id = sanitizeHistoryKey(chargerId);
+  const sign = diffMs >= 0 ? '+' : '-';
+  reportChargerFault(logger, id, {
+    severity: 'warn',
+    code: 'CLOCK_DRIFT',
+    component: String(action || 'Clock'),
+    message: `Clock drift ${sign}${absSec}s exceeds LOG_CLOCK_DRIFT_SEC=${thresholdSec}s (chargerTime=${new Date(parsedMs).toISOString()})`,
+    meta: { chargerId: id },
+  });
+  return true;
+}
+
+export function emitSessionSummary(logger, {
+  txId = 'none',
+  bookingId = 'none',
+  chargerId = '_unassigned',
+  userId = null,
+  idTag = null,
+  startTime = null,
+  stopTime = null,
+  meterStart = null,
+  meterStop = null,
+  energyKwh = 0,
+  cost = 0,
+  stopReason = null,
+  endedBy = 'charger stop',
+} = {}) {
+  const id = sanitizeHistoryKey(chargerId);
+  const startIso = startTime ? formatLogTimestamp(startTime) : 'unknown';
+  const stopIso = stopTime ? formatLogTimestamp(stopTime) : formatLogTimestamp();
+  const line =
+    `[SESSION SUMMARY] txId=${txId || 'none'} booking=${bookingId || 'none'} charger=${id} ` +
+    `user=${userId || idTag || 'guest'} idTag=${idTag || 'none'} ` +
+    `startTime=${startIso} stopTime=${stopIso} ` +
+    `meterStart=${meterStart ?? 'unknown'} meterStop=${meterStop ?? 'unknown'} ` +
+    `energy=${Number(energyKwh || 0).toFixed(3)}kWh cost=₹${Number(cost || 0).toFixed(2)} ` +
+    `stopReason=${stopReason || 'none'} endedBy=${JSON.stringify(String(endedBy || 'charger stop'))}`;
+
+  const ctx = {
+    chargerId: id,
+    bookingId: bookingId && bookingId !== 'none' ? String(bookingId) : undefined,
+    userId: userId && userId !== 'RFID_USER' ? String(userId) : undefined,
+    transactionId: txId && txId !== 'none' ? String(txId) : undefined,
+  };
+  emitDomainLog(logger, 'charging', 'info', line, ctx);
+  emitChargerStream(logger, id, 'transactions', 'info', line, { ...ctx, skipDedupe: true });
 }
 
 export function checkStatusNotificationFault(logger, chargerId, connectorId, { status, errorCode, info, vendorErrorCode } = {}) {
@@ -575,15 +799,27 @@ export function recordAuthRejection(logger, chargerId, { idToken, status, connec
   return true;
 }
 
-export function recordCommandStart(correlationId, { who, action, chargerId, protocol, logger, timeoutMs, onTimeout } = {}) {
+export function recordCommandStart(correlationId, { who, source, payload, action, chargerId, protocol, logger, timeoutMs, onTimeout } = {}) {
   if (!correlationId) return;
   const ctx = getLogContext();
   const actor = who || ctx.userId || 'system';
+  let resolvedSource = source || ctx.source;
+  if (!resolvedSource) {
+    const a = String(actor);
+    if (/^(ADM|SA)[-_]/i.test(a)) resolvedSource = 'admin';
+    else if (/^OWN[-_]/i.test(a)) resolvedSource = 'owner';
+    else if (/^TECH[-_]/i.test(a)) resolvedSource = 'technician';
+    else if (/^(EV|USR|USER)[-_]/i.test(a)) resolvedSource = 'app';
+    else resolvedSource = actor === 'system' ? 'system' : 'app';
+  }
+  const payloadSummary = payload !== undefined ? (sanitizeAuditSummary(payload) || '{}') : '{}';
   const prev = pendingCommands.get(correlationId);
   if (prev?.timer) clearTimeout(prev.timer);
 
   const entry = {
     who: String(actor),
+    source: String(resolvedSource),
+    payloadSummary,
     action: String(action || 'Unknown'),
     chargerId: String(chargerId || '_unassigned'),
     protocol: protocol || 'ocpp',
@@ -602,7 +838,7 @@ export function recordCommandStart(correlationId, { who, action, chargerId, prot
         entry.chargerId,
         'commands',
         'error',
-        `[CMD] who=${entry.who} action=${entry.action} msgId=${correlationId} result=Timeout latency=${latencyMs}ms reason="Command confirmation timed out"`,
+        `[CMD] who=${entry.who} action=${entry.action} msgId=${correlationId} result=Timeout latency=${latencyMs}ms source=${entry.source} payload=${entry.payloadSummary} reason="Command confirmation timed out"`,
         { chargerId: entry.chargerId, userId: entry.who === 'system' ? undefined : entry.who },
       );
       reportChargerFault(activeLogger, entry.chargerId, {
@@ -629,16 +865,27 @@ export function recordCommandStart(correlationId, { who, action, chargerId, prot
   }
 }
 
-export function completeCommand(logger, correlationId, { chargerId, action, result = 'Accepted', latencyMs = null, reason = null, rejected = false, who = null } = {}) {
+export function completeCommand(logger, correlationId, { chargerId, action, result = 'Accepted', latencyMs = null, reason = null, rejected = false, who = null, source = null, payload = undefined } = {}) {
   const entry = correlationId ? pendingCommands.get(correlationId) : null;
   if (entry) {
     if (entry.timer) clearTimeout(entry.timer);
     pendingCommands.delete(correlationId);
   }
 
+  const ctx = getLogContext();
   const resolvedCharger = chargerId || entry?.chargerId || '_unassigned';
   const resolvedAction = action || entry?.action || 'Unknown';
-  const resolvedWho = who || entry?.who || getLogContext().userId || 'system';
+  const resolvedWho = who || entry?.who || ctx.userId || 'system';
+  let resolvedSource = source || entry?.source || ctx.source;
+  if (!resolvedSource) {
+    const a = String(resolvedWho);
+    if (/^(ADM|SA)[-_]/i.test(a)) resolvedSource = 'admin';
+    else if (/^OWN[-_]/i.test(a)) resolvedSource = 'owner';
+    else if (/^TECH[-_]/i.test(a)) resolvedSource = 'technician';
+    else if (/^(EV|USR|USER)[-_]/i.test(a)) resolvedSource = 'app';
+    else resolvedSource = resolvedWho === 'system' ? 'system' : 'app';
+  }
+  const payloadSummary = payload !== undefined ? (sanitizeAuditSummary(payload) || '{}') : (entry?.payloadSummary || '{}');
   const duration = latencyMs != null ? latencyMs : (entry ? Date.now() - entry.startedAt : 0);
   const resText = String(result || 'Accepted');
   const isReject = rejected || /reject|fail|error|timeout|blocked|notsupported|fault/i.test(resText);
@@ -648,7 +895,7 @@ export function completeCommand(logger, correlationId, { chargerId, action, resu
     resolvedCharger,
     'commands',
     isReject ? 'warn' : 'info',
-    `[CMD] who=${resolvedWho} action=${resolvedAction} msgId=${correlationId || 'none'} result=${resText} latency=${duration}ms${reason ? ` reason=${JSON.stringify(String(reason))}` : ''}`,
+    `[CMD] who=${resolvedWho} action=${resolvedAction} msgId=${correlationId || 'none'} result=${resText} latency=${duration}ms source=${resolvedSource} payload=${payloadSummary}${reason ? ` reason=${JSON.stringify(String(reason))}` : ''}`,
     { chargerId: String(resolvedCharger), userId: resolvedWho === 'system' ? undefined : String(resolvedWho) },
   );
 
@@ -674,6 +921,9 @@ export function resetFaultDetectorStateForTests() {
   bootHistoryByCharger.clear();
   meterStateBySession.clear();
   connectionHistoryByCharger.clear();
+  connectorStatusByCharger.clear();
+  firmwareByCharger.clear();
+  sessionEndOriginMap.clear();
   clearCommandTimers();
 }
 

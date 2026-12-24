@@ -629,6 +629,7 @@ export class AbstractModule {
     recordCommandStart(_correlationId, {
       who: callerId,
       action,
+      payload: sanitized,
       chargerId: ocppConnectionName,
       protocol,
       logger: this._logger,

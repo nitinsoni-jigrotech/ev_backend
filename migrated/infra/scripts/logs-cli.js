@@ -164,7 +164,7 @@ function handleTail(logDir, positional, flags, io) {
 function handleCharger(logDir, positional, flags, io) {
   const rawName = positional[0];
   if (!rawName) {
-    io.err('Usage: npm run logs:charger -- <ocppConnectionName> [--date YYYY-MM-DD] [--faults] [--frames]');
+    io.err('Usage: npm run logs:charger -- <ocppConnectionName> [--date YYYY-MM-DD] [--faults] [--frames] [--status] [--timeline] [--summary]');
     return 1;
   }
   const safeName = sanitizeChargerName(rawName);
@@ -175,16 +175,74 @@ function handleCharger(logDir, positional, flags, io) {
     return 0;
   }
 
+  if (flags.summary) {
+    const summaryFile = path.join(chargerDir, 'summary.json');
+    let summary = null;
+    if (fs.existsSync(summaryFile)) {
+      try {
+        summary = JSON.parse(fs.readFileSync(summaryFile, 'utf8'));
+      } catch {
+        summary = null;
+      }
+    }
+    io.out(`=== Charger Summary: ${safeName} ===`);
+    if (summary) {
+      io.out(`chargerId=${summary.chargerId || safeName} online=${summary.online ?? 'unknown'} protocol=${summary.protocol || 'unknown'} tenant=${summary.tenantId ?? 'unknown'}`);
+      io.out(`lastSeen=${summary.lastSeenAt || 'never'} lastConnected=${summary.lastConnectedAt || 'never'} lastDisconnected=${summary.lastDisconnectedAt || 'never'} reconnects1h=${summary.reconnects1h ?? 0}`);
+      io.out(`lastHeartbeat=${summary.lastHeartbeatAt || 'never'} heartbeatCount=${summary.heartbeatCount ?? 0} lastMsg=${summary.lastMessageAction || 'none'}@${summary.lastMessageAt || 'never'}`);
+      io.out(`vendor=${summary.vendor || 'unknown'} model=${summary.model || 'unknown'} serial=${summary.serial || 'unknown'} fw=${summary.firmware || 'unknown'} bootReason=${summary.bootReason || 'unknown'}`);
+      if (summary.lastDisconnectReason) {
+        io.out(`lastDisconnectReason=${summary.lastDisconnectReason}`);
+      }
+      const conns = summary.connectors && typeof summary.connectors === 'object' ? Object.entries(summary.connectors) : [];
+      if (conns.length > 0) {
+        io.out('Connectors:');
+        for (const [cid, cinfo] of conns.sort((a, b) => Number(a[0]) - Number(b[0]))) {
+          io.out(`  connector=${cid} status=${cinfo.status || 'Unknown'} prev=${cinfo.previousStatus || 'Unknown'} errorCode=${cinfo.errorCode || 'NoError'} updatedAt=${cinfo.updatedAt || ''}`);
+        }
+      }
+    } else {
+      io.out(`chargerId=${safeName} (no persisted summary.json yet)`);
+    }
+    return 0;
+  }
+
+  if (flags.timeline) {
+    const timelineStreams = ['connection', 'status', 'faults', 'commands', 'transactions'];
+    const entries = [];
+    for (const stream of timelineStreams) {
+      const plain = path.join(chargerDir, `${stream}-${dateStr}.log`);
+      const gz = `${plain}.gz`;
+      const file = fs.existsSync(plain) ? plain : (fs.existsSync(gz) ? gz : null);
+      if (!file) continue;
+      for (const line of readLogText(file).split(/\r?\n/).filter(Boolean)) {
+        const ts = extractTimestampMs(line) ?? 0;
+        entries.push({ ts, stream, line });
+      }
+    }
+    entries.sort((a, b) => a.ts - b.ts);
+    if (entries.length === 0) {
+      io.out(`[logs:charger] No timeline entries for charger="${safeName}" date=${dateStr}`);
+      return 0;
+    }
+    io.out(`=== Charger Timeline (${safeName} @ ${dateStr}) ===`);
+    for (const ent of entries) {
+      io.out(`[${ent.stream}] ${ent.line}`);
+    }
+    return 0;
+  }
+
   const explicitStreams = [];
   if (flags.faults) explicitStreams.push('faults');
   if (flags.frames) explicitStreams.push('frames');
+  if (flags.status) explicitStreams.push('status');
   if (flags.commands) explicitStreams.push('commands');
   if (flags.transactions) explicitStreams.push('transactions');
   if (flags.connection) explicitStreams.push('connection');
 
   const streams = explicitStreams.length > 0
     ? explicitStreams
-    : ['connection', 'faults', 'commands', 'transactions', 'frames'];
+    : ['connection', 'status', 'faults', 'commands', 'transactions', 'frames'];
 
   let printed = 0;
   for (const stream of streams) {
@@ -313,8 +371,11 @@ function handleStats(logDir, io) {
   }
 
   if (byCharger.size > 0) {
-    io.out('\n--- Top Chargers by Log Size ---');
-    for (const [ch, rec] of [...byCharger.entries()].sort((a, b) => b[1].bytes - a[1].bytes).slice(0, 15)) {
+    io.out('\n--- Charger Log Sizes ---');
+    let totalChargerBytes = 0;
+    for (const [, rec] of byCharger.entries()) totalChargerBytes += rec.bytes;
+    io.out(`Total Chargers: ${byCharger.size} | Total Size: ${(totalChargerBytes / 1024).toFixed(1)} KB`);
+    for (const [ch, rec] of [...byCharger.entries()].sort((a, b) => b[1].bytes - a[1].bytes)) {
       io.out(`${ch.padEnd(20)} files=${rec.files} size=${(rec.bytes / 1024).toFixed(1)} KB`);
     }
   }
@@ -325,6 +386,66 @@ function handleStats(logDir, io) {
     for (const [msg, count] of topNoisy) {
       io.out(`${String(count).padStart(5)}x | ${msg.slice(0, 140)}`);
     }
+  }
+  return 0;
+}
+
+function handleTrace(logDir, positional, io) {
+  const id = String(positional[0] || '').trim();
+  if (!id) {
+    io.err('Usage: npm run logs:trace -- <bookingId|transactionId|txnid|requestId>');
+    return 1;
+  }
+  const allFiles = listFilesRecursive(logDir).filter(
+    (f) => f.endsWith('.log') || f.endsWith('.log.gz'),
+  );
+  const directMatches = [];
+  const relatedReqIds = new Set();
+
+  for (const file of allFiles) {
+    const rel = path.relative(logDir, file).replace(/\\/g, '/');
+    const lines = readLogText(file).split(/\r?\n/);
+    for (const line of lines) {
+      if (!line.trim()) continue;
+      if (line.includes(id)) {
+        const ts = extractTimestampMs(line) ?? 0;
+        directMatches.push({ ts, rel, line });
+        const reqMatch = line.match(/\breq=([0-9a-f-]{8,}|[^\s\]]+)/i) || line.match(/"reqId":"([^"]+)"/);
+        if (reqMatch?.[1]) relatedReqIds.add(reqMatch[1]);
+      }
+    }
+  }
+
+  // Pull HTTP/error/audit lines that share the exact correlated requestId(s)
+  const seen = new Set(directMatches.map((m) => `${m.rel}|${m.line}`));
+  if (relatedReqIds.size > 0) {
+    for (const file of allFiles) {
+      const rel = path.relative(logDir, file).replace(/\\/g, '/');
+      const lines = readLogText(file).split(/\r?\n/);
+      for (const line of lines) {
+        if (!line.trim()) continue;
+        for (const rid of relatedReqIds) {
+          if (line.includes(`req=${rid}`) || line.includes(`"reqId":"${rid}"`)) {
+            const key = `${rel}|${line}`;
+            if (!seen.has(key)) {
+              seen.add(key);
+              directMatches.push({ ts: extractTimestampMs(line) ?? 0, rel, line });
+            }
+            break;
+          }
+        }
+      }
+    }
+  }
+
+  directMatches.sort((a, b) => a.ts - b.ts);
+  if (directMatches.length === 0) {
+    io.out(`[logs:trace] No entries found matching "${id}" in ${logDir}`);
+    return 0;
+  }
+  io.out(`=== Trace: ${id} (${directMatches.length} lines across categories) ===`);
+  for (const m of directMatches) {
+    io.out(`[${m.rel}] ${m.line}`);
   }
   return 0;
 }
@@ -343,6 +464,8 @@ export async function runLogsCli(argv = process.argv.slice(2), opts = {}) {
       return handleTail(logDir, positional, flags, io);
     case 'charger':
       return handleCharger(logDir, positional, flags, io);
+    case 'trace':
+      return handleTrace(logDir, positional, io);
     case 'faults':
       return handleFaults(logDir, flags, io);
     case 'errors':
@@ -352,7 +475,7 @@ export async function runLogsCli(argv = process.argv.slice(2), opts = {}) {
     case 'stats':
       return handleStats(logDir, io);
     default:
-      io.err('Usage: node infra/scripts/logs-cli.js <tail|charger|faults|errors|cleanup|stats> [args]');
+      io.err('Usage: node infra/scripts/logs-cli.js <tail|charger|trace|faults|errors|cleanup|stats> [args]');
       return 1;
   }
 }

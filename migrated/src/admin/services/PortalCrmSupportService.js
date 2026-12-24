@@ -10,7 +10,7 @@ import { provisionOcppCoreForApprovedCharger } from '../../common/models/appMode
 import { sendEmailCustom, sendPasswordUpdateEmail } from '../../common/integrations/email.js';
 import { escapeHtml } from '../../common/utils/escape.js';
 import { liveSessionEmitter } from '../../common/utils/validation.js';
-import { emitDomainLog, maskEmailValue } from '../../common/utils/logger.js';
+import { emitDomainLog, maskEmailValue, setAuditDiff } from '../../common/utils/logger.js';
 import { LegacyPortalAuthService } from '../../auth/services/LegacyPortalAuthService.js';
 import { calculateSessionFinancials, parseEnergy } from '../../payments/settlement/financialUtils.js';
 import { AdminDashboardAuthService } from './AdminDashboardAuthService.js';
@@ -4486,6 +4486,12 @@ export class PortalCrmSupportService {
         actionBy: authUser?.id || authUser?.name || 'Super Admin',
         actionAt,
       });
+      setAuditDiff({
+        action: 'reject_crm_charger_request',
+        targetId: String(crmReq.id),
+        before: { status: crmReq.status },
+        after: { status: 'Rejected', reason },
+      });
 
       return {
         success: true,
@@ -5012,6 +5018,12 @@ export class PortalCrmSupportService {
         createdChargerId: newCharger ? newCharger.id : newChargerId,
         createdStationId: targetStation.id,
       });
+      setAuditDiff({
+        action: 'approve_crm_charger_request',
+        targetId: String(newCharger ? newCharger.id : newChargerId),
+        before: { requestId: crmReq.id, status: crmReq.status },
+        after: { status: 'Approved', chargerId: newCharger ? newCharger.id : newChargerId, stationId: targetStation.id },
+      });
 
       return {
         success: true,
@@ -5036,6 +5048,12 @@ export class PortalCrmSupportService {
         rejectionFeedback: reason,
         actionBy: authUser?.id || authUser?.name || 'Super Admin',
         actionAt,
+      });
+      setAuditDiff({
+        action: 'reject_crm_charger_request',
+        targetId: String(crmReq.id),
+        before: { status: crmReq.status },
+        after: { status: 'Rejected', reason },
       });
 
       return {

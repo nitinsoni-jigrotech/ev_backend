@@ -541,11 +541,25 @@ describe('logging charger disconnect reasons, rejections, reconnects, and flappi
         ws.once('error', reject);
       });
       ws.on('error', () => {});
-      await new Promise((r) => setTimeout(r, 150));
+      // Ensure server finished _onConnection + _registerWebsocketEvents by exchanging one Heartbeat
+      await new Promise((resolve) => {
+        const t = setTimeout(resolve, 2000);
+        ws.on('message', function onHb() {
+          clearTimeout(t);
+          ws.off('message', onHb);
+          resolve();
+        });
+        ws.send(JSON.stringify([2, 'hb-disc-tx-1', 'Heartbeat', {}]));
+      });
       const cp = new Promise((r) => ws.once('close', r));
       ws._socket.destroy();
       await cp;
-      await new Promise((r) => setTimeout(r, 250));
+      for (let i = 0; i < 40; i += 1) {
+        const stillCached = await server.cache.get('1:CP001', 'Connections').catch(() => null);
+        if (!stillCached) break;
+        await new Promise((r) => setTimeout(r, 50));
+      }
+      await new Promise((r) => setTimeout(r, 50));
 
       wsRe = new WebSocket(`ws://127.0.0.1:${wsPort0}/CP001`, 'ocpp1.6');
       await new Promise((resolve, reject) => {

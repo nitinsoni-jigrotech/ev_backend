@@ -832,6 +832,13 @@ export class AdminFinanceService {
       approvedAt: new Date(),
       notes: body.notes ? String(body.notes) : settlement.notes,
     });
+    emitDomainLog(this.logger, 'payment', 'info', `[Settlement] Approved settlement=${id} ownerId=${settlement.ownerId || 'unknown'} by=${superAdmin.id}`);
+    setAuditDiff({
+      action: 'approve_settlement',
+      targetId: String(id),
+      before: { status: settlement.status },
+      after: { status: 'Approved', ownerId: settlement.ownerId },
+    });
 
     return {
       success: true,
@@ -1029,6 +1036,13 @@ export class AdminFinanceService {
       rejectionReason: reason,
       issueRaised: false,
       notes: `${settlement.notes ? `${String(settlement.notes)} | ` : ''}Rejected by Super Admin (${superAdmin.id}): ${reason}`,
+    });
+    emitDomainLog(this.logger, 'payment', 'warn', `[Settlement] Rejected settlement=${id} ownerId=${settlement.ownerId || 'unknown'} reason=${JSON.stringify(reason)} by=${superAdmin.id}`);
+    setAuditDiff({
+      action: 'reject_settlement',
+      targetId: String(id),
+      before: { status: settlement.status },
+      after: { status: 'Rejected', reason },
     });
 
     return {

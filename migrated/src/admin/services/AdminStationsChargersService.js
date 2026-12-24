@@ -1048,6 +1048,12 @@ export class AdminStationsChargersService {
     }
 
     await this._syncOcppCoreForCharger(chargerData, charger);
+    setAuditDiff({
+      action: 'create_charger',
+      targetId: String(charger.id),
+      before: null,
+      after: { id: charger.id, ocppId: charger.ocppId, stationId: charger.stationId, status: charger.status },
+    });
     const finalResponse = { ...chargerData, ...charger, connectors: chargerData.connectors };
     if (finalResponse.image) finalResponse.image = this._getFullUrl(req, finalResponse.image);
     return finalResponse;
@@ -1587,6 +1593,17 @@ export class AdminStationsChargersService {
     }
 
     const updated = await Charger.updateByPk(charger.id, updateFields);
+    setAuditDiff({
+      action: 'update_charger',
+      targetId: String(charger.id),
+      before: { status: charger.status, model: charger.model, power: charger.power, ocppId: charger.ocppId },
+      after: {
+        status: updated?.status ?? updateFields.status ?? charger.status,
+        model: updated?.model ?? updateFields.model ?? charger.model,
+        power: updated?.power ?? updateFields.power ?? charger.power,
+        ocppId: updated?.ocppId ?? updateFields.ocppId ?? charger.ocppId,
+      },
+    });
 
     if (Array.isArray(updateFields.connectors) && updateFields.connectors.length > 0) {
       const existingConnTypes = await ConnectorType.findAll({ where: { chargerId: charger.id } });
@@ -1652,6 +1669,12 @@ export class AdminStationsChargersService {
       await ChargingStation.updateAll({ isOnline: false, status: 'Deleted' }, { ocppConnectionName: connName }).catch(() => {});
       await Connector.updateAll({ status: 'Deleted' }, { ocppConnectionName: connName }).catch(() => {});
     }
+    setAuditDiff({
+      action: 'delete_charger',
+      targetId: String(charger.id),
+      before: { id: charger.id, ocppId: charger.ocppId, status: charger.status },
+      after: { id: charger.id, status: 'Deleted' },
+    });
     return { message: 'Charger deleted successfully' };
   }
 

@@ -25,6 +25,24 @@ export function updateLogContext(patch) {
   Object.assign(store, patch);
 }
 
+export function inferCommandSource(pathOrRole) {
+  const val = String(pathOrRole || '').toLowerCase();
+  if (!val) return 'system';
+  if (val.includes('superadmin') || val.includes('/data/admin') || val.includes('/api/admin') || val === 'admin' || val === 'super_admin') {
+    return 'admin';
+  }
+  if (val.includes('station-owner') || val.includes('station_owner') || val === 'owner') {
+    return 'owner';
+  }
+  if (val.includes('technician') || val === 'tech') {
+    return 'technician';
+  }
+  if (val.includes('/data/ev') || val.includes('/v1/') || val === 'app' || val === 'ev_user' || val === 'user') {
+    return 'app';
+  }
+  return 'system';
+}
+
 export function setAuditDiff(diff = {}) {
   const store = logContextStorage.getStore();
   if (!store || !diff || typeof diff !== 'object') return;
@@ -51,6 +69,7 @@ export function normalizeMessageForDedupe(message) {
 }
 
 const EXACT_ONLY_DEDUPE_CATEGORIES = new Set(['http', 'wallet', 'audit', 'payment', 'auth', 'error']);
+const EXACT_ONLY_CHARGER_STREAMS = new Set(['connection', 'commands', 'status']);
 
 export const LOG_TIMESTAMP_FIELD = 'time';
 
@@ -422,6 +441,14 @@ class AsyncFileSink {
       : String(process.env.LOG_COMPRESS ?? 'true').toLowerCase() !== 'false';
     this.maxBuffer = Math.max(100, Number(options.maxBuffer ?? process.env.LOG_BUFFER_MAX ?? 5000));
     this.maxChargerDirs = Math.max(1, Number(options.maxChargerDirs ?? process.env.LOG_MAX_CHARGER_DIRS ?? 1000));
+    const maxTotalGbRaw = options.maxTotalGb !== undefined
+      ? Number(options.maxTotalGb)
+      : Number(process.env.LOG_MAX_TOTAL_GB ?? 5);
+    this.maxTotalGb = Number.isFinite(maxTotalGbRaw) && maxTotalGbRaw > 0 ? maxTotalGbRaw : 5;
+    this.maxTotalBytes = Math.max(256, Math.round(this.maxTotalGb * 1024 * 1024 * 1024));
+    this._bytesSinceDiskCheck = 0;
+    this._lastDiskWarnAt = 0;
+    this.onDiskBudgetExceeded = typeof options.onDiskBudgetExceeded === 'function' ? options.onDiskBudgetExceeded : null;
     this.queue = [];
     this.flushing = null;
     this.fileSizes = new Map();
@@ -544,10 +571,17 @@ class AsyncFileSink {
 
           await fsp.appendFile(filePath, chunk, 'utf8');
           this.fileSizes.set(filePath, curSize + byteLen);
+          this._bytesSinceDiskCheck += byteLen;
         } catch (err) {
           this._disableWithWarning(err);
           break;
         }
+      }
+
+      const checkThreshold = Math.min(Math.max(256, Math.floor(this.maxTotalBytes * 0.25)), 10 * 1024 * 1024);
+      if (this._bytesSinceDiskCheck >= checkThreshold && !this.disabled) {
+        this._bytesSinceDiskCheck = 0;
+        await this.checkDiskBudget().catch(() => {});
       }
 
       const today = formatDateYmd(new Date());
@@ -556,6 +590,45 @@ class AsyncFileSink {
         await this.runMaintenance().catch(() => {});
       }
     }
+  }
+
+  async getTotalSizeBytes() {
+    if (!this.logDir || !fs.existsSync(this.logDir)) return 0;
+    let total = 0;
+    const walk = async (dir) => {
+      const entries = await fsp.readdir(dir, { withFileTypes: true }).catch(() => []);
+      for (const ent of entries) {
+        const full = path.join(dir, ent.name);
+        if (ent.isDirectory()) {
+          await walk(full);
+          continue;
+        }
+        const st = await fsp.stat(full).catch(() => null);
+        if (st) total += st.size;
+      }
+    };
+    await walk(this.logDir);
+    return total;
+  }
+
+  async checkDiskBudget() {
+    if (this.disabled || !this.logDir) return { totalBytes: 0, exceeded: false };
+    const totalBytes = await this.getTotalSizeBytes();
+    if (totalBytes <= this.maxTotalBytes) return { totalBytes, exceeded: false };
+    const now = Date.now();
+    const warnIntervalMs = Math.max(1000, Number(process.env.LOG_DISK_WARN_INTERVAL_SEC || 300) * 1000);
+    if (now - this._lastDiskWarnAt >= warnIntervalMs) {
+      this._lastDiskWarnAt = now;
+      const usedMb = (totalBytes / (1024 * 1024)).toFixed(2);
+      const maxMb = (this.maxTotalBytes / (1024 * 1024)).toFixed(2);
+      const msg = `[DISK SAFETY] LOG_DIR (${this.logDir}) size=${usedMb}MB (${totalBytes} bytes) exceeds LOG_MAX_TOTAL_GB=${this.maxTotalGb} (${maxMb}MB)`;
+      if (this.onDiskBudgetExceeded) {
+        this.onDiskBudgetExceeded(msg, { totalBytes, maxTotalBytes: this.maxTotalBytes });
+      } else {
+        console.warn(`[${formatLogTimestamp()}] [WARN] [system] ${msg}`);
+      }
+    }
+    return { totalBytes, exceeded: true };
   }
 
   async _rotateFile(filePath) {
@@ -622,6 +695,7 @@ class AsyncFileSink {
     };
 
     await walkFiles(this.logDir);
+    await this.checkDiskBudget().catch(() => {});
     return { compressed, deleted };
   }
 
@@ -632,6 +706,13 @@ class AsyncFileSink {
     if (this.queue.length > 0 && !this.disabled) {
       this._scheduleFlush();
       if (this.flushing) await this.flushing;
+    }
+    if (this._bytesSinceDiskCheck > 0 && !this.disabled) {
+      const checkThreshold = Math.min(Math.max(256, Math.floor(this.maxTotalBytes * 0.25)), 10 * 1024 * 1024);
+      if (this._bytesSinceDiskCheck >= checkThreshold) {
+        this._bytesSinceDiskCheck = 0;
+        await this.checkDiskBudget().catch(() => {});
+      }
     }
   }
 }
@@ -673,6 +754,17 @@ export class AppLogger {
           compress: options.compress,
           maxBuffer: options.maxBuffer,
           maxChargerDirs: options.maxChargerDirs,
+          maxTotalGb: options.maxTotalGb,
+          onDiskBudgetExceeded: (msg) => {
+            try {
+              const now = new Date();
+              const line = this._formatOutputLine(now, 'WARN', 'system', msg, { reqId: 'disk-safety' });
+              this._writeToConsole(LEVELS.warn, line);
+              this.sink?.enqueue(this._targetFileFor('system', now), line, LEVELS.warn);
+            } catch {
+              console.warn(`[${formatLogTimestamp()}] [WARN] [system] ${msg}`);
+            }
+          },
         })
       : null);
 
@@ -860,7 +952,7 @@ export class AppLogger {
 
     const nowMs = Date.now();
     const windowMs = collapseWindowSec * 1000;
-    const useNormalized = !EXACT_ONLY_DEDUPE_CATEGORIES.has(category) && chargerOpts?.stream !== 'connection' && chargerOpts?.stream !== 'commands';
+    const useNormalized = !EXACT_ONLY_DEDUPE_CATEGORIES.has(category) && !EXACT_ONLY_CHARGER_STREAMS.has(chargerOpts?.stream);
     const templateMsg = useNormalized ? normalizeMessageForDedupe(message) : message;
     const key = `${category}|${levelNum}|${chargerOpts?.chargerId || ''}|${ctx?.bookingId || ''}|${chargerOpts?.stream || ''}|${templateMsg}`;
     const existing = this._dedupeMap.get(key);
@@ -917,6 +1009,28 @@ export class AppLogger {
       skipDedupe: Boolean(extraOpts.skipDedupe),
       skipConsole: Boolean(extraOpts.skipConsole),
     });
+
+    if (
+      category === 'auth' &&
+      levelNum >= LEVELS.warn &&
+      !cleanMsg.startsWith('[SECURITY]') &&
+      (/\[AUTH FAILURE\]/i.test(cleanMsg) || /\bfailed\b/i.test(cleanMsg) || /status=401\b|status=403\b/i.test(cleanMsg))
+    ) {
+      const idMatch =
+        cleanMsg.match(/\b(?:email|phone|identifier|userId|user)=([^\s,]+)/i)?.[1] ||
+        ctx.userId ||
+        'anon';
+      const ipMatch = cleanMsg.match(/\bip=([^\s,]+)/i)?.[1] || 'unknown';
+      const pathMatch = cleanMsg.match(/\b(?:POST|GET|PUT|DELETE|PATCH)\s+(\S+)/)?.[1] || '';
+      const stMatch = cleanMsg.match(/\bstatus=(\d+)/)?.[1] || '401';
+      recordSecurityAuthFailure(this, {
+        identifier: idMatch,
+        ip: ipMatch,
+        path: pathMatch,
+        status: Number(stMatch),
+        reason: cleanMsg.slice(0, 120),
+      });
+    }
   }
 
   chargerEvent(chargerId, stream, level, message, meta = {}) {
@@ -1067,6 +1181,7 @@ export class AppLogger {
       this._flushDedupeKey(k);
     }
     this.flushFaultDedupe();
+    await flushChargerSummaries().catch(() => {});
     if (this.sink) {
       await this.sink.flush();
     }
@@ -1075,6 +1190,137 @@ export class AppLogger {
   async shutdown() {
     flushCronIdleSummaries(this, { force: false });
     await this.flush();
+  }
+}
+
+// Quiet per-charger last-seen summary state (chargers/<safeId>/summary.json)
+const summaryCacheByKey = new Map();
+const summaryDirtyKeys = new Map();
+let summaryFlushTimer = null;
+
+export function updateChargerSummary(logDir, chargerId, patch = {}, { flushImmediate = false } = {}) {
+  const targetDir = logDir || process.env.LOG_DIR || path.resolve(process.cwd(), 'logs');
+  const safeId = sanitizeChargerName(chargerId || '_unassigned');
+  const mapKey = `${targetDir}|${safeId}`;
+
+  let current = summaryCacheByKey.get(mapKey);
+  if (!current) {
+    const filePath = path.join(targetDir, 'chargers', safeId, 'summary.json');
+    try {
+      if (fs.existsSync(filePath)) {
+        current = JSON.parse(fs.readFileSync(filePath, 'utf8'));
+      }
+    } catch {
+      current = null;
+    }
+    if (!current || typeof current !== 'object') {
+      current = { chargerId: safeId, heartbeatCount: 0, connectors: {} };
+    }
+  }
+
+  const next = { ...current, chargerId: safeId };
+  if (patch.connectors && typeof patch.connectors === 'object') {
+    next.connectors = { ...(current.connectors || {}), ...patch.connectors };
+  }
+  for (const [k, v] of Object.entries(patch || {})) {
+    if (k === 'connectors' || v === undefined) continue;
+    next[k] = v;
+  }
+  next.updatedAt = formatLogTimestamp();
+  summaryCacheByKey.set(mapKey, next);
+  if (summaryCacheByKey.size > 2000) {
+    const oldest = summaryCacheByKey.keys().next().value;
+    if (oldest) summaryCacheByKey.delete(oldest);
+  }
+
+  summaryDirtyKeys.set(mapKey, { targetDir, safeId, data: next });
+
+  if (flushImmediate) {
+    writeChargerSummarySync(targetDir, safeId, next);
+    summaryDirtyKeys.delete(mapKey);
+    return next;
+  }
+
+  if (!summaryFlushTimer) {
+    const intervalMs = Math.max(50, Number(process.env.LOG_CHARGER_SUMMARY_FLUSH_MS || 2000));
+    summaryFlushTimer = setTimeout(() => {
+      summaryFlushTimer = null;
+      flushChargerSummaries().catch(() => {});
+    }, intervalMs);
+    summaryFlushTimer.unref?.();
+  }
+  return next;
+}
+
+function writeChargerSummarySync(logDir, safeId, data) {
+  try {
+    const dir = path.join(logDir, 'chargers', safeId);
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, 'summary.json'), `${JSON.stringify(data, null, 2)}\n`, 'utf8');
+  } catch {
+    // non-fatal if logDir is read-only
+  }
+}
+
+export async function flushChargerSummaries() {
+  if (summaryFlushTimer) {
+    clearTimeout(summaryFlushTimer);
+    summaryFlushTimer = null;
+  }
+  const entries = [...summaryDirtyKeys.entries()];
+  summaryDirtyKeys.clear();
+  for (const [, item] of entries) {
+    try {
+      const dir = path.join(item.targetDir, 'chargers', item.safeId);
+      await fsp.mkdir(dir, { recursive: true });
+      await fsp.writeFile(path.join(dir, 'summary.json'), `${JSON.stringify(item.data, null, 2)}\n`, 'utf8');
+    } catch {
+      // non-fatal if logDir is read-only
+    }
+  }
+}
+
+export function readChargerSummary(logDir, chargerId) {
+  const targetDir = logDir || process.env.LOG_DIR || path.resolve(process.cwd(), 'logs');
+  const safeId = sanitizeChargerName(chargerId || '_unassigned');
+  const mapKey = `${targetDir}|${safeId}`;
+  const filePath = path.join(targetDir, 'chargers', safeId, 'summary.json');
+  try {
+    if (fs.existsSync(filePath)) {
+      const disk = JSON.parse(fs.readFileSync(filePath, 'utf8'));
+      const mem = summaryCacheByKey.get(mapKey);
+      if (mem && (!disk.updatedAt || mem.updatedAt >= disk.updatedAt)) return mem;
+      return disk;
+    }
+  } catch {
+    // fallback to memory
+  }
+  return summaryCacheByKey.get(mapKey) || null;
+}
+
+const failedLoginWindowMap = new Map();
+
+export function recordSecurityAuthFailure(logger, { identifier = 'unknown', ip = 'unknown', path: reqPath = '', status = 401, reason = '' } = {}) {
+  const windowMin = Math.max(1, Number(process.env.LOG_LOGIN_FAIL_WINDOW_MIN || 10));
+  const threshold = Math.max(2, Number(process.env.LOG_LOGIN_FAIL_THRESHOLD || 5));
+  const now = Date.now();
+  const cutoff = now - windowMin * 60 * 1000;
+  const key = `${String(identifier || 'anon')}|${String(ip || 'unknown')}`;
+
+  let hist = failedLoginWindowMap.get(key) || [];
+  hist = hist.filter((ts) => ts >= cutoff);
+  hist.push(now);
+  failedLoginWindowMap.set(key, hist);
+  if (failedLoginWindowMap.size > 5000) {
+    const oldest = failedLoginWindowMap.keys().next().value;
+    if (oldest) failedLoginWindowMap.delete(oldest);
+  }
+
+  if (hist.length === threshold || (hist.length > threshold && hist.length % threshold === 0)) {
+    const active = logger && typeof logger.logTo === 'function' ? logger : getRootLogger();
+    const safeId = redactString(String(identifier || 'unknown'));
+    const msg = `[SECURITY] Repeated login failures count=${hist.length} window=${windowMin}m identifier=${safeId} ip=${ip} path=${reqPath || 'auth'} lastStatus=${status}${reason ? ` reason=${reason}` : ''}`;
+    active.logTo('auth', 'error', msg);
   }
 }
 
@@ -1182,7 +1428,7 @@ export function flushCronIdleSummaries(logger, { force = false } = {}) {
 
 export function logWalletTxn(
   logger,
-  { direction = 'credit', userId, amount, beforeBalance, afterBalance, reason = '', referenceId = '', extra = '' } = {},
+  { direction = 'credit', userId, amount, beforeBalance, afterBalance, reason = '', referenceId = '', bookingId = null, extra = '' } = {},
 ) {
   const amtNum = Number(amount || 0);
   const beforeStr = beforeBalance != null && Number.isFinite(Number(beforeBalance))
@@ -1193,7 +1439,10 @@ export function logWalletTxn(
     : 'unknown';
   const dir = String(direction || 'credit').toUpperCase();
   const msg = `[WALLET] ${dir} userId=${userId || 'unknown'} amount=₹${amtNum.toFixed(2)} before=${beforeStr} after=${afterStr} reason=${JSON.stringify(String(reason || ''))} ref=${referenceId || 'none'}${extra ? ` ${extra}` : ''}`;
-  emitDomainLog(logger, 'wallet', 'info', msg, { userId: userId ? String(userId) : undefined });
+  emitDomainLog(logger, 'wallet', 'info', msg, {
+    userId: userId ? String(userId) : undefined,
+    ...(bookingId ? { bookingId: String(bookingId) } : {}),
+  });
 }
 
 export function sanitizeAuditSummary(val) {

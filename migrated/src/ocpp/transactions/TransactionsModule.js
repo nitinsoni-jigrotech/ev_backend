@@ -20,8 +20,12 @@ import { SignedMeterValuesUtil } from './SignedMeterValuesUtil.js';
 import { StatusNotificationService } from './StatusNotificationService.js';
 import { TransactionService } from './TransactionService.js';
 import {
+  checkChargerClockDrift,
   emitChargerStream,
+  emitSessionSummary,
   recordAuthRejection,
+  recordSessionEndOrigin,
+  resolveSessionEndOrigin,
   trackMeterAnomaly,
 } from '../utils/chargerFaultDetector.js';
 import {
@@ -503,6 +507,9 @@ export class TransactionsModule extends AbstractModule {
 
     const transactionEvent = message.payload;
     const transactionId = transactionEvent.transactionInfo.transactionId;
+    checkChargerClockDrift(this._logger, ocppConnectionName, transactionEvent.timestamp, {
+      action: 'TransactionEvent',
+    });
     let response;
     let transaction;
 
@@ -880,6 +887,12 @@ export class TransactionsModule extends AbstractModule {
         transaction.totalKwh || 0,
         transactionEvent.evse?.id,
         transaction?.id ?? null,
+        {
+          stopReason: transactionEvent.transactionInfo?.stoppedReason || transactionEvent.triggerReason || null,
+          stopTime: transactionEvent.timestamp || new Date().toISOString(),
+          idTag: transactionEvent.idToken?.idToken || null,
+          totalCostOverride: emptyResponse.totalCost ?? transaction.totalCost ?? null,
+        },
       ).catch((err) => this._logger.error('Failed to finalize booking for ended transaction:', err));
     }
 
@@ -1034,6 +1047,8 @@ export class TransactionsModule extends AbstractModule {
               { id: activeBooking.id, status: 'active' },
             );
             if (updatedRows.length > 0) {
+              recordSessionEndOrigin(activeBooking.id, 'auto-stop');
+              recordSessionEndOrigin(String(transactionId), 'auto-stop');
               if (message.protocol === OCPPVersion.OCPP1_6) {
                 await this.sendCall(
                   ocppConnectionName,
@@ -1099,6 +1114,9 @@ export class TransactionsModule extends AbstractModule {
     const tenantId = message.context.tenantId;
     const ocppConnectionName = message.context.ocppConnectionName;
     const evseId = message.payload.evseId;
+    checkChargerClockDrift(this._logger, ocppConnectionName, meterValues?.[0]?.timestamp, {
+      action: 'MeterValues',
+    });
     const { OrphanedTelemetry, Booking } = createAppModels(this._logger);
 
     if (evseId === 0) {
@@ -1535,6 +1553,9 @@ export class TransactionsModule extends AbstractModule {
     const connectorId = message.payload.connectorId;
     const transactionId = message.payload.transactionId;
     const meterValues = message.payload.meterValue;
+    checkChargerClockDrift(this._logger, ocppConnectionName, meterValues?.[0]?.timestamp, {
+      action: 'MeterValues',
+    });
     const { OrphanedTelemetry, Booking, Station } = createAppModels(this._logger);
 
     if (transactionId == null) {
@@ -1863,6 +1884,9 @@ export class TransactionsModule extends AbstractModule {
     const tenantId = message.context.tenantId;
     const ocppConnectionName = message.context.ocppConnectionName;
     const request = message.payload;
+    checkChargerClockDrift(this._logger, ocppConnectionName, request.timestamp, {
+      action: 'StartTransaction',
+    });
     const { Booking } = createAppModels(this._logger);
 
     const response = await this._transactionService.authorizeOcpp16IdToken(
@@ -2018,6 +2042,9 @@ export class TransactionsModule extends AbstractModule {
     const tenantId = message.context.tenantId;
     const ocppConnectionName = message.context.ocppConnectionName;
     const request = message.payload;
+    checkChargerClockDrift(this._logger, ocppConnectionName, request.timestamp, {
+      action: 'StopTransaction',
+    });
 
     let authorization;
     if (request.idTag) {
@@ -2186,6 +2213,15 @@ export class TransactionsModule extends AbstractModule {
       transaction?.totalKwh || 0,
       resolvedGunId,
       transaction?.id ?? null,
+      {
+        stopReason: request.reason || (request.idTag ? 'Remote' : 'Local'),
+        meterStart: transaction?.startTransaction?.meterStart ?? transaction?.meterStart ?? null,
+        meterStop: request.meterStop ?? null,
+        idTag: request.idTag || null,
+        startTime: transaction?.startTransaction?.timestamp || transaction?.createdAt || null,
+        stopTime: request.timestamp || new Date().toISOString(),
+        totalCostOverride: transaction?.totalCost ?? null,
+      },
     ).catch((err) =>
       this._logger.error('Failed to finalize booking for stopped 1.6 transaction:', err),
     );
@@ -2661,6 +2697,7 @@ export class TransactionsModule extends AbstractModule {
     energyDelivered,
     connectorId = null,
     txDbId = null,
+    extraMeta = {},
   ) {
     try {
       const {
@@ -2716,6 +2753,20 @@ export class TransactionsModule extends AbstractModule {
 
       if (!booking) {
         this._logger.info(`[Finalize Booking] No active booking found for station ${ocppConnectionName}`);
+        emitSessionSummary(this._logger, {
+          txId: transactionId || 'none',
+          bookingId: 'none',
+          chargerId: ocppConnectionName,
+          idTag: extraMeta?.idTag || null,
+          startTime: extraMeta?.startTime || null,
+          stopTime: extraMeta?.stopTime || new Date().toISOString(),
+          meterStart: extraMeta?.meterStart ?? null,
+          meterStop: extraMeta?.meterStop ?? null,
+          energyKwh: energyDelivered || 0,
+          cost: extraMeta?.totalCostOverride ?? 0,
+          stopReason: extraMeta?.stopReason || null,
+          endedBy: resolveSessionEndOrigin({ transactionId, stopReason: extraMeta?.stopReason }),
+        });
         try {
           liveSessionEmitter.emitSessionEnd({
             sessionId: transactionId,
@@ -3330,6 +3381,26 @@ export class TransactionsModule extends AbstractModule {
       } catch (err) {
         this._logger.error('Failed to send completion invoice email:', err);
       }
+
+      emitSessionSummary(this._logger, {
+        txId: transactionId || b.transactionId || 'none',
+        bookingId: booking.id,
+        chargerId: ocppConnectionName,
+        userId: b.userId || null,
+        idTag: extraMeta?.idTag || b.idTag || null,
+        startTime: extraMeta?.startTime || b.startTime || null,
+        stopTime: extraMeta?.stopTime || latestBooking?.endTime || new Date().toISOString(),
+        meterStart: extraMeta?.meterStart ?? b.meterStart ?? null,
+        meterStop: extraMeta?.meterStop ?? b.meterStop ?? null,
+        energyKwh: energy,
+        cost: actual,
+        stopReason: extraMeta?.stopReason || b.stoppedReason || finalStatus,
+        endedBy: resolveSessionEndOrigin({
+          bookingId: booking.id,
+          transactionId: transactionId || b.transactionId,
+          stopReason: extraMeta?.stopReason || b.stoppedReason,
+        }),
+      });
     } catch (error) {
       this._logger.error('[Finalize Booking] Error during finalizing booking:', error);
     }

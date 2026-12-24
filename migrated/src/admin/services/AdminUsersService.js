@@ -8,6 +8,7 @@ import { provisionOcppCoreForApprovedCharger } from '../../common/models/appMode
 import { sendEmailCustom, sendOtp as sendEmailOtp } from '../../common/integrations/email.js';
 import { getWelcomeEmailTemplate } from '../../common/integrations/emailTemplates.js';
 import { escapeHtml } from '../../common/utils/escape.js';
+import { setAuditDiff } from '../../common/utils/logger.js';
 import { validatePasswordPolicy } from '../../auth/passwordValidator.js';
 
 export class AdminUsersService {
@@ -1880,6 +1881,12 @@ export class AdminUsersService {
       const updated = await ApprovalRequest.updateByPk(id, {
         status: action === 'approve' ? 'Approved' : action === 'reject' ? 'Rejected' : 'Pending',
       });
+      setAuditDiff({
+        action: `approval_${action}`,
+        targetId: String(details.chargerId || details.stationId || id),
+        before: { status: appReq.status, type: appReq.type },
+        after: { status: updated?.status || newStatus, chargerId: details.chargerId || undefined },
+      });
       if (action === 'approve') {
         if (appReq.type === 'Station Request' || details.stationId) {
           const st = await Station.findByPk(details.stationId || id);
@@ -1926,6 +1933,12 @@ export class AdminUsersService {
     if (chgReq) {
       const updated = await StationOwnerChargerRequest.updateByPk(id, {
         status: action === 'approve' ? 'Approved' : action === 'reject' ? 'Rejected' : 'Pending',
+      });
+      setAuditDiff({
+        action: `charger_request_${action}`,
+        targetId: String(chgReq.chargerId || chgReq.serialNumber || id),
+        before: { status: chgReq.status },
+        after: { status: updated?.status || newStatus },
       });
       if (action === 'approve') {
         const chgId = chgReq.chargerId || chgReq.serialNumber || `CHG-${Math.floor(1000 + Math.random() * 9000)}`;

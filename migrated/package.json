@@ -18,6 +18,7 @@
     "lint": "node infra/scripts/lint.js",
     "logs:tail": "node infra/scripts/logs-cli.js tail",
     "logs:charger": "node infra/scripts/logs-cli.js charger",
+    "logs:trace": "node infra/scripts/logs-cli.js trace",
     "logs:faults": "node infra/scripts/logs-cli.js faults",
     "logs:errors": "node infra/scripts/logs-cli.js errors",
     "logs:cleanup": "node infra/scripts/logs-cli.js cleanup",

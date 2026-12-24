@@ -38,15 +38,25 @@ export async function sendEmailCustom(to, subject, html, fromEmail) {
     },
   });
 
-  const info = await transporter.sendMail({
-    from: `"${emailFromName}" <${emailFrom}>`,
-    to,
-    subject,
-    html,
-    replyTo: emailFrom,
-  });
-  getRootLogger().logTo('integrations', 'info', `[EMAIL] Sent to=${maskEmailValue(to)} subject=${JSON.stringify(String(subject || '').slice(0, 60))} latency=${Date.now() - startedAt}ms`);
-  return info;
+  try {
+    const info = await transporter.sendMail({
+      from: `"${emailFromName}" <${emailFrom}>`,
+      to,
+      subject,
+      html,
+      replyTo: emailFrom,
+    });
+    getRootLogger().logTo('integrations', 'info', `[EMAIL] Sent to=${maskEmailValue(to)} subject=${JSON.stringify(String(subject || '').slice(0, 60))} latency=${Date.now() - startedAt}ms`);
+    return info;
+  } catch (err) {
+    getRootLogger().logTo(
+      'integrations',
+      'error',
+      `[EMAIL] Send failed to=${maskEmailValue(to)} subject=${JSON.stringify(String(subject || '').slice(0, 60))} latency=${Date.now() - startedAt}ms error=${err?.message || err}`,
+      { error: err instanceof Error ? err : undefined },
+    );
+    throw err;
+  }
 }
 
 export async function sendInvoiceEmail(to, invoiceData) {

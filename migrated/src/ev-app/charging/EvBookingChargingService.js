@@ -7,7 +7,12 @@ import { createAppModels } from '../../common/models/index.js';
 import { sendPushNotification } from '../../common/integrations/firebase.js';
 import { GlobalResponse, liveSessionEmitter } from '../../common/utils/validation.js';
 import { emitDomainLog, logWalletTxn } from '../../common/utils/logger.js';
-import { reportChargerFault } from '../../ocpp/utils/chargerFaultDetector.js';
+import {
+  emitSessionSummary,
+  recordSessionEndOrigin,
+  reportChargerFault,
+  resolveSessionEndOrigin,
+} from '../../ocpp/utils/chargerFaultDetector.js';
 import { CacheNamespace } from '../../common/integrations/cache.js';
 import { createIdentifier } from '../../ocpp/base.js';
 import { calculateSessionFinancials, resolveCommissionAndFeeRates } from '../../payments/settlement/financialUtils.js';
@@ -2065,6 +2070,8 @@ export class EvBookingChargingService {
           const target = await this.resolveOcppTarget(b);
           const isV16 = target.protocol === OCPPVersion.OCPP1_6;
           const transactionId = isV16 ? Number(transaction.transactionId) : String(transaction.transactionId);
+          recordSessionEndOrigin(b.id, 'user stop');
+          recordSessionEndOrigin(String(transaction.transactionId), 'user stop');
           await this.sendChargingCommand(target,
             isV16 ? OCPP_CallAction.RemoteStopTransaction : OCPP_CallAction.RequestStopTransaction,
             { transactionId },
@@ -2379,6 +2386,22 @@ export class EvBookingChargingService {
         `[CHARGING] Session finalized booking=${finalBooking.booking.id} energy=${energy}kWh actual=₹${actual.toFixed(2)} refund=₹${refund.toFixed(2)} offline=${chargerOffline}`,
         { bookingId: String(finalBooking.booking.id), userId: finalBooking.booking.userId ? String(finalBooking.booking.userId) : undefined },
       );
+      emitSessionSummary(this.logger, {
+        txId: finalBooking.booking.transactionId || 'none',
+        bookingId: finalBooking.booking.id,
+        chargerId: finalBooking.booking.chargerId || finalBooking.booking.stationId || '_unassigned',
+        userId: finalBooking.booking.userId || null,
+        startTime: finalBooking.booking.startTime || null,
+        stopTime: finalBooking.booking.endTime || new Date().toISOString(),
+        energyKwh: energy,
+        cost: actual,
+        stopReason: chargerOffline ? 'OfflineStop' : 'LocalFinalized',
+        endedBy: resolveSessionEndOrigin({
+          bookingId: finalBooking.booking.id,
+          transactionId: finalBooking.booking.transactionId,
+          stopReason: chargerOffline ? 'disconnect' : null,
+        }),
+      });
       if (loWalletAudit) {
         logWalletTxn(this.logger, { direction: 'credit', ...loWalletAudit });
       }
@@ -2645,6 +2668,8 @@ export class EvBookingChargingService {
             [stationId],
           ).catch(() => []);
           for (const ab of activeBookings) {
+            recordSessionEndOrigin(ab.id, 'disconnect');
+            if (ab.transactionId) recordSessionEndOrigin(ab.transactionId, 'disconnect');
             emitDomainLog(this.logger, 'charging', 'warn', `[AUTO-STOP] Charger ${stationId} stayed disconnected for >60s. Auto-stopping session ${ab.id}.`, {
               chargerId: String(stationId),
               bookingId: String(ab.id),

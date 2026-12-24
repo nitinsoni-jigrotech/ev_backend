@@ -7,7 +7,7 @@ import { createAppModels } from '../../common/models/index.js';
 import { sendPasswordUpdateEmail } from '../../common/integrations/email.js';
 import { sendPushNotification } from '../../common/integrations/firebase.js';
 import { liveSessionEmitter } from '../../common/utils/validation.js';
-import { emitDomainLog } from '../../common/utils/logger.js';
+import { emitDomainLog, setAuditDiff } from '../../common/utils/logger.js';
 import { LegacyPortalAuthService } from '../../auth/services/LegacyPortalAuthService.js';
 import { calculateSessionMetrics } from '../../ev-app/stations/EvStationService.js';
 import { calculateSessionFinancials } from '../../payments/settlement/financialUtils.js';
@@ -2727,6 +2727,13 @@ export class StationOwnerService {
       // ignore
     }
 
+    setAuditDiff({
+      action: 'owner_update_charger_status',
+      targetId: String(matchedCharger?.id || id),
+      before: { status: matchedCharger?.status || 'unknown', connectorId: targetConnectorId },
+      after: { status: isOnline ? 'online' : lowerStatus, connectorStatus: connStatus, connectorId: targetConnectorId },
+    });
+
     return { success: true, status, ocppSync };
   }
 
@@ -2761,9 +2768,16 @@ export class StationOwnerService {
     const { StationOwnerChargerRequest } = this.models;
     const data = body || {};
     const ownerId = data.ownerId || 'OWN_001';
-    return StationOwnerChargerRequest.create(
+    const created = await StationOwnerChargerRequest.create(
       this._buildChargerRequestRow(data, ownerId, data.status || 'pending')
     );
+    setAuditDiff({
+      action: 'owner_create_charger_direct',
+      targetId: String(created?.id || data.serialNumber || data.stationId || 'charger'),
+      before: null,
+      after: { id: created?.id, stationId: data.stationId, status: created?.status || 'pending', serialNumber: data.serialNumber },
+    });
+    return created;
   }
 
   async requestCharger(req) {
@@ -2775,6 +2789,12 @@ export class StationOwnerService {
     const chargerReq = await StationOwnerChargerRequest.create(
       this._buildChargerRequestRow(data, ownerId, 'Pending')
     );
+    setAuditDiff({
+      action: 'owner_request_charger',
+      targetId: String(chargerReq?.id || data.serialNumber || 'charger_request'),
+      before: null,
+      after: { id: chargerReq?.id, stationId: data.stationId, status: 'Pending', serialNumber: data.serialNumber },
+    });
 
     await ApprovalRequest.create({
       id: `APR-${Math.floor(100000 + Math.random() * 900000)}`,
@@ -3201,6 +3221,17 @@ export class StationOwnerService {
     } catch (csErr) {
       this.logger.warn?.('ChargingStation update warning:', csErr);
     }
+
+    setAuditDiff({
+      action: 'owner_update_charger',
+      targetId: String(charger.id),
+      before: { status: charger.status, power: charger.power, ocppId: charger.ocppId },
+      after: {
+        status: updatedCharger?.status ?? charger.status,
+        power: updatedCharger?.power ?? charger.power,
+        ocppId: updatedCharger?.ocppId ?? charger.ocppId,
+      },
+    });
 
     return { message: 'Charger updated successfully', charger: updatedCharger || charger };
   }

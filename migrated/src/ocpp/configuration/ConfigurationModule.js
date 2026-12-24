@@ -23,7 +23,12 @@ import {
   OcppError,
 } from '../base.js';
 import { validateMessageContentType } from '../validators.js';
-import { checkFirmwareDiagnosticsFailure, trackBootLoop } from '../utils/chargerFaultDetector.js';
+import {
+  checkChargerClockDrift,
+  checkFirmwareDiagnosticsFailure,
+  emitChargerStream,
+  trackBootLoop,
+} from '../utils/chargerFaultDetector.js';
 import { BootNotificationService } from './BootNotificationService.js';
 import { DeviceModelService } from './DeviceModelService.js';
 
@@ -143,10 +148,13 @@ export class ConfigurationModule extends AbstractModule {
     );
 
     const confirmation = await this.sendCallResultWithMessage(message, bootNotificationResponse);
+    checkChargerClockDrift(this._logger, ocppConnectionName, timestamp, { action: 'BootNotification' });
     trackBootLoop(this._logger, ocppConnectionName, message.protocol, {
       status: bootNotificationResponse.status,
+      reason: message.payload?.reason,
       vendor: chargingStation?.vendorName,
       model: chargingStation?.model,
+      serial: chargingStation?.serialNumber,
       firmware: chargingStation?.firmwareVersion,
     });
 
@@ -170,6 +178,23 @@ export class ConfigurationModule extends AbstractModule {
             `Charging station ${ocppConnectionName} does not exist and allowUnknownChargingStations is false`,
           );
         }
+      }
+      const existingStation = await this._locationRepository
+        .readChargingStationByStationId(tenantId, ocppConnectionName)
+        .catch(() => null);
+      if (
+        existingStation?.firmwareVersion &&
+        chargingStation?.firmwareVersion &&
+        String(existingStation.firmwareVersion).trim() !== String(chargingStation.firmwareVersion).trim()
+      ) {
+        emitChargerStream(
+          this._logger,
+          ocppConnectionName,
+          'connection',
+          'info',
+          `BootNotification firmware changed (${existingStation.firmwareVersion} -> ${chargingStation.firmwareVersion})`,
+          { chargerId: ocppConnectionName },
+        );
       }
       await this._locationRepository.createOrUpdateChargingStation(tenantId, {
         tenantId,
@@ -623,8 +648,10 @@ export class ConfigurationModule extends AbstractModule {
     const confirmation = await this.sendCallResultWithMessage(message, bootNotificationResponse);
     trackBootLoop(this._logger, ocppConnectionName, message.protocol, {
       status: bootNotificationResponse.status,
+      reason: request?.reason || 'PowerUp',
       vendor: request?.chargePointVendor,
       model: request?.chargePointModel,
+      serial: request?.chargePointSerialNumber || request?.chargeBoxSerialNumber,
       firmware: request?.firmwareVersion,
     });
     await this._locationRepository
@@ -651,6 +678,23 @@ export class ConfigurationModule extends AbstractModule {
             `Charging station ${ocppConnectionName} does not exist and allowUnknownChargingStations is false`,
           );
         }
+      }
+      const existingStation = await this._locationRepository
+        .readChargingStationByStationId(tenantId, ocppConnectionName)
+        .catch(() => null);
+      if (
+        existingStation?.firmwareVersion &&
+        request?.firmwareVersion &&
+        String(existingStation.firmwareVersion).trim() !== String(request.firmwareVersion).trim()
+      ) {
+        emitChargerStream(
+          this._logger,
+          ocppConnectionName,
+          'connection',
+          'info',
+          `BootNotification firmware changed (${existingStation.firmwareVersion} -> ${request.firmwareVersion})`,
+          { chargerId: ocppConnectionName },
+        );
       }
       await this._locationRepository.createOrUpdateChargingStation(tenantId, {
         tenantId,

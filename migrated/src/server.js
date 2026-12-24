@@ -458,6 +458,32 @@ export class EvCmsServer {
     });
 
     this._logSys('info', `Server listening on http://${host}:${port} (tenant=${DEFAULT_TENANT_ID}, ocpp=${OCPPVersion.OCPP2_0_1})`);
+    const wsPortsList = (this.systemConfig?.util?.networkConnection?.websocketServers || []).map(
+      (s) => `${s.id}:${s.port}`,
+    );
+    let safeVhost = '/';
+    try {
+      const amqpRaw = this.systemConfig?.util?.messageBroker?.amqp?.url || process.env.AMQP_URL || '';
+      if (amqpRaw) {
+        const u = new URL(amqpRaw);
+        safeVhost = decodeURIComponent(u.pathname.replace(/^\//, '')) || '/';
+      }
+    } catch {
+      safeVhost = '/';
+    }
+    const payuMode = process.env.PAYU_MODE || (process.env.NODE_ENV === 'production' ? 'live' : 'test');
+    const secFlags = this.securityFlags || {};
+    const secSummary = {
+      requireAuthCrm: Boolean(secFlags.requireAuthCrm),
+      requireAuthWallet: Boolean(secFlags.requireAuthWallet),
+      requireAuthUpload: Boolean(secFlags.requireAuthUpload),
+      requireAuthInvoices: Boolean(secFlags.requireAuthInvoices),
+      requireAuthPaymentGatewaysAdmin: Boolean(secFlags.requireAuthPaymentGatewaysAdmin),
+    };
+    this._logSys(
+      'info',
+      `[STARTUP CONFIG] httpPort=${port} wsPorts=[${wsPortsList.join(',')}] db=${this.bootstrapConfig?.database?.database || 'unknown'} vhost=${safeVhost} SAFE_TEST_MODE=${isSafeTestMode()} PAYU_MODE=${payuMode} securityFlags=${JSON.stringify(secSummary)} logLevel=${process.env.LOG_LEVEL || 'info'} logFormat=${process.env.LOG_FORMAT || 'text'}`,
+    );
 
     if (this.options.runStartupTasks !== false && !this._isShuttingDown) {
       this.cronHandle = await ensureStartupSchemaAndCrons({

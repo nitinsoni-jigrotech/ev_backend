@@ -2,7 +2,7 @@ import jwt from 'jsonwebtoken';
 import { getJwtSecret, getSecurityFlags } from '../config/index.js';
 import { AUTH_V1, BLOCKED_STATUSES } from '../../auth/authV1Constants.js';
 import { queryOne } from '../db/index.js';
-import { sanitizeUrlPathAndQuery, updateLogContext } from '../utils/logger.js';
+import { getLogContext, inferCommandSource, sanitizeUrlPathAndQuery, updateLogContext } from '../utils/logger.js';
 
 function logAuthEvent(logger, level, msg, extraCtx = {}) {
   if (typeof logger?.logTo === 'function') {
@@ -258,7 +258,14 @@ export function createAuthMiddleware({
 
     const userId = decoded.sub || decoded.id || decoded.userId || decoded.user_id;
     const tokenTenantId = decoded.tenantId || decoded.tenant_id;
-    if (userId) updateLogContext({ userId: String(userId) });
+    if (userId) {
+      const patch = { userId: String(userId) };
+      if (!getLogContext().source || getLogContext().source === 'system') {
+        const inferred = inferCommandSource(decoded.role || (Array.isArray(decoded.roles) ? decoded.roles[0] : ''));
+        if (inferred !== 'system') patch.source = inferred;
+      }
+      updateLogContext(patch);
+    }
     if (userId && !String(userId).startsWith('local-')) {
       try {
         const sessionCheck = await checkUserSessionAndStatus(userId, decoded.sid || decoded.sessionId);

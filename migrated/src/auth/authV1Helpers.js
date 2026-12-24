@@ -190,16 +190,26 @@ export class AuthV1RateLimiter {
 
   async enforce(rules) {
     let retryAfter = 0;
+    let hitRuleKey = '';
     for (const rule of rules) {
       const { count, ttl } = await this._guarded((s) => s.hit(rule.key, rule.windowSeconds));
-      if (count > rule.max) retryAfter = Math.max(retryAfter, ttl);
+      if (count > rule.max) {
+        retryAfter = Math.max(retryAfter, ttl);
+        hitRuleKey = hitRuleKey || rule.key;
+      }
     }
-    if (retryAfter > 0) throw Errors.rateLimited(retryAfter);
+    if (retryAfter > 0) {
+      getRootLogger().logTo('auth', 'warn', `[SECURITY] [RATE_LIMIT] Auth rate limit exceeded key=${String(hitRuleKey).replace(/\d{6,}/g, '***')} retryAfter=${retryAfter}s`);
+      throw Errors.rateLimited(retryAfter);
+    }
   }
 
   async cooldown(key, seconds) {
     const { created, ttl } = await this._guarded((s) => s.setIfAbsent(key, seconds));
-    if (!created) throw Errors.rateLimited(ttl);
+    if (!created) {
+      getRootLogger().logTo('auth', 'warn', `[SECURITY] [RATE_LIMIT] Auth cooldown active key=${String(key).replace(/\d{6,}/g, '***')} retryAfter=${ttl}s`);
+      throw Errors.rateLimited(ttl);
+    }
   }
 }
 

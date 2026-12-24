@@ -1,3 +1,5 @@
+import { getRootLogger } from './logger.js';
+
 export class SimpleRateLimiter {
   constructor(limit, windowMs) {
     this.limit = limit;
@@ -86,6 +88,7 @@ export class AuthRateLimiter {
       try {
         const res = await this.store.consume(`${key}:${rule.windowSeconds}`, rule.windowSeconds);
         if (res.count > rule.max) {
+          getRootLogger().logTo('auth', 'warn', `[SECURITY] [RATE_LIMIT] Rate limit exceeded key=${String(key).replace(/\d{6,}/g, '***')} retryAfter=${res.retryAfterSeconds}s`);
           const err = new Error('Too many requests. Please try again later.');
           err.statusCode = 429;
           err.code = 'AUTH_OTP_RATE_LIMITED';

@@ -22,8 +22,13 @@ describe('NPM log CLI inspection tools (Phase 10 Step 4)', () => {
       });
       logger.logTo('error', 'error', 'DB timeout error');
 
+      logger.chargerEvent('CP-CLI-1', 'connection', 'info', '[2026-12-24T01:00:00.000Z] Connect CP-CLI-1');
+      logger.chargerEvent('CP-CLI-1', 'status', 'info', '[STATUS] connector=1 Unknown -> Available errorCode=NoError');
       logger.chargerEvent('CP-CLI-1', 'frames', 'info', '[INBOUND] Call action=StatusNotification msgId=m1');
-      logger.chargerEvent('CP-CLI-1', 'commands', 'info', '[CMD] who=ADM-1 action=Reset msgId=c1 result=Accepted latency=22ms');
+      logger.chargerEvent('CP-CLI-1', 'commands', 'info', '[CMD] who=ADM-1 source=admin action=Reset msgId=c1 payload={} result=Accepted latency=22ms');
+      logger.chargerEvent('CP-CLI-1', 'transactions', 'info', '[SESSION SUMMARY] txId=9001 booking=BK-CLI-1 charger=CP-CLI-1 endedBy="user stop"', { bookingId: 'BK-CLI-1', transactionId: '9001' });
+      logger.logTo('payment', 'info', '[Booking Payment] Paid booking=BK-CLI-1 amount=₹100.00', { bookingId: 'BK-CLI-1', requestId: 'req-cli-1' });
+      logger.logTo('http', 'info', 'POST /data/ev/bookings/stop status=200 latency=10.0ms userId=U1', { requestId: 'req-cli-1' });
       logger.fault('CP-CLI-1', {
         severity: 'error',
         code: 'OverCurrentFailure',
@@ -63,6 +68,26 @@ describe('NPM log CLI inspection tools (Phase 10 Step 4)', () => {
       assert.equal(chargerFrameRes.code, 0);
       assert.match(chargerFrameRes.output, /Call action=StatusNotification/);
 
+      const chargerStatusRes = await capture(['charger', 'CP-CLI-1', '--status']);
+      assert.equal(chargerStatusRes.code, 0);
+      assert.match(chargerStatusRes.output, /Unknown -> Available/);
+
+      const timelineRes = await capture(['charger', 'CP-CLI-1', '--timeline', '--date', d]);
+      assert.equal(timelineRes.code, 0);
+      assert.match(timelineRes.output, /Charger Timeline \(CP-CLI-1/);
+      assert.match(timelineRes.output, /\[connection\]/);
+      assert.match(timelineRes.output, /\[status\]/);
+      assert.match(timelineRes.output, /\[faults\]/);
+      assert.match(timelineRes.output, /\[commands\]/);
+      assert.match(timelineRes.output, /\[transactions\]/);
+
+      const traceRes = await capture(['trace', 'BK-CLI-1']);
+      assert.equal(traceRes.code, 0);
+      assert.match(traceRes.output, /Trace: BK-CLI-1/);
+      assert.match(traceRes.output, /Paid booking=BK-CLI-1/);
+      assert.match(traceRes.output, /\[SESSION SUMMARY\] txId=9001 booking=BK-CLI-1/);
+      assert.match(traceRes.output, /POST \/data\/ev\/bookings\/stop/);
+
       const faultsRes = await capture(['faults', '--since', '24h']);
       assert.equal(faultsRes.code, 0);
       assert.match(faultsRes.output, /OverCurrentFailure/);
@@ -76,7 +101,7 @@ describe('NPM log CLI inspection tools (Phase 10 Step 4)', () => {
       assert.equal(statsRes.code, 0);
       assert.match(statsRes.output, /CATEGORY\s+\| FILES \|/);
       assert.match(statsRes.output, /chargers/);
-      assert.match(statsRes.output, /Top Chargers by Log Size/);
+      assert.match(statsRes.output, /Charger Log Sizes/);
       assert.match(statsRes.output, /CP-CLI-1/);
 
       const cleanupRes = await capture(['cleanup']);

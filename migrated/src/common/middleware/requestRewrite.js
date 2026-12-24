@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import {
   getAuditDiff,
   getLogContext,
+  inferCommandSource,
   runWithLogContext,
   sanitizeAuditSummary,
   sanitizeUrlPathAndQuery,
@@ -51,6 +52,7 @@ export function requestRewriteMiddleware(logger = console) {
     const startNs = process.hrtime.bigint();
     const slowMs = Number(process.env.LOG_SLOW_MS || 1000);
     const methodUpper = String(req.method || 'GET').toUpperCase();
+    const source = inferCommandSource(pathOnly);
     const isPortalMutation =
       ['POST', 'PUT', 'PATCH', 'DELETE'].includes(methodUpper) &&
       PORTAL_AUDIT_PREFIX.test(pathOnly) &&
@@ -89,6 +91,6 @@ export function requestRewriteMiddleware(logger = console) {
       });
     }
 
-    return runWithLogContext({ requestId }, next);
+    return runWithLogContext({ requestId, source }, next);
   };
 }

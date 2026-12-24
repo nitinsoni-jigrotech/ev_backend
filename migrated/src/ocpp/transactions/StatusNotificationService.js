@@ -6,7 +6,11 @@ import {
   createIdentifier,
   getAppHooks,
 } from '../base.js';
-import { checkStatusNotificationFault } from '../utils/chargerFaultDetector.js';
+import {
+  checkChargerClockDrift,
+  checkStatusNotificationFault,
+  recordStatusTransition,
+} from '../utils/chargerFaultDetector.js';
 import { OCPP1_6_Mapper, OCPP2_0_1_Mapper } from '../mappers.js';
 
 export class StatusNotificationService {
@@ -100,6 +104,13 @@ export class StatusNotificationService {
     }
 
     await this._locationRepository.createOrUpdateConnector(tenantId, connector);
+    checkChargerClockDrift(this._logger, ocppConnectionName, statusNotificationRequest.timestamp, {
+      action: 'StatusNotification',
+    });
+    recordStatusTransition(this._logger, ocppConnectionName, statusNotificationRequest.connectorId, {
+      prevStatus: matchingConnector?.status,
+      nextStatus: connector.status || statusNotificationRequest.connectorStatus,
+    });
     checkStatusNotificationFault(this._logger, ocppConnectionName, statusNotificationRequest.connectorId, {
       status: connector.status || statusNotificationRequest.connectorStatus,
     });
@@ -227,6 +238,16 @@ export class StatusNotificationService {
     };
 
     if (chargingStation.use16StatusNotification0 && statusNotificationRequest.connectorId === 0) {
+      checkChargerClockDrift(this._logger, ocppConnectionName, statusNotificationRequest.timestamp, {
+        action: 'StatusNotification',
+      });
+      recordStatusTransition(this._logger, ocppConnectionName, 0, {
+        prevStatus: null,
+        nextStatus: connector.status || statusNotificationRequest.status,
+        errorCode: statusNotificationRequest.errorCode,
+        info: statusNotificationRequest.info,
+        vendorErrorCode: statusNotificationRequest.vendorErrorCode,
+      });
       checkStatusNotificationFault(this._logger, ocppConnectionName, 0, {
         status: connector.status || statusNotificationRequest.status,
         errorCode: statusNotificationRequest.errorCode,
@@ -295,6 +316,16 @@ export class StatusNotificationService {
       }
 
       await this._locationRepository.createOrUpdateConnector(tenantId, connector);
+      checkChargerClockDrift(this._logger, ocppConnectionName, statusNotificationRequest.timestamp, {
+        action: 'StatusNotification',
+      });
+      recordStatusTransition(this._logger, ocppConnectionName, statusNotificationRequest.connectorId, {
+        prevStatus: matchingConnector?.status,
+        nextStatus: connector.status || statusNotificationRequest.status,
+        errorCode: statusNotificationRequest.errorCode,
+        info: statusNotificationRequest.info,
+        vendorErrorCode: statusNotificationRequest.vendorErrorCode,
+      });
       checkStatusNotificationFault(this._logger, ocppConnectionName, statusNotificationRequest.connectorId, {
         status: connector.status || statusNotificationRequest.status,
         errorCode: statusNotificationRequest.errorCode,

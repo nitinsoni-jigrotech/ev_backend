@@ -659,6 +659,7 @@ export class PayUFinanceService {
     }).toString();
 
     let data;
+    const startedAt = Date.now();
     try {
       const response = await this.fetchFn(cfg.verifyApiUrl, {
         method: 'POST',
@@ -679,6 +680,10 @@ export class PayUFinanceService {
       }
       return { data, txnData };
     } catch (err) {
+      const latencyMs = Date.now() - startedAt;
+      emitDomainLog(this.logger, 'integrations', 'error', `[PayU Verify] Failed txnid=${txnid} latency=${latencyMs}ms error=${err?.message || err}`, {
+        error: err instanceof Error ? err : undefined,
+      });
       throw new FinanceError('PayU Verify API call failed', 502, 'PAYU_VERIFY_FAILED', {
         error: 'PayU Verify API call failed',
         details: err?.message || String(err),
@@ -853,6 +858,7 @@ export class PayUFinanceService {
     }
 
     const timeoutMs = Number(process.env.PAYU_PAYOUT_TIMEOUT_MS || 15000);
+    const payoutStartedAt = Date.now();
     try {
       const basicAuth = Buffer.from(`${payoutConfig.clientId}:${payoutConfig.clientSecret}`).toString('base64');
       const tokenRes = await this.fetchFn(payoutConfig.tokenUrl, {
@@ -925,6 +931,10 @@ export class PayUFinanceService {
         amount: body.amount,
       };
     } catch (err) {
+      const latencyMs = Date.now() - payoutStartedAt;
+      emitDomainLog(this.logger, 'integrations', 'error', `[PayU Payout] Failed settlement=${body.settlementId || payoutRefId} latency=${latencyMs}ms error=${err?.message || err}`, {
+        error: err instanceof Error ? err : undefined,
+      });
       if (settlement) {
         await this.models.Settlement.updateByPk(settlement.id, {
           status: settlement.status === 'Approved' ? 'Approved' : 'Pending',
@@ -1237,26 +1247,34 @@ export class PayUFinanceService {
   async fetchJigroPayVerification(txnid) {
     const cfg = await this.jigroProvider.resolveConfig();
     const token = await this.jigroProvider.getAuthToken(cfg);
-    const apiRes = await this.fetchFn(`${cfg.baseUrl}/api/Common/CheckPayInStatus?txnId=${encodeURIComponent(txnid)}`, {
-      method: 'POST',
-      redirect: 'error',
-      signal: AbortSignal.timeout(10_000),
-      headers: { accept: '*/*', Authorization: `Bearer ${token}` },
-      body: '',
-    });
-    if (apiRes.ok === false) throw new Error(`JigroPay verify HTTP ${apiRes.status}`);
-    const apiData = await apiRes.json();
-    const statusString = String(apiData?.data?.statusString || apiData?.statusString || apiData?.data?.status || '').toUpperCase();
-    const numStatus = apiData?.data?.status !== undefined ? Number(apiData.data.status) : undefined;
+    const startedAt = Date.now();
+    try {
+      const apiRes = await this.fetchFn(`${cfg.baseUrl}/api/Common/CheckPayInStatus?txnId=${encodeURIComponent(txnid)}`, {
+        method: 'POST',
+        redirect: 'error',
+        signal: AbortSignal.timeout(10_000),
+        headers: { accept: '*/*', Authorization: `Bearer ${token}` },
+        body: '',
+      });
+      if (apiRes.ok === false) throw new Error(`JigroPay verify HTTP ${apiRes.status}`);
+      const apiData = await apiRes.json();
+      const statusString = String(apiData?.data?.statusString || apiData?.statusString || apiData?.data?.status || '').toUpperCase();
+      const numStatus = apiData?.data?.status !== undefined ? Number(apiData.data.status) : undefined;
 
-    const isSuccess = ['SUCCESS', 'COMPLETED', 'SUCCESSFUL'].includes(statusString) || numStatus === 0 || numStatus === 2;
-    const isFailed = ['FAILED', 'REJECTED', 'CANCELLED', 'EXPIRED'].includes(statusString) || numStatus === 3;
+      const isSuccess = ['SUCCESS', 'COMPLETED', 'SUCCESSFUL'].includes(statusString) || numStatus === 0 || numStatus === 2;
+      const isFailed = ['FAILED', 'REJECTED', 'CANCELLED', 'EXPIRED'].includes(statusString) || numStatus === 3;
 
-    if (isSuccess) {
-      return { result: 'success', gatewayRef: apiData?.data?.transactionId || apiData?.data?.orderId || txnid };
+      if (isSuccess) {
+        return { result: 'success', gatewayRef: apiData?.data?.transactionId || apiData?.data?.orderId || txnid };
+      }
+      const failureReason = apiData?.message || apiData?.data?.remark || 'Payment failed at gateway';
+      return { result: isFailed ? 'failed' : 'pending', failureReason };
+    } catch (err) {
+      emitDomainLog(this.logger, 'integrations', 'error', `[JigroPay Verify] Failed txnid=${txnid} latency=${Date.now() - startedAt}ms error=${err?.message || err}`, {
+        error: err instanceof Error ? err : undefined,
+      });
+      throw err;
     }
-    const failureReason = apiData?.message || apiData?.data?.remark || 'Payment failed at gateway';
-    return { result: isFailed ? 'failed' : 'pending', failureReason };
   }
 
   reconcilePendingTopUps() {

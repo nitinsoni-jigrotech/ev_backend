@@ -534,6 +534,15 @@ export class WebsocketNetworkConnection {
       await this._handleWebsocketClose(identifier, 1006, 'Replaced by new connection');
     }
 
+    let earlyCloseInfo = null;
+    const onEarlyClose = (code, reason) => {
+      earlyCloseInfo = {
+        code: typeof code === 'number' ? code : 1006,
+        reason: Buffer.isBuffer(reason) ? reason.toString('utf8') : String(reason || ''),
+      };
+    };
+    ws.once('close', onEarlyClose);
+
     try {
       const connData = {
         id: wsConfig.id,
@@ -604,6 +613,7 @@ export class WebsocketNetworkConnection {
         (this._tenantConnectionCounts.get(tenantId) ?? 0) + 1,
       );
 
+      ws.removeListener('close', onEarlyClose);
       this._registerWebsocketEvents(identifier, ws, pingInterval);
       ws.resume?.();
 
@@ -620,7 +630,16 @@ export class WebsocketNetworkConnection {
         tenantId: tenantId ?? 1,
         prevTxOutcome,
       });
+
+      if (earlyCloseInfo || ws.readyState !== 1) {
+        await this._handleWebsocketClose(
+          identifier,
+          earlyCloseInfo?.code ?? 1006,
+          earlyCloseInfo?.reason || '',
+        );
+      }
     } catch (err) {
+      ws.removeListener('close', onEarlyClose);
       this._logger.error?.(`Failed setting up WS connection for ${identifier}:`, err);
       ws.close(1011, `Failed to subscribe to message broker for ${identifier}`);
     }

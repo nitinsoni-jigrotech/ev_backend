@@ -7,6 +7,7 @@ import {
   clearCommandTimers,
   completeCommand,
   emitChargerStream,
+  recordChargerActivity,
   recordCommandStart,
   reportChargerFault,
   trackHeartbeatCount,
@@ -374,6 +375,7 @@ export class MessageRouterImpl extends AbstractMessageRouter {
     );
     recordCommandStart(correlationId, {
       action,
+      payload,
       chargerId: ocppConnectionName,
       protocol,
       logger: this._logger,
@@ -538,6 +540,7 @@ export class MessageRouterImpl extends AbstractMessageRouter {
     if (action === 'Heartbeat') {
       trackHeartbeatCount(this._logger, ocppConnectionName);
     } else {
+      recordChargerActivity(this._logger, ocppConnectionName, { action });
       const rawEnabled = Boolean(this._logger?.isRawFramesEnabledFor?.(ocppConnectionName));
       emitChargerStream(
         this._logger,
@@ -663,6 +666,7 @@ export class MessageRouterImpl extends AbstractMessageRouter {
     if (action === 'Heartbeat') {
       trackHeartbeatCount(this._logger, ocppConnectionName);
     } else {
+      recordChargerActivity(this._logger, ocppConnectionName, { action: `${action}Result` });
       emitChargerStream(
         this._logger,
         ocppConnectionName,
