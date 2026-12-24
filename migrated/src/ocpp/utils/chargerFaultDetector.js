@@ -100,7 +100,7 @@ export function recordChargerConnected(logger, {
     'connection',
     'info',
     `Successfully connected new charging station ${identifier || id} (${protocol}) remoteIp=${remoteIp || 'unknown'} securityProfile=${securityProfile ?? 0} tenant=${tenantId ?? 1}${reconnectDetails}`,
-    { chargerId: id },
+    { chargerId: id, skipDedupe: true },
   );
   return {
     isReconnect: Boolean(hist.lastDisconnect),
@@ -175,6 +175,7 @@ export function recordChargerDisconnect(logger, {
       userId: activeTx?.userId || userId || undefined,
       bookingId: activeTx?.bookingId || undefined,
       transactionId: activeTx?.transactionId || undefined,
+      skipDedupe: true,
     },
   );
 

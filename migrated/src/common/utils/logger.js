@@ -39,6 +39,19 @@ export function getAuditDiff() {
   return logContextStorage.getStore()?.audit || null;
 }
 
+export function normalizeMessageForDedupe(message) {
+  return String(message || '')
+    .replace(/\b\d{4}-\d{2}-\d{2}T[\d:.]+Z\b/g, '<ts>')
+    .replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, '<uuid>')
+    .replace(/\b(msgId|req|corr|txnid|ref|traceId)=([^\s,\]]+)/gi, '$1=<id>')
+    .replace(/#\d+/g, '#<n>')
+    .replace(/\b(status|code|protocol|securityProfile|tenant)=([^\s)]+)/gi, '$1__KEEP__$2')
+    .replace(/(?<![A-Za-z_])\d+(?:\.\d+)?/g, '<n>')
+    .replace(/\b(status|code|protocol|securityProfile|tenant)__KEEP__/gi, '$1=');
+}
+
+const EXACT_ONLY_DEDUPE_CATEGORIES = new Set(['http', 'wallet', 'audit', 'payment', 'auth', 'error']);
+
 export const LOG_TIMESTAMP_FIELD = 'time';
 
 export function formatLogTimestamp(date = new Date()) {
@@ -633,6 +646,11 @@ export class AppLogger {
     this.logDir = options.logDir || process.env.LOG_DIR || path.resolve(process.cwd(), 'logs');
     this.enableFileTransport = options.enableFileTransport !== false;
     this.dedupeWindowSec = Number(options.dedupeWindowSec ?? process.env.LOG_DEDUPE_WINDOW_SEC ?? 60);
+    this.summaryIntervalSec = Number(
+      options.summaryIntervalSec ??
+      process.env.LOG_SUMMARY_INTERVAL_SEC ??
+      (options.dedupeWindowSec === 0 ? 0 : 60),
+    );
     this.rawFrames = options.rawFrames !== undefined
       ? Boolean(options.rawFrames)
       : String(process.env.LOG_RAW_FRAMES || '').toLowerCase() === 'true';
@@ -672,6 +690,7 @@ export class AppLogger {
       logDir: this.logDir,
       enableFileTransport: this.enableFileTransport,
       dedupeWindowSec: this.dedupeWindowSec,
+      summaryIntervalSec: this.summaryIntervalSec,
       rawFrames: this.rawFrames,
       framesFor: [...this.framesFor].join(','),
       legacyCompat: this.legacyCompat,
@@ -808,13 +827,20 @@ export class AppLogger {
   _flushDedupeKey(key) {
     const entry = this._dedupeMap.get(key);
     if (!entry) return;
+    if (entry.timer) {
+      clearTimeout(entry.timer);
+      entry.timer = null;
+    }
     this._dedupeMap.delete(key);
     if (entry.count > 1) {
       const secs = Math.max(1, Math.round((entry.lastMs - entry.firstMs) / 1000));
+      const summaryMessage = entry.hasVariant
+        ? `[SUMMARY] ${entry.templateMsg} (${entry.count} events in ${secs}s, latest="${entry.lastMsg}")`
+        : `${entry.msg} (repeated ${entry.count} times in ${secs}s)`;
       this._dispatchEntry({
         levelNum: entry.levelNum,
         category: entry.category,
-        message: `${entry.msg} (repeated ${entry.count} times in ${secs}s)`,
+        message: summaryMessage,
         ctx: entry.ctx,
         chargerOpts: entry.chargerOpts,
       });
@@ -822,19 +848,35 @@ export class AppLogger {
   }
 
   _emitWithDedupe({ levelNum, category, message, ctx, stack = null, chargerOpts = null, skipDedupe = false, skipConsole = false }) {
-    if (this.dedupeWindowSec <= 0 || skipDedupe) {
+    const effMin = this._effectiveMinLevel(category);
+    const collapseWindowSec = EXACT_ONLY_DEDUPE_CATEGORIES.has(category)
+      ? this.dedupeWindowSec
+      : (this.summaryIntervalSec > 0 ? this.summaryIntervalSec : this.dedupeWindowSec);
+
+    if (collapseWindowSec <= 0 || skipDedupe || effMin <= LEVELS.debug || levelNum >= LEVELS.error) {
       this._dispatchEntry({ levelNum, category, message, ctx, stack, chargerOpts, skipConsole });
       return;
     }
 
     const nowMs = Date.now();
-    const windowMs = this.dedupeWindowSec * 1000;
-    const key = `${category}|${levelNum}|${chargerOpts?.chargerId || ''}|${chargerOpts?.stream || ''}|${message}`;
+    const windowMs = collapseWindowSec * 1000;
+    const useNormalized = !EXACT_ONLY_DEDUPE_CATEGORIES.has(category) && chargerOpts?.stream !== 'connection' && chargerOpts?.stream !== 'commands';
+    const templateMsg = useNormalized ? normalizeMessageForDedupe(message) : message;
+    const key = `${category}|${levelNum}|${chargerOpts?.chargerId || ''}|${ctx?.bookingId || ''}|${chargerOpts?.stream || ''}|${templateMsg}`;
     const existing = this._dedupeMap.get(key);
 
     if (existing && nowMs - existing.firstMs <= windowMs) {
       existing.count += 1;
       existing.lastMs = nowMs;
+      if (message !== existing.msg) existing.hasVariant = true;
+      existing.lastMsg = message;
+      if (!existing.timer) {
+        const remainingMs = Math.max(10, windowMs - (nowMs - existing.firstMs));
+        existing.timer = setTimeout(() => {
+          this._flushDedupeKey(key);
+        }, remainingMs);
+        existing.timer.unref?.();
+      }
       return;
     }
 
@@ -846,11 +888,15 @@ export class AppLogger {
       levelNum,
       category,
       msg: message,
+      lastMsg: message,
+      templateMsg,
+      hasVariant: false,
       ctx,
       chargerOpts,
       firstMs: nowMs,
       lastMs: nowMs,
       count: 1,
+      timer: null,
     });
     this._dispatchEntry({ levelNum, category, message, ctx, stack, chargerOpts, skipConsole });
   }
