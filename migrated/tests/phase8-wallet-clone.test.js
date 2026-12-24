@@ -4,7 +4,7 @@ import nodeTest from 'node:test';
 import { once } from 'node:events';
 import express from 'express';
 import pg from 'pg';
-import { resolveDbConnection, assertSafeTempDbName, cloneTempDatabase, dropTempDatabase } from '../tools/cloneTempDb.mjs';
+import { resolveDbConnection, assertSafeTempDbName, cloneTempDatabase, dropTempDatabase, skipIfCiOnly } from '../tools/cloneTempDb.mjs';
 import { setDbPool } from '../src/common/db/index.js';
 import { ensureStartupSchemaAndCrons } from '../src/app.js';
 import { createEvRouter } from '../src/ev-app/routes/ev.routes.js';
@@ -23,7 +23,7 @@ nodeTest('phase 8 real-data clone payment and wallet reconciliation', async (t) 
       database = candidate;
       autoCloned = true;
     } catch (err) {
-      t.skip(`Set PHASE8_TEST_DB or start PG (${cfg.host}:${cfg.port}/${cfg.database}): ${err.message}`);
+      skipIfCiOnly(t, `requires local ${cfg.sourceDb || 'jakhar_ev_new'} DB for PHASE8 clone test`, err);
       return;
     }
   }

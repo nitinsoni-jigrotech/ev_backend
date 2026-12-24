@@ -763,8 +763,11 @@ describe('Phase 6 Group B: Payment Test-Mode Guard, PayU E2E, Payouts & Money Pa
       const oldFinPath = path.join(repoRoot, 'packages/core/dist/src/modules/Jakhar/src/module/financialUtils.js');
       const oldSettlePath = path.join(repoRoot, 'packages/core/dist/src/modules/Jakhar/src/module/settlementUtils.js');
       if (!fs.existsSync(oldFinPath)) {
-        t.skip('Compiled legacy packages/core/dist financialUtils.js not present (local-only old-vs-new comparison skipped in CI)');
-        return;
+        if (String(process.env.CI || '').toLowerCase() === 'true') {
+          t.skip('(CI-only skip: requires compiled legacy packages/core/dist/src/modules/Jakhar/src/module/financialUtils.js)');
+          return;
+        }
+        throw new Error(`Missing compiled legacy file for local parity test: ${oldFinPath}`);
       }
       const oldFin = await import(pathToFileURL(oldFinPath).href);
 

@@ -12,6 +12,7 @@ import {
   resolveDbConnection,
   setupTempRabbitVhost,
   cleanupTempRabbitVhost,
+  skipIfCiOnly,
 } from '../tools/cloneTempDb.mjs';
 
 nodeTest('Step 1B unit: StationOwnerService avoids string PK / string stationId 22P02 crashes on integer columns', async () => {
@@ -109,7 +110,7 @@ nodeTest('Step 1B clone: StationOwner createChargerDirect, requestCharger, and u
   try {
     cloneTempDatabase({ tempDb, sourceDb: cfg.sourceDb || 'jakhar_ev_new', ...cfg });
   } catch (err) {
-    t.skip(`Local clone source DB unavailable (${cfg.host}:${cfg.port}/${cfg.sourceDb}): ${err.message}`);
+    skipIfCiOnly(t, `requires local ${cfg.sourceDb || 'jakhar_ev_new'} DB`, err);
     return;
   }
 

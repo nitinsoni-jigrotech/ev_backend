@@ -309,4 +309,25 @@ describe('infra-native module', () => {
     assert.match(stdout, /Graceful shutdown initiated/);
     assert.match(stdout, /Shutdown complete/);
   });
+
+  it('enforces sequential test runner (--test-concurrency=1) and explicit CI-only skip labeling', () => {
+    const pkg = JSON.parse(fs.readFileSync(path.join(migratedRoot, 'package.json'), 'utf8'));
+    assert.match(pkg.scripts.test, /--test-concurrency=1\b/, 'package.json test script must run clone tests sequentially');
+
+    const testsDir = path.join(migratedRoot, 'tests');
+    const files = fs.readdirSync(testsDir).filter((f) => f.endsWith('.test.js'));
+    for (const f of files) {
+      const src = fs.readFileSync(path.join(testsDir, f), 'utf8');
+      if (f !== 'infra-native.test.js' && src.includes('t.skip(')) {
+        assert.match(
+          src,
+          /t\.skip\([^)]*CI-only skip:/,
+          `${f} must label any skip explicitly with "(CI-only skip: ...)"`,
+        );
+      }
+      if (/cloneTempDatabase\(/.test(src)) {
+        assert.match(src, /skipIfCiOnly\(/, `${f} must guard local clone failures via skipIfCiOnly() so local runs report 0 skipped`);
+      }
+    }
+  });
 });

@@ -25,6 +25,7 @@ import {
   dropTempDatabase,
   resolveDbConnection,
   setupTempRabbitVhost,
+  skipIfCiOnly,
 } from '../tools/cloneTempDb.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -343,7 +344,7 @@ nodeTest('Step 2 integration (disposable clone): tariff soft-delete, technician 
   try {
     cloneTempDatabase({ tempDb, sourceDb: cfg.sourceDb || 'jakhar_ev_new', ...cfg });
   } catch (err) {
-    t.skip(`Local clone source DB unavailable (${cfg.host}:${cfg.port}/${cfg.sourceDb}): ${err.message}`);
+    skipIfCiOnly(t, `requires local ${cfg.sourceDb || 'jakhar_ev_new'} DB`, err);
     return;
   }
 

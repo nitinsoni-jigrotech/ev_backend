@@ -14,6 +14,7 @@ import {
   resolveDbConnection,
   setupTempRabbitVhost,
   cleanupTempRabbitVhost,
+  skipIfCiOnly,
 } from '../tools/cloneTempDb.mjs';
 
 nodeTest('Bug #6 unit: GET /data/evdriver/localListVersion queries localAuthListRepository scoped by ocppConnectionName', async () => {
@@ -77,7 +78,7 @@ nodeTest('Bug #6 clone: GET /data/evdriver/localListVersion returns station Loca
   try {
     cloneTempDatabase({ tempDb, sourceDb: cfg.sourceDb || 'jakhar_ev_new', ...cfg });
   } catch (err) {
-    t.skip(`Local clone source DB unavailable (${cfg.host}:${cfg.port}/${cfg.sourceDb}): ${err.message}`);
+    skipIfCiOnly(t, `requires local ${cfg.sourceDb || 'jakhar_ev_new'} DB`, err);
     return;
   }
 

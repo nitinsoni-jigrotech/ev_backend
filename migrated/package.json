@@ -13,7 +13,7 @@
     "start": "node src/server.js",
     "start:local": "node src/server.js",
     "dev": "node --watch src/server.js",
-    "test": "node --test --test-concurrency=4 tests/*.test.js",
+    "test": "node --test --test-concurrency=1 tests/*.test.js",
     "test:parity": "node --test tests/parity/*.test.js",
     "lint": "node infra/scripts/lint.js",
     "logs:tail": "node infra/scripts/logs-cli.js tail",

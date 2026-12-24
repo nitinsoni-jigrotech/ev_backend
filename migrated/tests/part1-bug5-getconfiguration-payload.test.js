@@ -15,6 +15,7 @@ import {
   resolveDbConnection,
   setupTempRabbitVhost,
   cleanupTempRabbitVhost,
+  skipIfCiOnly,
 } from '../tools/cloneTempDb.mjs';
 
 nodeTest('Bug #5 unit: OCPP 1.6 GetConfiguration serializes payload with JSON.stringify instead of [object Object]', async () => {
@@ -72,7 +73,7 @@ nodeTest('Bug #5 clone: OCPP 1.6 GetConfiguration over live clone returns JSON p
   try {
     cloneTempDatabase({ tempDb, sourceDb: cfg.sourceDb || 'jakhar_ev_new', ...cfg });
   } catch (err) {
-    t.skip(`Local clone source DB unavailable (${cfg.host}:${cfg.port}/${cfg.sourceDb}): ${err.message}`);
+    skipIfCiOnly(t, `requires local ${cfg.sourceDb || 'jakhar_ev_new'} DB`, err);
     return;
   }
 

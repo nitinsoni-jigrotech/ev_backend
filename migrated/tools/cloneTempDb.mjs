@@ -215,3 +215,15 @@ export async function cleanupTempRabbitVhost(baseAmqpUrl, vhostName) {
     // ignore
   }
 }
+
+export function skipIfCiOnly(t, reason, err = null, env = process.env) {
+  const details = err?.message || (typeof err === 'string' ? err : '');
+  const label = `(CI-only skip: ${reason}${details ? ` — ${details}` : ''})`;
+  if (String(env?.CI || '').toLowerCase() === 'true') {
+    t.skip(label);
+    return true;
+  }
+  const error = err instanceof Error ? err : new Error(label);
+  error.message = `Local run must not skip DB-clone/parity tests (${reason}): ${error.message}`;
+  throw error;
+}

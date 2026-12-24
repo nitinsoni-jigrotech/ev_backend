@@ -15,6 +15,7 @@ import {
   resolveDbConnection,
   setupTempRabbitVhost,
   cleanupTempRabbitVhost,
+  skipIfCiOnly,
 } from '../tools/cloneTempDb.mjs';
 
 nodeTest('Step 1A unit: buildRouteContainer wires ocppSendCall and shared stationsChargersService to Admin & StationOwner', async () => {
@@ -76,7 +77,7 @@ nodeTest('Step 1A clone: Admin & StationOwner charger status updates dispatch li
   try {
     cloneTempDatabase({ tempDb, sourceDb: cfg.sourceDb || 'jakhar_ev_new', ...cfg });
   } catch (err) {
-    t.skip(`Local clone source DB unavailable (${cfg.host}:${cfg.port}/${cfg.sourceDb}): ${err.message}`);
+    skipIfCiOnly(t, `requires local ${cfg.sourceDb || 'jakhar_ev_new'} DB`, err);
     return;
   }
 

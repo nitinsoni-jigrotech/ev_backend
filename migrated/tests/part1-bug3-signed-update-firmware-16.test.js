@@ -15,6 +15,7 @@ import {
   resolveDbConnection,
   setupTempRabbitVhost,
   cleanupTempRabbitVhost,
+  skipIfCiOnly,
 } from '../tools/cloneTempDb.mjs';
 
 nodeTest('Bug #3 unit: POST /ocpp/1.6/configuration/signedUpdateFirmware validates and dispatches SignedUpdateFirmware', async () => {
@@ -67,7 +68,7 @@ nodeTest('Bug #3 clone: OCPP 1.6 WebSocket charger receives SignedUpdateFirmware
   try {
     cloneTempDatabase({ tempDb, sourceDb: cfg.sourceDb || 'jakhar_ev_new', ...cfg });
   } catch (err) {
-    t.skip(`Local clone source DB unavailable (${cfg.host}:${cfg.port}/${cfg.sourceDb}): ${err.message}`);
+    skipIfCiOnly(t, `requires local ${cfg.sourceDb || 'jakhar_ev_new'} DB`, err);
     return;
   }
 

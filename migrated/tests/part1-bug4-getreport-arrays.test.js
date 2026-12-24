@@ -15,6 +15,7 @@ import {
   resolveDbConnection,
   setupTempRabbitVhost,
   cleanupTempRabbitVhost,
+  skipIfCiOnly,
 } from '../tools/cloneTempDb.mjs';
 
 nodeTest('Bug #4 unit: GetReport & GetMonitoringReport handle omitted optional arrays, monitoringCriteria-only, and multiple identifiers', async () => {
@@ -80,7 +81,7 @@ nodeTest('Bug #4 clone: OCPP 2.0.1 & 2.1 WebSocket chargers receive GetReport an
   try {
     cloneTempDatabase({ tempDb, sourceDb: cfg.sourceDb || 'jakhar_ev_new', ...cfg });
   } catch (err) {
-    t.skip(`Local clone source DB unavailable (${cfg.host}:${cfg.port}/${cfg.sourceDb}): ${err.message}`);
+    skipIfCiOnly(t, `requires local ${cfg.sourceDb || 'jakhar_ev_new'} DB`, err);
     return;
   }
 

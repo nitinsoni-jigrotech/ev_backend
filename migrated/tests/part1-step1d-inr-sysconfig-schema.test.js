@@ -14,7 +14,7 @@ import { createOcppRouter } from '../src/ocpp/routes/ocpp.routes.js';
 import { CitrineExpressServer } from '../src/server.js';
 import { invokeExpressApp as requestApp } from './helpers/httpMock.js';
 import express from 'express';
-import { resolveDbConnection } from '../tools/cloneTempDb.mjs';
+import { resolveDbConnection, skipIfCiOnly } from '../tools/cloneTempDb.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -153,7 +153,7 @@ nodeTest('Step 1D schema: 001_schema.sql matches live jakhar_ev_new tables & col
     await adminPool.query(`CREATE DATABASE "${freshDb}"`);
   } catch (err) {
     if (adminPool) await adminPool.end().catch(() => {});
-    t.skip(`Local PG unavailable for fresh schema test (${cfg.host}:${cfg.port}): ${err.message}`);
+    skipIfCiOnly(t, `requires local PG & ${cfg.sourceDb || 'jakhar_ev_new'} for schema check`, err);
     return;
   }
 

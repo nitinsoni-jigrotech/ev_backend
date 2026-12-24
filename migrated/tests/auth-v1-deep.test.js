@@ -11,7 +11,12 @@ import { logAuthEnvDiagnostics } from '../src/common/http/routeUtils.js';
 import { loadEnvFiles } from '../src/common/config/index.js';
 import { initDbPool, closeDbPool } from '../src/common/db/index.js';
 import { createExpressApp } from '../src/app.js';
-import { cloneTempDatabase, dropTempDatabase, resolveDbConnection } from '../tools/cloneTempDb.mjs';
+import {
+  cloneTempDatabase,
+  dropTempDatabase,
+  resolveDbConnection,
+  skipIfCiOnly,
+} from '../tools/cloneTempDb.mjs';
 
 test('OIDC JWKS & Google tokeninfo verification: valid, expired, wrong audience, wrong issuer, missing email', async () => {
   const { publicKey, privateKey } = crypto.generateKeyPairSync('rsa', { modulusLength: 2048 });
@@ -267,6 +272,7 @@ test('Real copied DB clone: /v1 phone OTP, Google OIDC (valid/wrong aud/wrong is
 
   // Check if local jakhar_ev_new exists; skip DB clone portion only when running in stateless CI without dump
   let hasSourceDb = false;
+  let sourceDbErr = null;
   try {
     const chk = new pg.Client({
       host: cfg.host,
@@ -280,11 +286,12 @@ test('Real copied DB clone: /v1 phone OTP, Google OIDC (valid/wrong aud/wrong is
     await chk.query('SELECT 1 FROM "AuthIdentities" LIMIT 1');
     await chk.end();
     hasSourceDb = true;
-  } catch {
+  } catch (err) {
+    sourceDbErr = err;
     hasSourceDb = false;
   }
   if (!hasSourceDb) {
-    t.skip('Local jakhar_ev_new DB not present (stateless CI environment)');
+    skipIfCiOnly(t, 'requires local jakhar_ev_new DB dump', sourceDbErr);
     return;
   }
 

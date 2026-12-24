@@ -16,6 +16,7 @@ import {
   resolveDbConnection,
   setupTempRabbitVhost,
   cleanupTempRabbitVhost,
+  skipIfCiOnly,
 } from '../tools/cloneTempDb.mjs';
 
 nodeTest('Bug #1 unit: POST /ocpp/2.1/evdriver/reserveNow dispatches with OCPP2_1 protocol instead of hardcoded OCPP2_0_1', async () => {
@@ -63,7 +64,7 @@ nodeTest('Bug #1 clone: OCPP 2.1 WebSocket charger receives ReserveNow over /ocp
   try {
     cloneTempDatabase({ tempDb, sourceDb: cfg.sourceDb || 'jakhar_ev_new', ...cfg });
   } catch (err) {
-    t.skip(`Local clone source DB unavailable (${cfg.host}:${cfg.port}/${cfg.sourceDb}): ${err.message}`);
+    skipIfCiOnly(t, `requires local ${cfg.sourceDb || 'jakhar_ev_new'} DB`, err);
     return;
   }
 

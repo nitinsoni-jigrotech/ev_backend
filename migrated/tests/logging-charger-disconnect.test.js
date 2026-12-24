@@ -29,6 +29,7 @@ import {
   dropTempDatabase,
   resolveDbConnection,
   setupTempRabbitVhost,
+  skipIfCiOnly,
 } from '../tools/cloneTempDb.mjs';
 
 function todayStr() {
@@ -464,7 +465,7 @@ describe('logging charger disconnect reasons, rejections, reconnects, and flappi
     try {
       cloneTempDatabase({ tempDb, sourceDb: cfg.sourceDb || 'jakhar_ev_new', ...cfg });
     } catch (err) {
-      t.skip(`(CI-only skip: local jakhar_ev_new DB unavailable: ${err.message})`);
+      skipIfCiOnly(t, `requires local ${cfg.sourceDb || 'jakhar_ev_new'} DB`, err);
       return;
     }
 

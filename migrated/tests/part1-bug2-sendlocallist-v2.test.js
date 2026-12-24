@@ -15,6 +15,7 @@ import {
   resolveDbConnection,
   setupTempRabbitVhost,
   cleanupTempRabbitVhost,
+  skipIfCiOnly,
 } from '../tools/cloneTempDb.mjs';
 
 nodeTest('Bug #2 unit: POST /ocpp/2.0.1 & 2.1 evdriver/sendLocalList persist and dispatch SendLocalList with correlationId', async () => {
@@ -67,7 +68,7 @@ nodeTest('Bug #2 clone: OCPP 2.0.1 and 2.1 WebSocket chargers receive SendLocalL
   try {
     cloneTempDatabase({ tempDb, sourceDb: cfg.sourceDb || 'jakhar_ev_new', ...cfg });
   } catch (err) {
-    t.skip(`Local clone source DB unavailable (${cfg.host}:${cfg.port}/${cfg.sourceDb}): ${err.message}`);
+    skipIfCiOnly(t, `requires local ${cfg.sourceDb || 'jakhar_ev_new'} DB`, err);
     return;
   }
 
